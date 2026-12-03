@@ -36,10 +36,13 @@ export function parseElicitationForm(
 ): ElicitationField[] {
   const required = new Set(schema.required ?? []);
   return Object.entries(schema.properties ?? {}).map(([name, property]) => {
+    // Codex puts the question in `title` and a short header in
+    // `description`; Claude Code does the opposite.
+    const codex = !!(property._meta as { codex?: unknown } | undefined)?.codex;
     const base = {
       name,
-      title: property.title,
-      description: property.description,
+      title: codex ? property.description : property.title,
+      description: codex ? property.title : property.description,
       required: required.has(name),
     };
     if (property.type === "string" && property.oneOf?.length) {
