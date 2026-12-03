@@ -59,6 +59,27 @@ export function parseElicitationForm(
   });
 }
 
+/**
+ * A question text ending in a question, split into the sentences before it
+ * (context, shown as plain text) and the question itself. Text that does not
+ * end in a question, or is one sentence, is all question.
+ */
+export function splitQuestion(text: string): {
+  context?: string;
+  question: string;
+} {
+  const trimmed = text.trim();
+  if (!/\?["»”')]*$/.test(trimmed)) return { question: text };
+  const ends = [...trimmed.matchAll(/[.!?…]["»”')]*\s+(?=\p{Lu})/gu)];
+  const last = ends.at(-1);
+  if (!last) return { question: text };
+  const cut = last.index + last[0].length;
+  return {
+    context: trimmed.slice(0, cut).trim(),
+    question: trimmed.slice(cut),
+  };
+}
+
 /** The answer as one line: each field's value, a multi-select comma-joined. */
 export function formatElicitationAnswer(
   fields: ElicitationField[],

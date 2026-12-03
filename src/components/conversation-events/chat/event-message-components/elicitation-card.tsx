@@ -14,6 +14,7 @@ import {
   type ElicitationField,
   formatElicitationAnswer,
   parseElicitationForm,
+  splitQuestion,
 } from "#/utils/elicitation-form";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 
@@ -22,6 +23,15 @@ type Answer = Pick<ACPElicitationResponseEvent, "action" | "content">;
 
 const optionClassName =
   "min-w-0 cursor-pointer rounded-lg border border-control p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus hover:bg-interactive-hover disabled:cursor-wait disabled:opacity-60";
+
+const blockClassName =
+  "flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface p-4";
+
+// The headings agents send when the text is in the questions themselves.
+const genericMessages = new Set([
+  "Please answer the following questions.",
+  "Codex needs your input to continue.",
+]);
 
 const filled = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value.length > 0 : !!value?.trim();
@@ -34,7 +44,9 @@ function FieldHeader({ field }: { field: ElicitationField }) {
         <span className="text-xs text-muted">{field.title}</span>
       )}
       {field.description && (
-        <span className="wrap-anywhere">{field.description}</span>
+        <span className="wrap-anywhere">
+          {splitQuestion(field.description).question}
+        </span>
       )}
     </div>
   );
@@ -72,6 +84,27 @@ export const ElicitationCard = React.memo(function ElicitationCard({
   const fieldId = React.useId();
   const closed = response ?? saved;
   const canAnswer = !closed && !readOnly && !!conversationId;
+  // Each choice is a block of its own, with the text field after it.
+  const blocks = React.useMemo(
+    () =>
+      fields.reduce<ElicitationField[][]>((groups, field) => {
+        const last = groups.at(-1);
+        if (
+          field.kind === "text" &&
+          last?.length === 1 &&
+          last[0].kind !== "text"
+        ) {
+          last.push(field);
+        } else {
+          groups.push([field]);
+        }
+        return groups;
+      }, []),
+    [fields],
+  );
+  const heading = genericMessages.has(request.message.trim())
+    ? undefined
+    : splitQuestion(request.message);
   const choices = fields.filter((field) => field.kind !== "text");
   // A single pick-one question is answered by tapping its option.
   const oneTap = choices.length === 1 && choices[0].kind === "single";
@@ -225,15 +258,22 @@ export const ElicitationCard = React.memo(function ElicitationCard({
       }[closed.action]
     : I18nKey.ASK_USER$WAITING;
 
+  const labelledBy = heading ? questionId : undefined;
+  const headingElement = heading && (
+    <h3 id={questionId} className="font-medium wrap-anywhere">
+      {heading.question}
+    </h3>
+  );
+  const context = (text?: string) =>
+    text && <p className="wrap-anywhere">{text}</p>;
+
   return (
     <section
-      aria-labelledby={questionId}
+      aria-labelledby={labelledBy}
       data-testid="elicitation-card"
-      className="mt-4 min-w-0 rounded-xl border border-border bg-surface p-4 text-sm text-contrast"
+      className="mt-4 flex min-w-0 flex-col gap-3 text-sm text-contrast"
     >
-      <h3 id={questionId} className="mb-3 font-medium wrap-anywhere">
-        {request.message}
-      </h3>
+      {context(heading?.context)}
       {canAnswer ? (
         <form
           onSubmit={(event) => {
@@ -245,10 +285,26 @@ export const ElicitationCard = React.memo(function ElicitationCard({
         >
           <fieldset
             disabled={sending}
-            aria-labelledby={questionId}
-            className="flex min-w-0 flex-col gap-4"
+            aria-labelledby={labelledBy}
+            className="flex min-w-0 flex-col gap-3"
           >
-            {fields.map(renderField)}
+            {blocks.map((block, index) => (
+              <React.Fragment key={block[0].name}>
+                {context(
+                  block[0].description &&
+                    splitQuestion(block[0].description).context,
+                )}
+                <div
+                  data-testid="elicitation-question"
+                  className={blockClassName}
+                >
+                  {index === 0 && headingElement}
+                  {block.map((field) =>
+                    renderField(field, fields.indexOf(field)),
+                  )}
+                </div>
+              </React.Fragment>
+            ))}
           </fieldset>
           <div className="flex justify-end gap-2">
             <BrandButton
@@ -270,7 +326,8 @@ export const ElicitationCard = React.memo(function ElicitationCard({
           </div>
         </form>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div data-testid="elicitation-question" className={blockClassName}>
+          {headingElement}
           {closed?.action === "accept" && closed.content && (
             <p className="font-medium wrap-anywhere">
               {formatElicitationAnswer(fields, closed.content)}
@@ -282,7 +339,7 @@ export const ElicitationCard = React.memo(function ElicitationCard({
         </div>
       )}
       {errorKey && (
-        <p role="alert" className="mt-3 text-feedback-error">
+        <p role="alert" className="text-feedback-error">
           {t(errorKey)}
         </p>
       )}

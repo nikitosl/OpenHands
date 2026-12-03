@@ -260,3 +260,69 @@ it("shows a Codex question as the question, with its header above", () => {
   expect(header.className).toContain("text-xs");
   expect(question.className).not.toContain("text-xs");
 });
+
+const questionBlock = (text: string) =>
+  screen.getByText(text).closest("[data-testid='elicitation-question']");
+
+it("shows a question's context as plain text above its compact block", () => {
+  const longQuestions: ACPElicitationRequestEvent = {
+    ...twoQuestions,
+    requested_schema: {
+      ...twoQuestions.requested_schema,
+      properties: {
+        ...twoQuestions.requested_schema.properties,
+        question_0: {
+          ...twoQuestions.requested_schema.properties!.question_0,
+          description:
+            "Redis needs a container. SQLite needs nothing. Which cache should we use?",
+        },
+      },
+    },
+  };
+  useEventStore.getState().addEvents([longQuestions]);
+  renderWithProviders(<Transcript />);
+
+  const context = screen.getByText(
+    "Redis needs a container. SQLite needs nothing.",
+  );
+  const block = questionBlock("Which cache should we use?");
+  expect(block).not.toBeNull();
+  expect(block).not.toContainElement(context);
+  expect(block).toContainElement(screen.getByRole("radio", { name: "Redis" }));
+  expect(block).toContainElement(screen.getAllByLabelText("Other")[0]);
+  expect(questionBlock("What should run before release?")).not.toBe(block);
+  expect(
+    screen.queryByText("Please answer the following questions."),
+  ).not.toBeInTheDocument();
+});
+
+it("shows a long single question's context above its block", () => {
+  useEventStore.getState().addEvents([
+    {
+      ...singleQuestion,
+      message: "Redis needs a container. Which cache should we use?",
+    },
+  ]);
+  renderWithProviders(<Transcript />);
+
+  const context = screen.getByText("Redis needs a container.");
+  const block = questionBlock("Which cache should we use?");
+  expect(block).not.toBeNull();
+  expect(block).not.toContainElement(context);
+  expect(block).toContainElement(
+    screen.getByRole("button", { name: /SQLite/ }),
+  );
+});
+
+it("hides Codex's generic heading", () => {
+  useEventStore
+    .getState()
+    .addEvents([
+      { ...singleQuestion, message: "Codex needs your input to continue." },
+    ]);
+  renderWithProviders(<Transcript />);
+
+  expect(
+    screen.queryByText("Codex needs your input to continue."),
+  ).not.toBeInTheDocument();
+});
