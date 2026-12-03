@@ -41,6 +41,10 @@ import {
 } from "./core/events/conversation-state-event";
 import { HookExecutionEvent } from "./core/events/hook-execution-event";
 import { ACPToolCallEvent } from "./core/events/acp-tool-call-event";
+import {
+  ACPElicitationRequestEvent,
+  ACPElicitationResponseEvent,
+} from "./core/events/acp-elicitation-event";
 import { StreamingDeltaEvent } from "./core/events/streaming-delta-event";
 import { SystemPromptEvent } from "./core/events/system-event";
 import { CondensationEvent } from "./core/events/condensation-event";
@@ -314,6 +318,18 @@ export const isACPToolCallEvent = (
   event: OpenHandsEvent,
 ): event is ACPToolCallEvent =>
   "kind" in event && event.kind === "ACPToolCallEvent";
+
+/** An ACP agent's question to the person (a form elicitation). */
+export const isACPElicitationRequestEvent = (
+  event: OpenHandsEvent,
+): event is ACPElicitationRequestEvent =>
+  "kind" in event && event.kind === "ACPElicitationRequestEvent";
+
+/** The person's answer to an ACP agent's question, or its cancellation. */
+export const isACPElicitationResponseEvent = (
+  event: OpenHandsEvent,
+): event is ACPElicitationResponseEvent =>
+  "kind" in event && event.kind === "ACPElicitationResponseEvent";
 
 export const isStreamingDeltaEvent = (
   event: OpenHandsEvent,
