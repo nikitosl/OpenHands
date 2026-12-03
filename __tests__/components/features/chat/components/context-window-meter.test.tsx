@@ -38,6 +38,15 @@ vi.mock("#/hooks/use-agent-state", () => ({
   useAgentState: () => ({ curAgentState: "awaiting_user_input" }),
 }));
 
+vi.mock(
+  "#/components/features/chat/components/subscription-limits-section",
+  () => ({
+    SubscriptionLimitsSection: () => (
+      <div data-testid="subscription-limits-section" />
+    ),
+  }),
+);
+
 // HeroUI Tooltip only mounts content on real-DOM hover; surface it eagerly.
 vi.mock("#/components/shared/buttons/styled-tooltip", () => ({
   StyledTooltip: ({
@@ -222,5 +231,32 @@ describe("ContextWindowMeter", () => {
     fireEvent.click(screen.getByTestId("context-window-plan-usage"));
 
     expect(navigateToTabMock).toHaveBeenCalledWith("usage");
+  });
+
+  it("shows subscription limits at the bottom of the popover", () => {
+    useMetricsStore.setState({
+      cost: null,
+      max_budget_per_task: null,
+      usage: {
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        context_window: 1_000_000,
+        per_turn_token: 198_500,
+      },
+    });
+
+    renderWithProviders(<ContextWindowMeter />);
+    fireEvent.click(screen.getByTestId("context-window-meter"));
+
+    const popover = screen.getByTestId("context-window-meter-popover");
+    const limits = screen.getByTestId("subscription-limits-section");
+    expect(popover.lastElementChild).toBe(limits);
+    expect(
+      screen
+        .getByTestId("context-window-plan-usage")
+        .compareDocumentPosition(limits) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
