@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatPlanName,
+  formatResetTime,
+  parseSubscriptionLimits,
+} from "#/utils/subscription-limits";
+
+describe("parseSubscriptionLimits", () => {
+  it("reads provider windows from the script output", () => {
+    const stdout = JSON.stringify({
+      providers: [
+        {
+          id: "claude",
+          plan: "team",
+          windows: [
+            { kind: "five_hour", usedPercent: 14, resetsAt: 1_796_910_600_000 },
+            {
+              kind: "weekly_all_models",
+              usedPercent: 50.5,
+              resetsAt: 1_797_210_000_000,
+            },
+          ],
+        },
+        { id: "codex", error: "not_signed_in" },
+      ],
+    });
+
+    expect(parseSubscriptionLimits(stdout)).toEqual([
+      {
+        id: "claude",
+        plan: "team",
+        error: null,
+        windows: [
+          { kind: "five_hour", usedPercent: 14, resetsAt: 1_796_910_600_000 },
+          {
+            kind: "weekly_all_models",
+            usedPercent: 50.5,
+            resetsAt: 1_797_210_000_000,
+          },
+        ],
+      },
+      { id: "codex", plan: null, error: "not_signed_in", windows: [] },
+    ]);
+  });
+
+  it("drops windows of unknown kinds or with malformed values", () => {
+    const stdout = JSON.stringify({
+      providers: [
+        {
+          id: "codex",
+          plan: "plus",
+          windows: [
+            { kind: "monthly", usedPercent: 3, resetsAt: 1 },
+            { kind: "weekly", usedPercent: "3", resetsAt: 1 },
+            { kind: "weekly", usedPercent: 3, resetsAt: 1_797_000_000_000 },
+          ],
+        },
+      ],
+    });
+
+    expect(parseSubscriptionLimits(stdout)[1].windows).toEqual([
+      { kind: "weekly", usedPercent: 3, resetsAt: 1_797_000_000_000 },
+    ]);
+  });
+
+  it("marks both providers unavailable when the output is not JSON", () => {
+    expect(parseSubscriptionLimits("bash: node: command not found")).toEqual([
+      { id: "claude", plan: null, error: "unavailable", windows: [] },
+      { id: "codex", plan: null, error: "unavailable", windows: [] },
+    ]);
+  });
+
+  it("marks a provider missing from the output as unavailable", () => {
+    const stdout = JSON.stringify({
+      providers: [{ id: "claude", plan: "max", windows: [] }],
+    });
+
+    expect(parseSubscriptionLimits(stdout)[1]).toEqual({
+      id: "codex",
+      plan: null,
+      error: "unavailable",
+      windows: [],
+    });
+  });
+});
+
+describe("formatPlanName", () => {
+  it.each([
+    ["team", "Team"],
+    ["max", "Max"],
+    ["self_serve_business_prolite", "Business"],
+    ["plus", "Plus"],
+    ["pro", "Pro"],
+    ["enterprise", "Enterprise"],
+  ])("formats %s as %s", (raw, expected) => {
+    expect(formatPlanName(raw)).toBe(expected);
+  });
+
+  it("returns null for unknown or missing plans", () => {
+    expect(formatPlanName("mystery_tier")).toBeNull();
+    expect(formatPlanName(null)).toBeNull();
+  });
+});
+
+describe("formatResetTime", () => {
+  const now = new Date(2026, 11, 3, 15, 0).getTime();
+
+  it("shows only the time for a reset later today", () => {
+    expect(
+      formatResetTime(new Date(2026, 11, 3, 19, 50).getTime(), now, "en-US"),
+    ).toBe("19:50");
+  });
+
+  it("shows weekday and time for a reset within a week", () => {
+    expect(
+      formatResetTime(new Date(2026, 11, 8, 4, 0).getTime(), now, "en-US"),
+    ).toBe("Tue 04:00");
+  });
+
+  it("shows the date for a later reset", () => {
+    expect(
+      formatResetTime(new Date(2026, 11, 20, 4, 0).getTime(), now, "en-US"),
+    ).toBe("Dec 20");
+  });
+});
