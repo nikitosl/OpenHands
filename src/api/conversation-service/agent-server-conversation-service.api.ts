@@ -14,6 +14,7 @@ import {
   VSCodeClient,
 } from "@openhands/typescript-client/clients";
 import { randomUUID } from "#/utils/random-uuid";
+import type { ACPElicitationResponseEvent } from "#/types/agent-server/core/events/acp-elicitation-event";
 import { isOpenHandsProviderModel } from "#/utils/format-model-name";
 import { AgentKind, Provider } from "#/types/settings";
 import type { ConversationRuntimeContext } from "#/api/conversation-file-upload.api";
@@ -703,6 +704,24 @@ class AgentServerConversationService {
     return new ConversationClient(
       getAgentServerClientOptions(runtime ?? {}),
     ).answerAskUser(conversationId, askId, answer);
+  }
+
+  /** Answer an ACP agent's pending question (`ACPElicitationRequestEvent`). */
+  static async respondToElicitation(
+    conversationId: string,
+    requestId: string,
+    answer: Pick<ACPElicitationResponseEvent, "action" | "content">,
+    runtime?: ConversationRuntimeContext | null,
+  ) {
+    if (
+      getActiveBackend().backend.kind === "cloud" &&
+      (!runtime?.conversationUrl || !runtime.sessionApiKey)
+    ) {
+      throw new Error("Conversation sandbox is still starting.");
+    }
+    return new ConversationClient(
+      getAgentServerClientOptions(runtime ?? {}),
+    ).respondToElicitation(conversationId, requestId, answer);
   }
 
   static async sendMessage(

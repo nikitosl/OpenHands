@@ -1,0 +1,230 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "test-utils";
+import { HttpError } from "@openhands/typescript-client";
+import { ConversationClient } from "@openhands/typescript-client/clients";
+import { Messages } from "#/components/conversation-events/chat/messages";
+import { shouldRenderEvent } from "#/components/conversation-events/chat/event-content-helpers/should-render-event";
+import { useEventStore } from "#/stores/use-event-store";
+import type {
+  ACPElicitationRequestEvent,
+  ACPElicitationResponseEvent,
+} from "#/types/agent-server/core";
+
+const singleQuestion: ACPElicitationRequestEvent = {
+  id: "question-1",
+  timestamp: "2026-12-03T12:00:00Z",
+  kind: "ACPElicitationRequestEvent",
+  source: "agent",
+  message: "Which cache should we use?",
+  tool_call_id: "tool-1",
+  requested_schema: {
+    type: "object",
+    properties: {
+      question_0: {
+        type: "string",
+        title: "Cache",
+        oneOf: [
+          {
+            const: "Redis",
+            title: "Redis",
+            description: "Fast, needs a container",
+          },
+          { const: "SQLite", title: "SQLite", description: "No dependencies" },
+        ],
+      },
+      question_0_custom: { type: "string", title: "Other" },
+    },
+  },
+};
+
+const twoQuestions: ACPElicitationRequestEvent = {
+  ...singleQuestion,
+  message: "Please answer the following questions.",
+  requested_schema: {
+    type: "object",
+    properties: {
+      question_0: {
+        type: "string",
+        title: "Cache",
+        description: "Which cache should we use?",
+        oneOf: [
+          { const: "Redis", title: "Redis" },
+          { const: "SQLite", title: "SQLite" },
+        ],
+      },
+      question_0_custom: { type: "string", title: "Other" },
+      question_1: {
+        type: "array",
+        title: "Checks",
+        description: "What should run before release?",
+        items: {
+          anyOf: [
+            { const: "Tests", title: "Tests" },
+            { const: "Lint", title: "Lint" },
+            { const: "Migrations", title: "Migrations" },
+          ],
+        },
+      },
+      question_1_custom: { type: "string", title: "Other" },
+    },
+  },
+};
+
+const responseTo = (
+  action: ACPElicitationResponseEvent["action"],
+  content: ACPElicitationResponseEvent["content"] = null,
+): ACPElicitationResponseEvent => ({
+  id: `response-${action}`,
+  timestamp: "2026-12-03T12:00:05Z",
+  kind: "ACPElicitationResponseEvent",
+  source: "user",
+  request_id: singleQuestion.id,
+  action,
+  content,
+});
+
+function Transcript({ readOnly = false }: { readOnly?: boolean }) {
+  const events = useEventStore((s) => s.events);
+  const messages = useEventStore((s) => s.uiEvents);
+  return (
+    <Messages
+      messages={messages.filter(shouldRenderEvent)}
+      allEvents={events}
+      readOnly={readOnly}
+    />
+  );
+}
+
+let respond: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  useEventStore.getState().clearEventsForConversation("test-conversation-id");
+  respond = vi
+    .spyOn(ConversationClient.prototype, "respondToElicitation")
+    .mockResolvedValue({ success: true });
+});
+afterEach(() => vi.restoreAllMocks());
+
+const conversationId = "test-conversation-id";
+const requestId = "question-1";
+
+it("renders the question card and hides the answer event itself", () => {
+  expect(shouldRenderEvent(singleQuestion)).toBe(true);
+  expect(shouldRenderEvent(responseTo("cancel"))).toBe(false);
+});
+
+it("answers a single question in one tap", async () => {
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(<Transcript />);
+
+  expect(screen.getByText("Which cache should we use?")).toBeInTheDocument();
+  expect(screen.getByText("Fast, needs a container")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /SQLite/ }));
+
+  await waitFor(() =>
+    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
+      action: "accept",
+      content: { question_0: "SQLite" },
+    }),
+  );
+});
+
+it("sends own words from the Other field", async () => {
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(<Transcript />);
+
+  await userEvent.type(screen.getByLabelText("Other"), "Memcached");
+  await userEvent.click(screen.getByRole("button", { name: "ASK_USER$SEND" }));
+
+  await waitFor(() =>
+    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
+      action: "accept",
+      content: { question_0_custom: "Memcached" },
+    }),
+  );
+});
+
+it("collects several questions, including a multi-select, before sending", async () => {
+  useEventStore.getState().addEvents([twoQuestions]);
+  renderWithProviders(<Transcript />);
+
+  expect(
+    screen.getByText("What should run before release?"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("ELICITATION$PICK_SEVERAL")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: "Redis" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Tests" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Migrations" }));
+  expect(respond).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "ASK_USER$SEND" }));
+
+  await waitFor(() =>
+    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
+      action: "accept",
+      content: { question_0: "Redis", question_1: ["Tests", "Migrations"] },
+    }),
+  );
+});
+
+it("skips a question by declining it", async () => {
+  useEventStore.getState().addEvents([twoQuestions]);
+  renderWithProviders(<Transcript />);
+
+  await userEvent.click(
+    screen.getByRole("button", { name: "ELICITATION$SKIP" }),
+  );
+
+  await waitFor(() =>
+    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
+      action: "decline",
+    }),
+  );
+});
+
+it("shows what was answered and takes no more answers", () => {
+  useEventStore.getState().addEvents([
+    twoQuestions,
+    responseTo("accept", {
+      question_0: "Redis",
+      question_1: ["Tests", "Migrations"],
+    }),
+  ]);
+  renderWithProviders(<Transcript />);
+
+  expect(screen.getByRole("status")).toHaveTextContent("ASK_USER$ANSWERED");
+  expect(screen.getByText("Redis · Tests, Migrations")).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["cancel", "ELICITATION$CANCELLED"],
+  ["decline", "ELICITATION$SKIPPED"],
+] as const)("shows a %s question as closed", (action, status) => {
+  useEventStore.getState().addEvents([singleQuestion, responseTo(action)]);
+  renderWithProviders(<Transcript />);
+
+  expect(screen.getByRole("status")).toHaveTextContent(status);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("takes no answer in a read-only view", () => {
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(<Transcript readOnly />);
+
+  expect(screen.getByRole("status")).toHaveTextContent("ASK_USER$WAITING");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("says so when the question was already closed on the server", async () => {
+  respond.mockRejectedValue(new HttpError(400, "Bad Request", {}));
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(<Transcript />);
+
+  await userEvent.click(screen.getByRole("button", { name: /Redis/ }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ASK_USER$SUPERSEDED",
+  );
+});

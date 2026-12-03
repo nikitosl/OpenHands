@@ -16,6 +16,8 @@ import { I18nKey } from "#/i18n/declaration";
 import { useAgentState, usePlanningAgentState } from "#/hooks/use-agent-state";
 import { AgentState } from "#/types/agent-state";
 import {
+  isACPElicitationRequestEvent,
+  isACPElicitationResponseEvent,
   isActionEvent,
   isObservationEvent,
   isPlanningFileEditorObservationEvent,
@@ -36,6 +38,7 @@ import { getSingleToolEvent } from "./event-message-components/event-group-summa
 import { EventGroup } from "./event-message-components/event-group";
 import { ThoughtEventMessage } from "./event-message-components/thought-event-message";
 import { DecisionCard } from "./event-message-components/decision-card";
+import { ElicitationCard } from "./event-message-components/elicitation-card";
 import { indexDecisionClosures } from "#/utils/decision-closures";
 import { getStepKey, StepDisclosureContext } from "./step-disclosure-context";
 import { useModelStore } from "#/stores/model-store";
@@ -405,6 +408,15 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       () => indexDecisionClosures(allEvents),
       [allEvents],
     );
+    const elicitationResponses = React.useMemo(
+      () =>
+        new Map(
+          allEvents
+            .filter(isACPElicitationResponseEvent)
+            .map((event) => [event.request_id, event]),
+        ),
+      [allEvents],
+    );
     // Rebuilt on every virtualizer scroll re-render, so memoize it on the rows
     // it is derived from (the PR bounds per-scroll work).
     const groupedReasoningIds = React.useMemo(
@@ -451,6 +463,16 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       detailsOnly = false,
     ) => {
       const stepKey = getStepKey(event);
+      if (isACPElicitationRequestEvent(event)) {
+        return (
+          <ElicitationCard
+            key={stepKey}
+            request={event}
+            response={elicitationResponses.get(event.id)}
+            readOnly={readOnly}
+          />
+        );
+      }
       const action = isObservationEvent(event)
         ? actionById.get(event.action_id)
         : undefined;

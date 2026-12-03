@@ -11,6 +11,7 @@ import {
   isGoalConversationStateUpdateEvent,
   isHookExecutionEvent,
   isACPToolCallEvent,
+  isACPElicitationRequestEvent,
   isStreamingDeltaEvent,
   isUserRejectObservation,
 } from "#/types/agent-server/type-guards";
@@ -220,6 +221,12 @@ export const shouldRenderEvent = (event: OpenHandsEvent) => {
 
   if (isStreamingDeltaEvent(event)) {
     return event.content !== null || event.reasoning_content !== null;
+  }
+
+  // An ACP agent's question renders as its form card; the answer event is
+  // shown on that card, not on its own.
+  if (isACPElicitationRequestEvent(event)) {
+    return true;
   }
 
   // Don't render any other event types (system events, etc.)
