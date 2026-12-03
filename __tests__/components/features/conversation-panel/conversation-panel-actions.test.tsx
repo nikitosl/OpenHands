@@ -367,7 +367,7 @@ describe("ConversationPanel conversation actions", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("should archive a conversation and remove it from the list", async () => {
+  it("archives a conversation immediately and removes it from the list", async () => {
     const user = userEvent.setup();
     const items = mockConversations.map((conversation) => ({
       ...conversation,
@@ -401,15 +401,15 @@ describe("ConversationPanel conversation actions", () => {
     await user.click(screen.getByTestId("archive-button"));
 
     expect(
-      screen.getByText("CONVERSATION$CONFIRM_ARCHIVE"),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /archive/i }));
-
+      screen.queryByText("CONVERSATION$CONFIRM_ARCHIVE"),
+    ).not.toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.queryByText("CONVERSATION$CONFIRM_ARCHIVE"),
-      ).not.toBeInTheDocument();
+        AgentServerConversationService.updateConversationTagFlags,
+      ).toHaveBeenCalledWith("1", undefined, {
+        archived: true,
+        pinned: false,
+      });
     });
 
     await waitFor(() => {
