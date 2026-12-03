@@ -8,6 +8,7 @@ import { clearAgentServerHomeDirCache } from "#/api/agent-server-home";
 import {
   BacklogFormatError,
   addBacklogItem,
+  attachBacklogConversation,
   formatBacklogPrompt,
   loadBacklog,
   parseBacklog,
@@ -44,9 +45,44 @@ const ITEM = {
   created_at: "2026-12-03T10:00:00.000Z",
 };
 
+const EMPTY_TRACKING = {
+  stage: "backlog",
+  stage_history: [],
+  conversations: [],
+  links: [],
+  artifacts: [],
+};
+
+const TRACKED = {
+  ...ITEM,
+  stage: "mr",
+  stage_history: [
+    { stage: "developing", at: "2026-12-03T11:00:00.000Z", by: "agent" },
+    { stage: "mr", at: "2026-12-03T12:00:00.000Z", by: "agent" },
+  ],
+  conversations: [
+    {
+      id: "conv-1",
+      title: "Login fix",
+      started_at: "2026-12-03T11:00:00.000Z",
+    },
+  ],
+  links: [{ kind: "MR", label: "!42 fix login", url: "https://git/mr/42" }],
+  artifacts: [
+    { label: "Test report", path: "reports/login.md" },
+    { label: "Screenshot", url: "https://files/shot.png" },
+  ],
+};
+
 describe("parseBacklog", () => {
-  it("reads a JSON array of items", () => {
-    expect(parseBacklog(JSON.stringify([ITEM]))).toEqual([ITEM]);
+  it("reads items with stages, conversations, links and artifacts", () => {
+    expect(parseBacklog(JSON.stringify([TRACKED]))).toEqual([TRACKED]);
+  });
+
+  it("reads an item in the old format as a backlog item", () => {
+    expect(parseBacklog(JSON.stringify([ITEM]))).toEqual([
+      { ...ITEM, ...EMPTY_TRACKING },
+    ]);
   });
 
   it("treats an empty file as an empty backlog", () => {
@@ -56,8 +92,28 @@ describe("parseBacklog", () => {
   it("defaults a missing description to an empty string", () => {
     const { description: _omit, ...withoutDescription } = ITEM;
     expect(parseBacklog(JSON.stringify([withoutDescription]))).toEqual([
-      { ...ITEM, description: "" },
+      { ...ITEM, ...EMPTY_TRACKING, description: "" },
     ]);
+  });
+
+  it("keeps an unknown stage name as written by the agent", () => {
+    const [item] = parseBacklog(JSON.stringify([{ ...ITEM, stage: "review" }]));
+    expect(item.stage).toBe("review");
+  });
+
+  it("skips malformed optional entries instead of failing", () => {
+    const [item] = parseBacklog(
+      JSON.stringify([
+        {
+          ...TRACKED,
+          stage_history: [...TRACKED.stage_history, { at: "x" }, "mr"],
+          conversations: [...TRACKED.conversations, { title: "no id" }],
+          links: [...TRACKED.links, { kind: "MR", label: "no url" }],
+          artifacts: [...TRACKED.artifacts, { label: "nothing" }],
+        },
+      ]),
+    );
+    expect(item).toEqual(TRACKED);
   });
 
   it.each([
@@ -70,12 +126,28 @@ describe("parseBacklog", () => {
 });
 
 describe("formatBacklogPrompt", () => {
-  it("joins title and description", () => {
-    expect(formatBacklogPrompt(ITEM)).toBe("Fix login\n\nUsers see 500");
+  const item = { ...ITEM, ...EMPTY_TRACKING };
+
+  it("starts with the title and description", () => {
+    expect(formatBacklogPrompt(item)).toMatch(/^Fix login\n\nUsers see 500\n/);
   });
 
-  it("sends only the title when there is no description", () => {
-    expect(formatBacklogPrompt({ ...ITEM, description: "" })).toBe("Fix login");
+  it("starts with the title alone when there is no description", () => {
+    expect(formatBacklogPrompt({ ...item, description: "" })).toMatch(
+      /^Fix login\n\n---\n/,
+    );
+  });
+
+  it("tells the agent which item to track and how", () => {
+    const prompt = formatBacklogPrompt(item);
+
+    expect(prompt).toContain("a1");
+    expect(prompt).toContain(".agent/backlog.json");
+    for (const stage of ["developing", "mr", "deploying", "testing", "done"]) {
+      expect(prompt).toContain(stage);
+    }
+    expect(prompt).toMatch(/links/);
+    expect(prompt).toMatch(/artifacts/);
   });
 });
 
@@ -101,7 +173,9 @@ describe("backlog file access", () => {
   it("loads .agent/backlog.json from the working directory", async () => {
     downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM]));
 
-    await expect(loadBacklog("/repo")).resolves.toEqual([ITEM]);
+    await expect(loadBacklog("/repo")).resolves.toEqual([
+      { ...ITEM, ...EMPTY_TRACKING },
+    ]);
     expect(downloadAsTextMock).toHaveBeenCalledWith(
       "/repo/.agent/backlog.json",
     );
@@ -129,7 +203,7 @@ describe("backlog file access", () => {
     await expect(loadBacklog("/repo")).rejects.toThrow("boom");
   });
 
-  it("prepends a new item and writes the file", async () => {
+  it("prepends a new backlog-stage item and keeps existing items as written", async () => {
     downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM]));
 
     const items = await addBacklogItem("/repo", {
@@ -137,18 +211,22 @@ describe("backlog file access", () => {
       description: " later ",
     });
 
-    expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({
+    const written = JSON.parse(uploadTextMock.mock.calls[0][0]);
+    expect(uploadTextMock.mock.calls[0][1]).toBe("/repo/.agent/backlog.json");
+    expect(written).toHaveLength(2);
+    expect(written[0]).toMatchObject({
       title: "Add tests",
       description: "later",
+      stage: "backlog",
+      stage_history: [{ stage: "backlog", at: expect.any(String), by: "user" }],
+      conversations: [],
+      links: [],
+      artifacts: [],
     });
-    expect(items[0].id).toEqual(expect.any(String));
-    expect(items[0].id).not.toBe(ITEM.id);
-    expect(items[1]).toEqual(ITEM);
-    expect(uploadTextMock).toHaveBeenCalledWith(
-      `${JSON.stringify(items, null, 2)}\n`,
-      "/repo/.agent/backlog.json",
-    );
+    expect(written[0].id).toEqual(expect.any(String));
+    expect(written[0].id).not.toBe(ITEM.id);
+    expect(written[1]).toEqual(ITEM);
+    expect(items).toEqual(parseBacklog(JSON.stringify(written)));
   });
 
   it("creates the file when adding to a missing backlog", async () => {
@@ -174,15 +252,68 @@ describe("backlog file access", () => {
     expect(uploadTextMock).not.toHaveBeenCalled();
   });
 
-  it("removes an item by id using the latest file contents", async () => {
-    const other = { ...ITEM, id: "b2", title: "Other" };
+  it("removes an item by id and keeps the others exactly as written", async () => {
+    const other = { ...TRACKED, id: "b2", agent_notes: "kept" };
     downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM, other]));
 
-    await expect(removeBacklogItem("/repo", "a1")).resolves.toEqual([other]);
+    await expect(removeBacklogItem("/repo", "a1")).resolves.toEqual(
+      parseBacklog(JSON.stringify([other])),
+    );
     expect(uploadTextMock).toHaveBeenCalledWith(
       `${JSON.stringify([other], null, 2)}\n`,
       "/repo/.agent/backlog.json",
     );
+  });
+
+  it("attaches a conversation without touching the stage or agent fields", async () => {
+    const raw = { ...TRACKED, agent_notes: "kept" };
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([raw]));
+
+    const items = await attachBacklogConversation("/repo", "a1", {
+      id: "conv-2",
+      title: "Second try",
+    });
+
+    const [written] = JSON.parse(uploadTextMock.mock.calls[0][0]);
+    expect(written).toEqual({
+      ...raw,
+      conversations: [
+        ...raw.conversations,
+        { id: "conv-2", title: "Second try", started_at: expect.any(String) },
+      ],
+    });
+    expect(items[0].stage).toBe("mr");
+  });
+
+  it("adds a conversations list to an old-format item", async () => {
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM]));
+
+    await attachBacklogConversation("/repo", "a1", { id: "conv-2" });
+
+    const [written] = JSON.parse(uploadTextMock.mock.calls[0][0]);
+    expect(written).toEqual({
+      ...ITEM,
+      conversations: [
+        { id: "conv-2", title: "", started_at: expect.any(String) },
+      ],
+    });
+  });
+
+  it("does not attach the same conversation twice", async () => {
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([TRACKED]));
+
+    await attachBacklogConversation("/repo", "a1", { id: "conv-1" });
+
+    expect(uploadTextMock).not.toHaveBeenCalled();
+  });
+
+  it("fails to attach to a missing item without writing", async () => {
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM]));
+
+    await expect(
+      attachBacklogConversation("/repo", "gone", { id: "conv-2" }),
+    ).rejects.toThrow();
+    expect(uploadTextMock).not.toHaveBeenCalled();
   });
 
   it("fails when the upload reports an error", async () => {

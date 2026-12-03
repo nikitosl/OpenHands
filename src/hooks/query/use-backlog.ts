@@ -3,14 +3,21 @@ import { useActiveBackend } from "#/contexts/active-backend-context";
 import { BACKLOG_QUERY_KEYS } from "#/hooks/query/query-keys";
 import {
   addBacklogItem,
+  attachBacklogConversation,
   loadBacklog,
   removeBacklogItem,
   type BacklogDraft,
   type BacklogItem,
 } from "#/api/backlog-service";
 
+/** The agent edits the file while it works; re-read it this often while visible. */
+const BACKLOG_POLL_INTERVAL_MS = 10_000;
+
 /** Backlog of `workingDir`; disabled while there is no directory. */
-export function useBacklog(workingDir: string | null) {
+export function useBacklog(
+  workingDir: string | null,
+  { poll = false }: { poll?: boolean } = {},
+) {
   const { backend } = useActiveBackend();
   const queryClient = useQueryClient();
   const queryKey = BACKLOG_QUERY_KEYS.items(backend.id, workingDir ?? "");
@@ -22,6 +29,7 @@ export function useBacklog(workingDir: string | null) {
     queryFn: () => loadBacklog(workingDir!),
     enabled: !!workingDir,
     retry: false,
+    refetchInterval: poll ? BACKLOG_POLL_INTERVAL_MS : false,
   });
 
   const add = useMutation({
@@ -34,5 +42,16 @@ export function useBacklog(workingDir: string | null) {
     onSuccess: setItems,
   });
 
-  return { query, add, remove };
+  const attach = useMutation({
+    mutationFn: ({
+      id,
+      conversation,
+    }: {
+      id: string;
+      conversation: { id: string; title?: string };
+    }) => attachBacklogConversation(workingDir!, id, conversation),
+    onSuccess: setItems,
+  });
+
+  return { query, add, remove, attach };
 }

@@ -7,11 +7,53 @@ import { isSdkHttpError } from "#/utils/sdk-http-error";
 /** Backlog file, relative to the conversation's working directory. */
 export const BACKLOG_FILE_PATH = ".agent/backlog.json";
 
+/** Stages in order; the agent moves an item through them. */
+export const BACKLOG_STAGES = [
+  "backlog",
+  "developing",
+  "mr",
+  "deploying",
+  "testing",
+  "done",
+] as const;
+
+export type BacklogStage = (typeof BACKLOG_STAGES)[number];
+
+export interface BacklogStageChange {
+  stage: string;
+  at: string;
+  by: string;
+}
+
+export interface BacklogConversation {
+  id: string;
+  title: string;
+  started_at: string;
+}
+
+export interface BacklogLink {
+  kind: string;
+  label: string;
+  url: string;
+}
+
+export interface BacklogArtifact {
+  label: string;
+  path?: string;
+  url?: string;
+}
+
 export interface BacklogItem {
   id: string;
   title: string;
   description: string;
   created_at: string;
+  /** Written by the agent; may be a name outside `BACKLOG_STAGES`. */
+  stage: string;
+  stage_history: BacklogStageChange[];
+  conversations: BacklogConversation[];
+  links: BacklogLink[];
+  artifacts: BacklogArtifact[];
 }
 
 export interface BacklogDraft {
@@ -26,16 +68,71 @@ export class BacklogFormatError extends Error {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type RawItem = Record<string, unknown>;
+type RawBacklogItem = RawItem & { id: string; title: string };
+
+function isRecord(value: unknown): value is RawItem {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function parseBacklog(text: string): BacklogItem[] {
-  if (!text.trim()) return [];
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** Keeps the entries of an agent-written list that have the required fields. */
+function entries<T>(value: unknown, read: (entry: RawItem) => T | null): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const item = isRecord(entry) ? read(entry) : null;
+    return item ? [item] : [];
+  });
+}
+
+function toItem(raw: RawBacklogItem): BacklogItem {
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: text(raw.description),
+    created_at: text(raw.created_at),
+    stage: text(raw.stage) || "backlog",
+    stage_history: entries(raw.stage_history, (entry) =>
+      text(entry.stage)
+        ? { stage: text(entry.stage), at: text(entry.at), by: text(entry.by) }
+        : null,
+    ),
+    conversations: entries(raw.conversations, (entry) =>
+      text(entry.id)
+        ? {
+            id: text(entry.id),
+            title: text(entry.title),
+            started_at: text(entry.started_at),
+          }
+        : null,
+    ),
+    links: entries(raw.links, (entry) =>
+      text(entry.url)
+        ? {
+            kind: text(entry.kind),
+            label: text(entry.label),
+            url: text(entry.url),
+          }
+        : null,
+    ),
+    artifacts: entries(raw.artifacts, (entry) => {
+      if (!text(entry.path) && !text(entry.url)) return null;
+      return {
+        label: text(entry.label),
+        ...(text(entry.path) ? { path: text(entry.path) } : {}),
+        ...(text(entry.url) ? { url: text(entry.url) } : {}),
+      };
+    }),
+  };
+}
+
+function parseRawItems(fileText: string): RawBacklogItem[] {
+  if (!fileText.trim()) return [];
 
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(fileText);
   } catch {
     throw new BacklogFormatError(`${BACKLOG_FILE_PATH} is not valid JSON.`);
   }
@@ -54,20 +151,32 @@ export function parseBacklog(text: string): BacklogItem[] {
         `${BACKLOG_FILE_PATH} has an item without an id or title.`,
       );
     }
-    return {
-      id: item.id,
-      title: item.title,
-      description: typeof item.description === "string" ? item.description : "",
-      created_at: typeof item.created_at === "string" ? item.created_at : "",
-    };
+    return item as RawBacklogItem;
   });
 }
 
-/** Message text sent to the agent for a backlog item. */
+export function parseBacklog(fileText: string): BacklogItem[] {
+  return parseRawItems(fileText).map(toItem);
+}
+
+/**
+ * Message sent to the agent: the task itself, then how to keep its backlog
+ * item up to date. Only the agent changes stages.
+ */
 export function formatBacklogPrompt(item: BacklogItem): string {
-  return item.description.trim()
+  const task = item.description.trim()
     ? `${item.title}\n\n${item.description}`
     : item.title;
+  return [
+    task,
+    "",
+    "---",
+    `This is backlog item "${item.id}" in ${BACKLOG_FILE_PATH} (in the working directory). Keep that item up to date while you work:`,
+    `- Set "stage" as the work moves: "developing" (now) → "mr" → "deploying" → "testing" → "done", and append {"stage", "at": ISO time, "by": "agent"} to "stage_history".`,
+    `- Add links to "links" as {"kind": "MR" | "Pipeline" | "Deploy" | ..., "label", "url"}.`,
+    `- Add results to "artifacts" as {"label", "path"} for files in the working directory or {"label", "url"}.`,
+    "Edit only this item and keep the file a valid JSON array.",
+  ].join("\n");
 }
 
 async function openBacklogFile(workingDir: string) {
@@ -78,12 +187,12 @@ async function openBacklogFile(workingDir: string) {
   };
 }
 
-async function readItems(
+async function readRawItems(
   workspace: RemoteWorkspace,
   path: string,
-): Promise<BacklogItem[]> {
+): Promise<RawBacklogItem[]> {
   try {
-    return parseBacklog(await workspace.downloadAsText(path));
+    return parseRawItems(await workspace.downloadAsText(path));
   } catch (error) {
     if (isSdkHttpError(error) && (error as { status: number }).status === 404) {
       return [];
@@ -92,11 +201,12 @@ async function readItems(
   }
 }
 
-async function writeItems(
+/** Writes the agent's raw objects back so fields Canvas does not know survive. */
+async function writeRawItems(
   workspace: RemoteWorkspace,
   path: string,
-  items: BacklogItem[],
-): Promise<void> {
+  items: RawItem[],
+): Promise<BacklogItem[]> {
   const result = await workspace.uploadText(
     `${JSON.stringify(items, null, 2)}\n`,
     path,
@@ -104,16 +214,17 @@ async function writeItems(
   if (!result.success) {
     throw new Error(result.error || `Failed to write ${BACKLOG_FILE_PATH}.`);
   }
+  return parseBacklog(JSON.stringify(items));
 }
 
 export async function loadBacklog(workingDir: string): Promise<BacklogItem[]> {
   const { workspace, path } = await openBacklogFile(workingDir);
-  return readItems(workspace, path);
+  return (await readRawItems(workspace, path)).map(toItem);
 }
 
 /**
- * Add and remove re-read the file first so edits made outside Canvas (by
- * the agent or by hand) are not lost.
+ * Every write re-reads the file first so edits made outside Canvas (by the
+ * agent or by hand) are not lost.
  */
 export async function addBacklogItem(
   workingDir: string,
@@ -123,17 +234,22 @@ export async function addBacklogItem(
   if (!title) throw new Error("Backlog item title is required.");
 
   const { workspace, path } = await openBacklogFile(workingDir);
-  const items = [
-    {
-      id: randomUUID(),
-      title,
-      description: draft.description?.trim() ?? "",
-      created_at: new Date().toISOString(),
-    },
-    ...(await readItems(workspace, path)),
-  ];
-  await writeItems(workspace, path, items);
-  return items;
+  const now = new Date().toISOString();
+  const item: BacklogItem = {
+    id: randomUUID(),
+    title,
+    description: draft.description?.trim() ?? "",
+    created_at: now,
+    stage: "backlog",
+    stage_history: [{ stage: "backlog", at: now, by: "user" }],
+    conversations: [],
+    links: [],
+    artifacts: [],
+  };
+  return writeRawItems(workspace, path, [
+    { ...item },
+    ...(await readRawItems(workspace, path)),
+  ]);
 }
 
 export async function removeBacklogItem(
@@ -141,9 +257,40 @@ export async function removeBacklogItem(
   id: string,
 ): Promise<BacklogItem[]> {
   const { workspace, path } = await openBacklogFile(workingDir);
-  const items = (await readItems(workspace, path)).filter(
+  const items = (await readRawItems(workspace, path)).filter(
     (item) => item.id !== id,
   );
-  await writeItems(workspace, path, items);
-  return items;
+  return writeRawItems(workspace, path, items);
+}
+
+/** Records that the item was sent to a conversation; the stage is the agent's. */
+export async function attachBacklogConversation(
+  workingDir: string,
+  id: string,
+  conversation: { id: string; title?: string },
+): Promise<BacklogItem[]> {
+  const { workspace, path } = await openBacklogFile(workingDir);
+  const items = await readRawItems(workspace, path);
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) throw new Error(`Backlog item ${id} no longer exists.`);
+
+  const conversations = Array.isArray(item.conversations)
+    ? item.conversations
+    : [];
+  if (
+    conversations.some(
+      (entry) => isRecord(entry) && entry.id === conversation.id,
+    )
+  ) {
+    return items.map(toItem);
+  }
+  item.conversations = [
+    ...conversations,
+    {
+      id: conversation.id,
+      title: conversation.title ?? "",
+      started_at: new Date().toISOString(),
+    },
+  ];
+  return writeRawItems(workspace, path, items);
 }

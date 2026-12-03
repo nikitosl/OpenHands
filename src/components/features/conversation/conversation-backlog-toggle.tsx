@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -12,6 +12,7 @@ import {
   formControlMutedHoverClassName,
   formControlTransitionClassName,
 } from "#/utils/form-control-classes";
+import { ConversationBacklogDetails } from "./conversation-backlog-details";
 import { ConversationBacklogPanel } from "./conversation-backlog-panel";
 
 /** Same 28px header button as Git actions. */
@@ -33,8 +34,12 @@ export function ConversationBacklogToggle() {
   const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useClickOutsideElement<HTMLDivElement>(() =>
-    setIsOpen(false),
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  // The details drawer is portaled out of this container; clicks in it are not "outside".
+  const detailsRef = useRef<HTMLElement>(null);
+  const containerRef = useClickOutsideElement<HTMLDivElement>(
+    () => setIsOpen(false),
+    detailsRef,
   );
 
   // The selected workspace is the repo the user picked; worktree
@@ -45,16 +50,24 @@ export function ConversationBacklogToggle() {
       : conversation?.selected_workspace?.trim() ||
         conversation?.workspace?.working_dir?.trim() ||
         null;
-  const backlog = useBacklog(workingDir);
+  const backlog = useBacklog(workingDir, {
+    poll: isOpen || detailsId !== null,
+  });
+  const details = backlog.query.data?.find((item) => item.id === detailsId);
+  const openCount = backlog.query.data?.filter(
+    (item) => item.stage !== "done",
+  ).length;
 
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen && !detailsId) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key !== "Escape") return;
+      setIsOpen(false);
+      setDetailsId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, detailsId]);
 
   if (!workingDir) return null;
 
@@ -65,7 +78,11 @@ export function ConversationBacklogToggle() {
     >
       <button
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => {
+          setDetailsId(null);
+          if (!isOpen) backlog.query.refetch();
+          setIsOpen((open) => !open);
+        }}
         className={cn(
           BACKLOG_BUTTON_CLASSNAME,
           isOpen && "bg-contrast/10 text-foreground",
@@ -78,9 +95,9 @@ export function ConversationBacklogToggle() {
         <span className="whitespace-nowrap">
           {t(I18nKey.CONVERSATION$BACKLOG)}
         </span>
-        {backlog.query.data ? (
+        {openCount !== undefined ? (
           <span className="min-w-4 rounded-full bg-contrast/10 px-1.5 py-0.5 text-2xs text-foreground">
-            {backlog.query.data.length}
+            {openCount}
           </span>
         ) : null}
       </button>
@@ -89,6 +106,23 @@ export function ConversationBacklogToggle() {
           workingDir={workingDir}
           backlog={backlog}
           onClose={() => setIsOpen(false)}
+          onOpenDetails={(id) => {
+            setIsOpen(false);
+            setDetailsId(id);
+          }}
+        />
+      ) : null}
+      {details ? (
+        <ConversationBacklogDetails
+          drawerRef={detailsRef}
+          item={details}
+          workingDir={workingDir}
+          backlog={backlog}
+          onBack={() => {
+            setDetailsId(null);
+            setIsOpen(true);
+          }}
+          onClose={() => setDetailsId(null)}
         />
       ) : null}
     </div>

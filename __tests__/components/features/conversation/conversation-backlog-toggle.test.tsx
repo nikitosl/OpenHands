@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { ConversationBacklogToggle } from "#/components/features/conversation/conversation-backlog-toggle";
 import { BacklogFormatError, type BacklogItem } from "#/api/backlog-service";
@@ -10,6 +10,7 @@ const {
   loadBacklog,
   addBacklogItem,
   removeBacklogItem,
+  attachBacklogConversation,
   send,
   createConversation,
   conversationState,
@@ -20,6 +21,7 @@ const {
   loadBacklog: vi.fn(),
   addBacklogItem: vi.fn(),
   removeBacklogItem: vi.fn(),
+  attachBacklogConversation: vi.fn(),
   send: vi.fn(),
   createConversation: vi.fn(),
   conversationState: { value: null as Record<string, unknown> | null },
@@ -33,6 +35,7 @@ vi.mock("#/api/backlog-service", async (importOriginal) => ({
   loadBacklog,
   addBacklogItem,
   removeBacklogItem,
+  attachBacklogConversation,
 }));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
@@ -64,17 +67,52 @@ vi.mock("#/utils/custom-toast-handlers", () => ({
   displayApiErrorToast: toasts.error,
 }));
 
+const NOT_STARTED = {
+  stage: "backlog",
+  stage_history: [],
+  conversations: [],
+  links: [],
+  artifacts: [],
+};
 const ITEM: BacklogItem = {
   id: "a1",
   title: "Fix login",
   description: "Users see 500",
   created_at: "2026-12-03T10:00:00.000Z",
+  ...NOT_STARTED,
 };
 const OTHER: BacklogItem = {
   id: "b2",
   title: "Write docs",
   description: "",
   created_at: "2026-12-02T10:00:00.000Z",
+  ...NOT_STARTED,
+};
+const IN_REVIEW: BacklogItem = {
+  id: "c3",
+  title: "Add reactions",
+  description: "React to incoming messages",
+  created_at: "2026-12-01T10:00:00.000Z",
+  stage: "mr",
+  stage_history: [
+    { stage: "developing", at: "2026-12-01T11:00:00.000Z", by: "agent" },
+    { stage: "mr", at: "2026-12-01T12:00:00.000Z", by: "agent" },
+  ],
+  conversations: [
+    { id: "conv-7", title: "First try", started_at: "2026-12-01T11:00:00Z" },
+    { id: "conv-8", title: "Reactions", started_at: "2026-12-01T11:30:00Z" },
+  ],
+  links: [{ kind: "MR", label: "!42 reactions", url: "https://git/mr/42" }],
+  artifacts: [
+    { label: "Test report", path: "reports/reactions.md" },
+    { label: "Screenshot", url: "https://files/shot.png" },
+  ],
+};
+const SHIPPED: BacklogItem = {
+  ...IN_REVIEW,
+  id: "d4",
+  title: "Old feature",
+  stage: "done",
 };
 
 async function openPanel(navigate = vi.fn()) {
@@ -91,6 +129,7 @@ describe("ConversationBacklogToggle", () => {
     vi.clearAllMocks();
     conversationState.value = {
       id: "conv-1",
+      title: "Current chat",
       selected_workspace: "/repo",
       workspace: { working_dir: "/tmp/worktrees/conv-1/repo" },
     };
@@ -98,12 +137,19 @@ describe("ConversationBacklogToggle", () => {
     archivedState.value = false;
     loadBacklog.mockResolvedValue([ITEM, OTHER]);
     removeBacklogItem.mockResolvedValue([OTHER]);
+    attachBacklogConversation.mockResolvedValue([ITEM, OTHER]);
     send.mockResolvedValue({ queued: false });
     createConversation.mockResolvedValue({ conversation_id: "conv-2" });
     useConversationStore.setState({ messageToSend: null });
   });
 
-  it("shows the item count for the conversation's selected workspace", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts the items that are not done for the conversation's selected workspace", async () => {
+    loadBacklog.mockResolvedValue([ITEM, IN_REVIEW, SHIPPED]);
+
     renderWithProviders(<ConversationBacklogToggle />);
 
     const toggle = await screen.findByTestId("conversation-backlog-toggle");
@@ -151,9 +197,132 @@ describe("ConversationBacklogToggle", () => {
     await openPanel();
 
     expect(await screen.findByText("Fix login")).toBeInTheDocument();
-    expect(screen.getByText("Users see 500")).toBeInTheDocument();
     expect(screen.getByText("Write docs")).toBeInTheDocument();
     expect(screen.getByText("/repo/.agent/backlog.json")).toBeInTheDocument();
+  });
+
+  it("groups items into in progress, backlog and a collapsed done section", async () => {
+    loadBacklog.mockResolvedValue([
+      ITEM,
+      IN_REVIEW,
+      SHIPPED,
+      { ...OTHER, stage: "review" },
+    ]);
+    const user = await openPanel();
+
+    const inProgress = await screen.findByTestId("backlog-group-in-progress");
+    expect(within(inProgress).getByText("Add reactions")).toBeInTheDocument();
+    expect(within(inProgress).getByText("review")).toBeInTheDocument();
+    expect(within(inProgress).getByText("Write docs")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("backlog-group-backlog")).getByText(
+        "Fix login",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Old feature")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("backlog-group-done-toggle"));
+
+    expect(screen.getByText("Old feature")).toBeInTheDocument();
+  });
+
+  it("links an in-progress item to its MR and latest conversation", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW]);
+    const navigate = vi.fn();
+    const user = await openPanel(navigate);
+
+    const mrLink = await screen.findByRole("link", { name: /!42/ });
+    expect(mrLink).toHaveAttribute("href", "https://git/mr/42");
+    expect(mrLink).toHaveAttribute("target", "_blank");
+
+    await user.click(screen.getByRole("button", { name: /Reactions/ }));
+
+    expect(navigate).toHaveBeenCalledWith("/conversations/conv-8");
+  });
+
+  it("opens read-only details with conversations, links, artifacts and history", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW]);
+    const navigate = vi.fn();
+    const user = await openPanel(navigate);
+
+    await user.click(await screen.findByTestId("backlog-item-c3"));
+
+    const details = screen.getByTestId("conversation-backlog-details");
+    expect(
+      screen.queryByTestId("conversation-backlog-panel"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(details).getByText("React to incoming messages"),
+    ).toBeInTheDocument();
+    const current = within(details).getByTestId("backlog-stage-mr");
+    expect(current).toHaveAttribute("aria-current", "step");
+    expect(
+      within(details).queryByRole("button", {
+        name: "CONVERSATION$BACKLOG_STAGE_DONE",
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(details).getByRole("link", { name: /!42 reactions/ }),
+    ).toHaveAttribute("href", "https://git/mr/42");
+    expect(
+      within(details).getByText("reports/reactions.md"),
+    ).toBeInTheDocument();
+    expect(
+      within(details).getByRole("link", { name: /Screenshot/ }),
+    ).toHaveAttribute("href", "https://files/shot.png");
+    expect(
+      within(details).getAllByTestId("backlog-history-entry"),
+    ).toHaveLength(2);
+
+    await user.click(
+      within(details).getByRole("button", { name: /First try/ }),
+    );
+    expect(navigate).toHaveBeenCalledWith("/conversations/conv-7");
+  });
+
+  it("returns from details to the list", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW]);
+    const user = await openPanel();
+
+    await user.click(await screen.findByTestId("backlog-item-c3"));
+    await user.click(screen.getByTestId("backlog-details-back"));
+
+    expect(
+      screen.queryByTestId("conversation-backlog-details"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("conversation-backlog-panel"),
+    ).toBeInTheDocument();
+  });
+
+  it("deletes an item from its details after confirmation", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW]);
+    removeBacklogItem.mockResolvedValue([]);
+    const user = await openPanel();
+
+    await user.click(await screen.findByTestId("backlog-item-c3"));
+    await user.click(screen.getByTestId("backlog-delete-c3"));
+    await user.click(screen.getByTestId("backlog-delete-confirm-c3"));
+
+    expect(removeBacklogItem).toHaveBeenCalledWith("/repo", "c3");
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("conversation-backlog-details"),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("re-reads the backlog every 10 seconds while open to pick up agent edits", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openPanel();
+    await screen.findByText("Fix login");
+    const calls = loadBacklog.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+
+    expect(loadBacklog.mock.calls.length).toBeGreaterThan(calls);
   });
 
   it("shows the empty state", async () => {
@@ -167,7 +336,7 @@ describe("ConversationBacklogToggle", () => {
   });
 
   it("shows a read error and retries", async () => {
-    loadBacklog.mockRejectedValueOnce(
+    loadBacklog.mockRejectedValue(
       new BacklogFormatError(".agent/backlog.json is not valid JSON."),
     );
 
@@ -178,6 +347,7 @@ describe("ConversationBacklogToggle", () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId("backlog-add-submit")).toBeDisabled();
 
+    loadBacklog.mockResolvedValue([ITEM, OTHER]);
     await user.click(screen.getByText("CONVERSATION$BACKLOG_RETRY"));
 
     expect(await screen.findByText("Fix login")).toBeInTheDocument();
@@ -252,7 +422,7 @@ describe("ConversationBacklogToggle", () => {
     );
   });
 
-  it("sends an item to this conversation and removes it", async () => {
+  it("sends an item with tracking instructions to this conversation and keeps it", async () => {
     const user = await openPanel();
     await screen.findByText("Fix login");
 
@@ -262,13 +432,19 @@ describe("ConversationBacklogToggle", () => {
       expect.objectContaining({
         action: "message",
         args: expect.objectContaining({
-          content: "Fix login\n\nUsers see 500",
+          content: expect.stringMatching(
+            /^Fix login\n\nUsers see 500\n[\s\S]*"a1"/,
+          ),
         }),
       }),
     );
     await waitFor(() =>
-      expect(removeBacklogItem).toHaveBeenCalledWith("/repo", "a1"),
+      expect(attachBacklogConversation).toHaveBeenCalledWith("/repo", "a1", {
+        id: "conv-1",
+        title: "Current chat",
+      }),
     );
+    expect(removeBacklogItem).not.toHaveBeenCalled();
     expect(toasts.success).toHaveBeenCalledWith(
       "CONVERSATION$BACKLOG_SENT_HERE",
     );
@@ -282,7 +458,7 @@ describe("ConversationBacklogToggle", () => {
     await user.click(screen.getByTestId("backlog-send-here-a1"));
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
-    expect(removeBacklogItem).not.toHaveBeenCalled();
+    expect(attachBacklogConversation).not.toHaveBeenCalled();
   });
 
   it("inserts an item into the composer without removing it", async () => {
@@ -292,16 +468,16 @@ describe("ConversationBacklogToggle", () => {
     await user.click(screen.getByTestId("backlog-send-options-a1"));
     await user.click(screen.getByTestId("backlog-insert-a1"));
 
-    expect(useConversationStore.getState().messageToSend?.text).toBe(
-      "Fix login\n\nUsers see 500",
+    expect(useConversationStore.getState().messageToSend?.text).toMatch(
+      /^Fix login\n\nUsers see 500\n[\s\S]*"a1"/,
     );
-    expect(removeBacklogItem).not.toHaveBeenCalled();
+    expect(attachBacklogConversation).not.toHaveBeenCalled();
     expect(
       screen.queryByTestId("conversation-backlog-panel"),
     ).not.toBeInTheDocument();
   });
 
-  it("starts a new conversation in the same workspace and removes the item", async () => {
+  it("starts a new conversation in the same workspace and keeps the item", async () => {
     const navigate = vi.fn();
     const user = await openPanel(navigate);
     await screen.findByText("Fix login");
@@ -310,13 +486,16 @@ describe("ConversationBacklogToggle", () => {
 
     expect(createConversation).toHaveBeenCalledWith(
       expect.objectContaining({
-        query: "Fix login\n\nUsers see 500",
+        query: expect.stringMatching(/^Fix login\n\nUsers see 500\n/),
         workingDir: "/repo",
       }),
     );
     await waitFor(() =>
-      expect(removeBacklogItem).toHaveBeenCalledWith("/repo", "a1"),
+      expect(attachBacklogConversation).toHaveBeenCalledWith("/repo", "a1", {
+        id: "conv-2",
+      }),
     );
+    expect(removeBacklogItem).not.toHaveBeenCalled();
     expect(toasts.successWithLink).toHaveBeenCalledWith(
       "CONVERSATION$BACKLOG_SENT_NEW",
       "CONVERSATION$OPEN_CREATED",

@@ -1,68 +1,99 @@
 import React, { useState } from "react";
-import { ChevronDown, Play, Plus, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  GitPullRequest,
+  MessageSquare,
+  Paperclip,
+  Play,
+  Plus,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   BACKLOG_FILE_PATH,
-  formatBacklogPrompt,
+  BACKLOG_STAGES,
   type BacklogItem,
 } from "#/api/backlog-service";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { useNavigation } from "#/context/navigation-context";
-import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import type { useBacklog } from "#/hooks/query/use-backlog";
-import { useOptionalConversationId } from "#/hooks/use-conversation-id";
+import { useBacklogSend } from "#/hooks/use-backlog-send";
 import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation";
-import { useSendMessage } from "#/hooks/use-send-message";
 import { I18nKey } from "#/i18n/declaration";
-import { createChatMessage } from "#/services/chat-service";
-import { useConversationStore } from "#/stores/conversation-store";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
-import {
-  displayApiErrorToast,
-  displaySuccessToast,
-  displaySuccessToastWithLink,
-} from "#/utils/custom-toast-handlers";
 import { formControlMultilineFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
+import { BacklogStageBadge } from "./conversation-backlog-stage";
 
-const SMALL_BUTTON_CLASSNAME = cn(
+export const BACKLOG_SMALL_BUTTON_CLASSNAME = cn(
   "inline-flex h-7 items-center gap-1 rounded-md border border-control px-2 text-xs text-contrast",
   "hover:bg-contrast/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
 );
+
+const META_LINK_CLASSNAME =
+  "inline-flex min-w-0 items-center gap-1 truncate text-muted underline-offset-2 hover:text-contrast hover:underline";
+
+/** First MR link the agent recorded on the item. */
+const findMergeRequestLink = (item: BacklogItem) =>
+  item.links.find((link) => link.kind.toLowerCase() === "mr");
+
+/** Latest-stage work first; agent-written stage names we do not know go last. */
+const stageOrder = (stage: string) => {
+  const index = BACKLOG_STAGES.indexOf(
+    stage as (typeof BACKLOG_STAGES)[number],
+  );
+  return index === -1 ? 0 : index;
+};
+
+function BacklogGroup({
+  testId,
+  label,
+  count,
+  children,
+}: {
+  testId: string;
+  label: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  if (!count) return null;
+  return (
+    <section data-testid={testId}>
+      <h3 className="px-2.5 pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-muted">
+        {`${label} · ${count}`}
+      </h3>
+      <ul className="flex flex-col">{children}</ul>
+    </section>
+  );
+}
 
 interface ConversationBacklogPanelProps {
   workingDir: string;
   backlog: ReturnType<typeof useBacklog>;
   onClose: () => void;
+  onOpenDetails: (id: string) => void;
 }
 
 export function ConversationBacklogPanel({
   workingDir,
   backlog,
   onClose,
+  onOpenDetails,
 }: ConversationBacklogPanelProps) {
   const { t } = useTranslation("openhands");
   const { query, add, remove } = backlog;
   const isArchived = useIsArchivedConversation();
-  const { conversationId } = useOptionalConversationId();
   const { navigate } = useNavigation();
-  const { send } = useSendMessage();
-  const { mutateAsync: createConversation } = useCreateConversation();
-  const setMessageToSend = useConversationStore(
-    (state) => state.setMessageToSend,
-  );
-  const enqueuePendingMessage = useOptimisticUserMessageStore(
-    (state) => state.enqueuePendingMessage,
-  );
-  const markPendingMessageError = useOptimisticUserMessageStore(
-    (state) => state.markPendingMessageError,
+  const { busyId, sendHere, sendNew, insertIntoInput } = useBacklogSend(
+    workingDir,
+    backlog,
   );
 
   const [draft, setDraft] = useState("");
   const [titleError, setTitleError] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [optionsId, setOptionsId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [isDoneOpen, setIsDoneOpen] = useState(false);
 
   // One field: the first line is the title, the rest is the description.
   const addDraft = () => {
@@ -82,60 +113,176 @@ export function ConversationBacklogPanel({
     addDraft();
   };
 
-  const sendHere = async (item: BacklogItem) => {
-    const text = formatBacklogPrompt(item);
-    const timestamp = new Date().toISOString();
-    const pendingId = conversationId
-      ? enqueuePendingMessage({ conversationId, text, timestamp })
-      : null;
-    setBusyId(item.id);
-    try {
-      await send(createChatMessage(text, [], [], timestamp));
-    } catch (error) {
-      if (pendingId) {
-        markPendingMessageError(
-          pendingId,
-          error instanceof Error ? error.message : undefined,
-        );
-      }
-      displayApiErrorToast(error, t(I18nKey.CONVERSATION$BACKLOG_SEND_FAILED));
-      return;
-    } finally {
-      setBusyId(null);
-    }
-    displaySuccessToast(t(I18nKey.CONVERSATION$BACKLOG_SENT_HERE));
-    remove.mutate(item.id);
-  };
-
-  const sendNew = async (item: BacklogItem) => {
-    setBusyId(item.id);
-    let conversationPath: string;
-    try {
-      const { conversation_id: newConversationId } = await createConversation({
-        query: formatBacklogPrompt(item),
-        workingDir,
-        entryPoint: "conversation_backlog",
-      });
-      conversationPath = `/conversations/${newConversationId}`;
-    } catch (error) {
-      displayApiErrorToast(error, t(I18nKey.CONVERSATION$BACKLOG_SEND_FAILED));
-      return;
-    } finally {
-      setBusyId(null);
-    }
-    displaySuccessToastWithLink(
-      t(I18nKey.CONVERSATION$BACKLOG_SENT_NEW),
-      t(I18nKey.CONVERSATION$OPEN_CREATED),
-      conversationPath,
-      () => navigate(conversationPath),
+  const renderSendActions = (item: BacklogItem) => {
+    const isBusy = busyId === item.id;
+    return (
+      <div className="relative mt-2 flex items-center gap-1">
+        <button
+          type="button"
+          className={cn(BACKLOG_SMALL_BUTTON_CLASSNAME, "rounded-r-none")}
+          disabled={isArchived || isBusy}
+          onClick={() => sendHere(item)}
+          data-testid={`backlog-send-here-${item.id}`}
+        >
+          <Play className="size-3" aria-hidden />
+          {t(I18nKey.CONVERSATION$BACKLOG_SEND_HERE)}
+        </button>
+        <button
+          type="button"
+          className={cn(
+            BACKLOG_SMALL_BUTTON_CLASSNAME,
+            "-ml-1 rounded-l-none border-l-0 px-1",
+          )}
+          disabled={isArchived || isBusy}
+          aria-label={t(I18nKey.CONVERSATION$BACKLOG_SEND_OPTIONS)}
+          aria-haspopup="menu"
+          aria-expanded={optionsId === item.id}
+          onClick={() =>
+            setOptionsId((id) => (id === item.id ? null : item.id))
+          }
+          data-testid={`backlog-send-options-${item.id}`}
+        >
+          <ChevronDown className="size-3" aria-hidden />
+        </button>
+        {optionsId === item.id ? (
+          <div
+            role="menu"
+            className="absolute left-0 top-full z-10 mt-1 flex w-56 flex-col rounded-md border border-border-subtle bg-tertiary p-1 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
+              onClick={() => {
+                setOptionsId(null);
+                sendHere(item);
+              }}
+            >
+              {t(I18nKey.CONVERSATION$BACKLOG_SEND_AND_RUN)}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
+              onClick={() => {
+                insertIntoInput(item);
+                onClose();
+              }}
+              data-testid={`backlog-insert-${item.id}`}
+            >
+              {t(I18nKey.CONVERSATION$BACKLOG_INSERT_INTO_INPUT)}
+            </button>
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+          disabled={isBusy}
+          onClick={() => sendNew(item)}
+          data-testid={`backlog-send-new-${item.id}`}
+        >
+          <Plus className="size-3" aria-hidden />
+          {t(I18nKey.CONVERSATION$BACKLOG_SEND_NEW)}
+        </button>
+        <button
+          type="button"
+          className="ml-auto h-7 rounded-md px-2 text-xs text-feedback-error hover:bg-feedback-error/10"
+          onClick={() => setConfirmId(item.id)}
+          data-testid={`backlog-delete-${item.id}`}
+        >
+          {t(I18nKey.BUTTON$DELETE)}
+        </button>
+      </div>
     );
-    remove.mutate(item.id);
   };
 
-  const insertIntoInput = (item: BacklogItem) => {
-    setMessageToSend(formatBacklogPrompt(item));
-    onClose();
+  const renderMeta = (item: BacklogItem) => {
+    const mergeRequest = findMergeRequestLink(item);
+    const latest = item.conversations.at(-1);
+    if (!mergeRequest && !latest && !item.artifacts.length) return null;
+    return (
+      <div className="mt-1 flex items-center gap-3 text-2xs">
+        {mergeRequest ? (
+          <a
+            href={mergeRequest.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={META_LINK_CLASSNAME}
+          >
+            <GitPullRequest className="size-3 shrink-0" aria-hidden />
+            {mergeRequest.label || mergeRequest.url}
+          </a>
+        ) : null}
+        {latest ? (
+          <button
+            type="button"
+            className={META_LINK_CLASSNAME}
+            onClick={() => navigate(`/conversations/${latest.id}`)}
+          >
+            <MessageSquare className="size-3 shrink-0" aria-hidden />
+            {latest.title || latest.id}
+          </button>
+        ) : null}
+        {item.artifacts.length ? (
+          <span className="inline-flex items-center gap-1 text-muted">
+            <Paperclip className="size-3" aria-hidden />
+            {item.artifacts.length}
+          </span>
+        ) : null}
+      </div>
+    );
   };
+
+  const renderItem = (item: BacklogItem) => (
+    <li key={item.id} className="rounded-md p-2.5 hover:bg-contrast/5">
+      <button
+        type="button"
+        className="flex w-full items-start gap-2 text-left"
+        onClick={() => onOpenDetails(item.id)}
+        data-testid={`backlog-item-${item.id}`}
+      >
+        <BacklogStageBadge stage={item.stage} />
+        <span
+          className={cn(
+            "text-sm font-medium",
+            item.stage === "done" ? "text-muted" : "text-contrast",
+          )}
+        >
+          {item.title}
+        </span>
+      </button>
+      {renderMeta(item)}
+      {item.stage === "backlog" ? renderSendActions(item) : null}
+      {confirmId === item.id ? (
+        <div
+          role="alertdialog"
+          className="mt-2 flex items-center gap-2 rounded-md bg-feedback-error/10 px-2 py-1.5 text-xs"
+        >
+          <span className="flex-1">
+            {t(I18nKey.CONVERSATION$BACKLOG_DELETE_CONFIRM)}
+          </span>
+          <button
+            type="button"
+            className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+            onClick={() => setConfirmId(null)}
+          >
+            {t(I18nKey.BUTTON$CANCEL)}
+          </button>
+          <button
+            type="button"
+            className="h-7 rounded-md bg-feedback-error px-2 text-xs text-contrast-foreground"
+            onClick={() => {
+              setConfirmId(null);
+              remove.mutate(item.id);
+            }}
+            data-testid={`backlog-delete-confirm-${item.id}`}
+          >
+            {t(I18nKey.BUTTON$DELETE)}
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
 
   const renderItems = () => {
     if (query.isPending) {
@@ -159,7 +306,7 @@ export function ConversationBacklogPanel({
           <p className="mt-1 text-muted">{query.error.message}</p>
           <button
             type="button"
-            className={cn(SMALL_BUTTON_CLASSNAME, "mt-3")}
+            className={cn(BACKLOG_SMALL_BUTTON_CLASSNAME, "mt-3")}
             onClick={() => query.refetch()}
           >
             {t(I18nKey.CONVERSATION$BACKLOG_RETRY)}
@@ -174,127 +321,49 @@ export function ConversationBacklogPanel({
         </p>
       );
     }
+    const inProgress = query.data
+      .filter((item) => item.stage !== "backlog" && item.stage !== "done")
+      .sort((a, b) => stageOrder(b.stage) - stageOrder(a.stage));
+    const queued = query.data.filter((item) => item.stage === "backlog");
+    const done = query.data.filter((item) => item.stage === "done");
     return (
-      <ul className="flex flex-col divide-y divide-border-subtle p-1">
-        {query.data.map((item) => {
-          const isBusy = busyId === item.id;
-          return (
-            <li key={item.id} className="rounded-md p-2.5 hover:bg-contrast/5">
-              <p className="text-sm font-medium text-contrast">{item.title}</p>
-              {item.description ? (
-                <p
-                  className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-xs text-muted"
-                  title={item.description}
-                >
-                  {item.description}
-                </p>
-              ) : null}
-              <div className="relative mt-2 flex items-center gap-1">
-                <button
-                  type="button"
-                  className={cn(SMALL_BUTTON_CLASSNAME, "rounded-r-none")}
-                  disabled={isArchived || isBusy}
-                  onClick={() => sendHere(item)}
-                  data-testid={`backlog-send-here-${item.id}`}
-                >
-                  <Play className="size-3" aria-hidden />
-                  {t(I18nKey.CONVERSATION$BACKLOG_SEND_HERE)}
-                </button>
-                <button
-                  type="button"
-                  className={cn(
-                    SMALL_BUTTON_CLASSNAME,
-                    "-ml-1 rounded-l-none border-l-0 px-1",
-                  )}
-                  disabled={isArchived || isBusy}
-                  aria-label={t(I18nKey.CONVERSATION$BACKLOG_SEND_OPTIONS)}
-                  aria-haspopup="menu"
-                  aria-expanded={optionsId === item.id}
-                  onClick={() =>
-                    setOptionsId((id) => (id === item.id ? null : item.id))
-                  }
-                  data-testid={`backlog-send-options-${item.id}`}
-                >
-                  <ChevronDown className="size-3" aria-hidden />
-                </button>
-                {optionsId === item.id ? (
-                  <div
-                    role="menu"
-                    className="absolute left-0 top-full z-10 mt-1 flex w-56 flex-col rounded-md border border-border-subtle bg-tertiary p-1 shadow-lg"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
-                      onClick={() => {
-                        setOptionsId(null);
-                        sendHere(item);
-                      }}
-                    >
-                      {t(I18nKey.CONVERSATION$BACKLOG_SEND_AND_RUN)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
-                      onClick={() => insertIntoInput(item)}
-                      data-testid={`backlog-insert-${item.id}`}
-                    >
-                      {t(I18nKey.CONVERSATION$BACKLOG_INSERT_INTO_INPUT)}
-                    </button>
-                  </div>
-                ) : null}
-                <button
-                  type="button"
-                  className={SMALL_BUTTON_CLASSNAME}
-                  disabled={isBusy}
-                  onClick={() => sendNew(item)}
-                  data-testid={`backlog-send-new-${item.id}`}
-                >
-                  <Plus className="size-3" aria-hidden />
-                  {t(I18nKey.CONVERSATION$BACKLOG_SEND_NEW)}
-                </button>
-                <button
-                  type="button"
-                  className="ml-auto h-7 rounded-md px-2 text-xs text-feedback-error hover:bg-feedback-error/10"
-                  onClick={() => setConfirmId(item.id)}
-                  data-testid={`backlog-delete-${item.id}`}
-                >
-                  {t(I18nKey.BUTTON$DELETE)}
-                </button>
-              </div>
-              {confirmId === item.id ? (
-                <div
-                  role="alertdialog"
-                  className="mt-2 flex items-center gap-2 rounded-md bg-feedback-error/10 px-2 py-1.5 text-xs"
-                >
-                  <span className="flex-1">
-                    {t(I18nKey.CONVERSATION$BACKLOG_DELETE_CONFIRM)}
-                  </span>
-                  <button
-                    type="button"
-                    className={SMALL_BUTTON_CLASSNAME}
-                    onClick={() => setConfirmId(null)}
-                  >
-                    {t(I18nKey.BUTTON$CANCEL)}
-                  </button>
-                  <button
-                    type="button"
-                    className="h-7 rounded-md bg-feedback-error px-2 text-xs text-contrast-foreground"
-                    onClick={() => {
-                      setConfirmId(null);
-                      remove.mutate(item.id);
-                    }}
-                    data-testid={`backlog-delete-confirm-${item.id}`}
-                  >
-                    {t(I18nKey.BUTTON$DELETE)}
-                  </button>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="p-1">
+        <BacklogGroup
+          testId="backlog-group-in-progress"
+          label={t(I18nKey.CONVERSATION$BACKLOG_GROUP_IN_PROGRESS)}
+          count={inProgress.length}
+        >
+          {inProgress.map(renderItem)}
+        </BacklogGroup>
+        <BacklogGroup
+          testId="backlog-group-backlog"
+          label={t(I18nKey.CONVERSATION$BACKLOG_STAGE_BACKLOG)}
+          count={queued.length}
+        >
+          {queued.map(renderItem)}
+        </BacklogGroup>
+        {done.length ? (
+          <section>
+            <button
+              type="button"
+              className="flex w-full items-center gap-1 px-2.5 pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-muted hover:text-contrast"
+              aria-expanded={isDoneOpen}
+              onClick={() => setIsDoneOpen((open) => !open)}
+              data-testid="backlog-group-done-toggle"
+            >
+              {isDoneOpen ? (
+                <ChevronDown className="size-3" aria-hidden />
+              ) : (
+                <ChevronRight className="size-3" aria-hidden />
+              )}
+              {`${t(I18nKey.CONVERSATION$BACKLOG_STAGE_DONE)} · ${done.length}`}
+            </button>
+            {isDoneOpen ? (
+              <ul className="flex flex-col">{done.map(renderItem)}</ul>
+            ) : null}
+          </section>
+        ) : null}
+      </div>
     );
   };
 
