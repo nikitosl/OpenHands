@@ -117,6 +117,18 @@ describe("formatResetTime", () => {
     ).toBe("Tue 04:00");
   });
 
+  // The usage API reports resets a few hundred milliseconds either side of
+  // the minute, so 19:49:59.8 must read as 19:50, as in Claude's own UI.
+  it("rounds the reset time to the nearest minute", () => {
+    expect(
+      formatResetTime(
+        new Date(2026, 11, 3, 19, 49, 59, 800).getTime(),
+        now,
+        "en-US",
+      ),
+    ).toBe("19:50");
+  });
+
   it("shows the date for a later reset", () => {
     expect(
       formatResetTime(new Date(2026, 11, 20, 4, 0).getTime(), now, "en-US"),

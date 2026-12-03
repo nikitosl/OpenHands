@@ -14,15 +14,17 @@ import {
  * Claude and Codex subscription limits, read on the local Agent Server where
  * the user's CLI sign-ins live (see `SUBSCRIPTION_LIMITS_COMMAND`).
  *
- * Local-only: a cloud runtime has neither sign-in. Limits are per user, not
- * per conversation, so the cache key is shared; the conversation only scopes
- * the command transport. A failed command shows both providers unavailable.
+ * Local-only: a cloud runtime has neither sign-in. Limits are per user; the
+ * conversation only scopes the command transport, whose endpoint requires a
+ * cwd inside the conversation workspace. A failed command shows both
+ * providers unavailable.
  */
 export const useSubscriptionLimits = () => {
   const { data: conversation } = useActiveConversation();
   const { backend } = useActiveBackend();
   const conversationId = conversation?.id;
-  const enabled = backend.kind === "local" && !!conversationId;
+  const workingDir = conversation?.workspace?.working_dir?.trim();
+  const enabled = backend.kind === "local" && !!conversationId && !!workingDir;
 
   const runCommand = useBashCommandRunner(
     conversation?.conversation_url,
@@ -34,12 +36,13 @@ export const useSubscriptionLimits = () => {
   runCommandRef.current = runCommand;
 
   const query = useQuery<ProviderLimits[]>({
-    queryKey: ["subscription-limits"],
+    queryKey: ["subscription-limits", workingDir],
     queryFn: async () => {
       try {
         const result = await runCommandRef.current(
           SUBSCRIPTION_LIMITS_COMMAND,
-          "/",
+          // Guaranteed non-empty by the `enabled` guard above.
+          workingDir!,
           30,
         );
         return parseSubscriptionLimits(result.stdout);

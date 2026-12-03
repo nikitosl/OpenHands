@@ -186,7 +186,8 @@ export function formatPlanName(raw: string | null): string | null {
   return plan ? plan[0].toUpperCase() + plan.slice(1) : null;
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * MINUTE_MS;
 
 export function formatResetTime(
   resetsAt: number,
@@ -198,7 +199,7 @@ export function formatResetTime(
     minute: "2-digit",
     hourCycle: "h23",
   } as const;
-  const reset = new Date(resetsAt);
+  const reset = new Date(Math.round(resetsAt / MINUTE_MS) * MINUTE_MS);
   let options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
   if (reset.toDateString() === new Date(now).toDateString()) {
     options = time;
