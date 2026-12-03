@@ -228,3 +228,35 @@ it("says so when the question was already closed on the server", async () => {
     "ASK_USER$SUPERSEDED",
   );
 });
+
+it("shows a Codex question as the question, with its header above", () => {
+  const codexQuestion: ACPElicitationRequestEvent = {
+    ...singleQuestion,
+    message: "Codex needs your input to continue.",
+    requested_schema: {
+      type: "object",
+      required: ["color"],
+      properties: {
+        color: {
+          type: "string",
+          title: "Which color do you prefer?",
+          description: "Color",
+          oneOf: [{ const: "Blue", title: "Blue" }],
+          _meta: { codex: { isOther: true } },
+        },
+        color_note: {
+          type: "string",
+          title: "Additional answer or note",
+          _meta: { codex: { questionId: "color", role: "user_note" } },
+        },
+      },
+    },
+  };
+  useEventStore.getState().addEvents([codexQuestion]);
+  renderWithProviders(<Transcript />);
+
+  const question = screen.getByText("Which color do you prefer?");
+  const header = screen.getByText("Color");
+  expect(header.className).toContain("text-xs");
+  expect(question.className).not.toContain("text-xs");
+});
