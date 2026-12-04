@@ -116,6 +116,15 @@ vi.mock("#/components/features/conversation/conversation-name", () => ({
   ConversationName: () => <div data-testid="conversation-name" />,
 }));
 
+vi.mock(
+  "#/components/features/conversation/conversation-backlog-toggle",
+  () => ({
+    ConversationBacklogToggle: () => (
+      <div data-testid="conversation-backlog-toggle" />
+    ),
+  }),
+);
+
 vi.mock("#/components/features/conversation/right-panel-toggle", () => ({
   RightPanelToggle: ({ className }: { className: string }) => (
     <div data-testid="right-panel-toggle" data-class-name={className} />
@@ -170,6 +179,17 @@ describe("conversation name status controls", () => {
     mocks.isTask = false;
     mocks.taskStatus = null;
     mocks.providers = [{ name: "provider-1" }];
+  });
+
+  it("places the backlog control left of Git actions", () => {
+    renderSubject();
+
+    const backlog = screen.getByTestId("conversation-backlog-toggle");
+    const gitActions = screen.getByTestId("conversation-git-actions-toggle");
+    expect(
+      backlog.compareDocumentPosition(gitActions) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("shows a failed launch instead of the previous conversation status", () => {

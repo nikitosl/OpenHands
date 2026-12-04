@@ -207,6 +207,11 @@ export const LOCAL_PLANNER_MUTATION_KEYS = {
   create: ["create-local-planning-conversation"] as const,
 } as const;
 
+export const BACKLOG_QUERY_KEYS = {
+  items: (backendId: string, workingDir: string) =>
+    ["backlog", backendId, workingDir] as const,
+} as const;
+
 /** Cache configuration shared across all config-related queries */
 export const CONFIG_CACHE_OPTIONS = {
   staleTime: 1000 * 60 * 5, // 5 minutes

@@ -19,6 +19,7 @@ import {
 } from "#/utils/format-token-count";
 import { getContextFillTone } from "#/components/features/conversation/usage-panel/context-meter";
 import { ContextWindowRing } from "./context-window-ring";
+import { SubscriptionLimitsSection } from "./subscription-limits-section";
 
 const TONE_BAR_CLASS = {
   neutral: "bg-foreground",
@@ -98,7 +99,7 @@ export function ContextWindowMeter() {
           ref={popoverRef}
           data-testid="context-window-meter-popover"
           className={cn(
-            "absolute bottom-full right-0 z-60 mb-2 w-70",
+            "absolute bottom-full right-0 z-60 mb-2 w-80",
             "flex flex-col gap-0.5 rounded-md border border-border-subtle bg-surface-raised px-1 py-1 shadow-lg",
           )}
         >
@@ -180,6 +181,8 @@ export function ContextWindowMeter() {
               text={t(I18nKey.COMMON$USAGE)}
             />
           </ContextMenuListItem>
+
+          <SubscriptionLimitsSection />
         </div>
       )}
     </div>

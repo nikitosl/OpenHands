@@ -1,0 +1,149 @@
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
+import { I18nKey } from "#/i18n/declaration";
+import { Divider } from "#/ui/divider";
+import { cn } from "#/utils/utils";
+import {
+  formatPlanName,
+  formatResetTime,
+  type LimitWindow,
+  type LimitWindowKind,
+  type ProviderLimits,
+} from "#/utils/subscription-limits";
+import { getContextFillTone } from "#/components/features/conversation/usage-panel/context-meter";
+
+const PROVIDER_NAME = { claude: "Claude", codex: "Codex" } as const;
+
+const WINDOW_LABEL: Record<LimitWindowKind, I18nKey> = {
+  five_hour: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_FIVE_HOUR,
+  weekly_all_models: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY_ALL_MODELS,
+  weekly: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY,
+};
+
+const TONE_BAR_CLASS = {
+  neutral: "bg-info",
+  warning: "bg-feedback-warning",
+  danger: "bg-status-error",
+} as const;
+
+const TONE_LABEL_CLASS = {
+  neutral: "text-muted",
+  warning: "text-feedback-warning",
+  danger: "text-feedback-error",
+} as const;
+
+function LimitRow({
+  window: limit,
+  now,
+}: {
+  window: LimitWindow;
+  now: number;
+}) {
+  const { t, i18n } = useTranslation("openhands");
+  const tone = getContextFillTone(limit.usedPercent);
+  const resetTime = formatResetTime(limit.resetsAt, now, i18n.language);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-foreground">{t(WINDOW_LABEL[limit.kind])}</span>
+        <span
+          data-testid="subscription-limit-value"
+          className={cn("shrink-0 text-xs", TONE_LABEL_CLASS[tone])}
+        >
+          {t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RESETS, {
+            time: resetTime,
+          })}{" "}
+          · {Math.round(limit.usedPercent)}%
+        </span>
+      </div>
+      <div className="relative h-1.5 w-full rounded-full border border-context-window-track bg-tertiary">
+        <span
+          data-testid="subscription-limit-bar-fill"
+          className={cn(
+            "absolute inset-y-0 left-0 w-(--limit-fill-width) rounded-full",
+            TONE_BAR_CLASS[tone],
+          )}
+          style={
+            {
+              "--limit-fill-width": `${Math.min(100, Math.max(0, limit.usedPercent))}%`,
+            } as React.CSSProperties
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function ProviderLimitsBlock({
+  provider,
+  now,
+}: {
+  provider: ProviderLimits;
+  now: number;
+}) {
+  const { t } = useTranslation("openhands");
+  const name = PROVIDER_NAME[provider.id];
+  const plan = formatPlanName(provider.plan);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-semibold text-foreground">
+        {plan ? `${name} · ${plan}` : name}
+      </span>
+      {provider.error && (
+        <span className="text-xs text-muted">
+          {provider.error === "not_signed_in"
+            ? t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_SIGN_IN, {
+                provider: name,
+              })
+            : t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
+        </span>
+      )}
+      {provider.windows.map((limit) => (
+        <LimitRow key={limit.kind} window={limit} now={now} />
+      ))}
+    </div>
+  );
+}
+
+export function SubscriptionLimitsSection() {
+  const { t } = useTranslation("openhands");
+  const { data, fetchedAt, isLoading, enabled } = useSubscriptionLimits();
+
+  if (!enabled) {
+    return null;
+  }
+
+  return (
+    <>
+      <Divider inset="menu" />
+      <div
+        data-testid="subscription-limits-section"
+        aria-label={t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS)}
+        className="flex flex-col gap-3 px-2 py-1.5"
+      >
+        {isLoading || !data
+          ? Object.values(PROVIDER_NAME).map((name) => (
+              <div key={name} className="flex flex-col gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  {name}
+                </span>
+                <div
+                  data-testid="subscription-limits-skeleton"
+                  className="h-2.5 animate-pulse rounded bg-tertiary"
+                />
+              </div>
+            ))
+          : data.map((provider) => (
+              <ProviderLimitsBlock
+                key={provider.id}
+                provider={provider}
+                now={fetchedAt}
+              />
+            ))}
+      </div>
+    </>
+  );
+}

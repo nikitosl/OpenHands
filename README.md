@@ -17,6 +17,7 @@
   <a href="https://go.openhands.dev/slack"><img src="https://img.shields.io/badge/Slack-Join%20the%20community-611f69?logo=slack&logoColor=white&style=for-the-badge" alt="Join us on Slack"></a>
 </div>
 <div align="center">
+  <a href="#community-fork-workspace-backlog">Fork changes</a> |
   <a href="#quickstart">Quickstart</a> |
   <a href="./docs/README.md">Docs</a> |
   <a href="./docs/SELF_HOSTING.md">Self-Hosting</a> |
@@ -28,6 +29,75 @@
   <img src="https://assets.openhands.dev/screenshot/automation-preview.png" alt="Agent Canvas automation preview" width="100%">
 </p>
 <hr>
+
+## Community fork: workspace backlog
+
+> [!IMPORTANT]
+> This branch is the [`nikitosl/OpenHands` community
+> fork](https://github.com/nikitosl/OpenHands/tree/feature/backlog) of
+> [`OpenHands/OpenHands`](https://github.com/OpenHands/OpenHands). It is not an
+> official OpenHands release. The fork-only features currently require running
+> the `feature/backlog` branch from source.
+
+This fork is the Canvas component of the
+[`nikitosl/agentic-harness`](https://github.com/nikitosl/agentic-harness)
+multi-repository distribution. Its compatibility manifest links the tested
+harness and optional
+[`openhands-telegram`](https://github.com/nikitosl/openhands-telegram) bridge.
+
+This fork adds a workspace backlog to Agent Canvas so a user can capture work,
+send it to an agent, and follow its progress without leaving the conversation.
+It also makes conversation archiving a one-click action.
+
+### Changes from upstream
+
+- **Workspace backlog in the conversation header.** Open the **Backlog** drawer
+  for the active workspace, add tasks, inspect their details, or delete them.
+- **Send work to an agent.** Start a new conversation for an item or send it to
+  the current conversation. The item stays in the backlog and records every
+  conversation that worked on it.
+- **Agent-owned stages.** Items move through `backlog`, `developing`, `mr`,
+  `deploying`, `testing`, and `done`. Canvas shows the current stage and its
+  history, while the agent—not the UI—updates progress.
+- **Links and artifacts.** Item details show related merge requests, pipelines,
+  deploys, URLs, and workspace files recorded by the agent.
+- **Workspace-local, reviewable storage.** The backlog is a JSON array at
+  `.agent/backlog.json` in the selected working directory. Canvas preserves
+  fields it does not recognize and re-reads the file before every write, so the
+  agent, the user, and source control can safely share it.
+- **Immediate conversation archive.** Selecting **Archive** archives and
+  unpins the conversation immediately, without an extra confirmation dialog.
+  Deletion still keeps its existing confirmation flow.
+
+### Install and run this fork
+
+**Prerequisites:** Node.js 24 or later, npm 11.12.1, and `uv`.
+
+```sh
+git clone --branch feature/backlog --single-branch \
+  https://github.com/nikitosl/OpenHands.git
+cd OpenHands
+npm ci
+npm run dev
+```
+
+When startup prints `Main UI: http://localhost:8000/`, open
+[http://localhost:8000](http://localhost:8000). Configure an agent and working
+directory as in the regular Agent Canvas first-time setup. Open a conversation,
+select **Backlog** in its header, add an item, then choose **Send here** or
+**Start new conversation**. The agent receives instructions to keep that
+item's stage, history, links, and artifacts current in `.agent/backlog.json`.
+
+To update an existing checkout without mixing it with upstream `main`:
+
+```sh
+git switch feature/backlog
+git pull --ff-only origin feature/backlog
+npm ci
+```
+
+For upstream installation methods and the rest of the Agent Canvas
+documentation, continue with the standard README below.
 
 OpenHands Agent Canvas turns your coding agents into a self-hosted, always-on engineering team. It's a developer control center for starting conversations and automating everyday tasks — like generating reports that publish to Slack or automatically decomposing GitHub issues into tasks.
 

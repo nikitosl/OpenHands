@@ -18,7 +18,6 @@ import { useResolvedWorkspaces } from "#/hooks/query/use-resolved-workspaces";
 import { useStartTasks } from "#/hooks/query/use-start-tasks";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useUnifiedPauseConversation } from "#/hooks/mutation/use-unified-stop-conversation";
-import { ConfirmArchiveModal } from "./confirm-archive-modal";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
 import { ConfirmStopModal } from "./confirm-stop-modal";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -138,8 +137,6 @@ export function ConversationPanel({
   const ref = useClickOutsideElement<HTMLDivElement>(onClose ?? noop);
 
   const [confirmDeleteModalVisible, setConfirmDeleteModalVisible] =
-    React.useState(false);
-  const [confirmArchiveModalVisible, setConfirmArchiveModalVisible] =
     React.useState(false);
   const [editTagsModalVisible, setEditTagsModalVisible] = React.useState(false);
   const [confirmStopModalVisible, setConfirmStopModalVisible] =
@@ -1119,12 +1116,35 @@ export function ConversationPanel({
   );
 
   const handleArchiveProject = React.useCallback(
-    (conversationId: string, title: string) => {
-      setConfirmArchiveModalVisible(true);
-      setSelectedConversationId(conversationId);
-      setSelectedConversationTitle(title);
+    (conversationId: string) => {
+      const conversation = allLoadedConversations.find(
+        (candidate) => candidate.id === conversationId,
+      );
+      // Archiving also clears the pin: an archived row leaves the pinned
+      // section together with the main list.
+      updateConversationTagFlags({
+        conversationId,
+        currentTags: conversation?.tags,
+        changes: {
+          [ARCHIVED_CONVERSATION_TAG_KEY]: true,
+          [PINNED_CONVERSATION_TAG_KEY]: false,
+        },
+      });
+      removeArchivedConversation(activeBackend.id, conversationId);
+      unpinConversation(activeBackend.id, conversationId);
+      if (conversationId === currentConversationId) {
+        navigate("/conversations");
+      }
     },
-    [],
+    [
+      activeBackend.id,
+      allLoadedConversations,
+      currentConversationId,
+      navigate,
+      removeArchivedConversation,
+      unpinConversation,
+      updateConversationTagFlags,
+    ],
   );
 
   // Editing tags is a local agent-server affordance: Cloud conversations
@@ -1239,30 +1259,6 @@ export function ConversationPanel({
           },
         },
       );
-    }
-  };
-
-  const handleConfirmArchive = () => {
-    if (!selectedConversationId) {
-      return;
-    }
-    const conversation = allLoadedConversations.find(
-      (candidate) => candidate.id === selectedConversationId,
-    );
-    // Archiving also clears the pin: an archived row leaves the pinned
-    // section together with the main list.
-    updateConversationTagFlags({
-      conversationId: selectedConversationId,
-      currentTags: conversation?.tags,
-      changes: {
-        [ARCHIVED_CONVERSATION_TAG_KEY]: true,
-        [PINNED_CONVERSATION_TAG_KEY]: false,
-      },
-    });
-    removeArchivedConversation(activeBackend.id, selectedConversationId);
-    unpinConversation(activeBackend.id, selectedConversationId);
-    if (selectedConversationId === currentConversationId) {
-      navigate("/conversations");
     }
   };
 
@@ -1920,21 +1916,6 @@ export function ConversationPanel({
           }}
           onCancel={() => {
             setConfirmDeleteModalVisible(false);
-            setSelectedConversationTitle(null);
-          }}
-          conversationTitle={selectedConversationTitle ?? undefined}
-        />
-      )}
-
-      {confirmArchiveModalVisible && (
-        <ConfirmArchiveModal
-          onConfirm={() => {
-            handleConfirmArchive();
-            setConfirmArchiveModalVisible(false);
-            setSelectedConversationTitle(null);
-          }}
-          onCancel={() => {
-            setConfirmArchiveModalVisible(false);
             setSelectedConversationTitle(null);
           }}
           conversationTitle={selectedConversationTitle ?? undefined}
