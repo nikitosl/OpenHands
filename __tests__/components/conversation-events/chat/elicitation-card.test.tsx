@@ -391,4 +391,43 @@ it("shows each option's preview as text above the question block", () => {
     mockupText.compareDocumentPosition(mockupBlock) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+  expect(
+    dodText.closest("figure")?.querySelector("figcaption"),
+  ).toHaveTextContent("Agree");
+  expect(
+    mockupText.closest("figure")?.querySelector("figcaption"),
+  ).toHaveTextContent("Fine");
+});
+
+it("keeps the previews once the question is answered", () => {
+  const dod = "[ ] Tests\n[ ] Docs";
+  useEventStore.getState().addEvents([
+    {
+      ...singleQuestion,
+      requested_schema: {
+        type: "object" as const,
+        properties: {
+          question_0: {
+            type: "string",
+            title: "DoD",
+            oneOf: [
+              {
+                const: "Agree",
+                title: "Agree",
+                _meta: { "_claude/askUserQuestionOption": { preview: dod } },
+              },
+            ],
+          },
+        },
+      },
+    },
+    responseTo("accept", { question_0: "Agree" }),
+  ]);
+  renderWithProviders(<Transcript />);
+
+  expect(
+    screen.getByText(
+      (_, element) => element?.tagName === "PRE" && element.textContent === dod,
+    ),
+  ).toBeInTheDocument();
 });

@@ -275,12 +275,17 @@ export const ElicitationCard = React.memo(function ElicitationCard({
         : field.options
             .filter((option) => option.preview)
             .map((option) => (
-              <pre
+              <figure
                 key={`${field.name}-${option.value}`}
-                className="font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                className="flex min-w-0 flex-col gap-1"
               >
-                {option.preview}
-              </pre>
+                <figcaption className="text-xs text-muted">
+                  {option.label}
+                </figcaption>
+                <pre className="font-mono text-xs whitespace-pre-wrap wrap-anywhere">
+                  {option.preview}
+                </pre>
+              </figure>
             )),
     );
 
@@ -344,17 +349,20 @@ export const ElicitationCard = React.memo(function ElicitationCard({
           </div>
         </form>
       ) : (
-        <div data-testid="elicitation-question" className={blockClassName}>
-          {headingElement}
-          {closed?.action === "accept" && closed.content && (
-            <p className="font-medium wrap-anywhere">
-              {formatElicitationAnswer(fields, closed.content)}
+        <>
+          {previews(fields)}
+          <div data-testid="elicitation-question" className={blockClassName}>
+            {headingElement}
+            {closed?.action === "accept" && closed.content && (
+              <p className="font-medium wrap-anywhere">
+                {formatElicitationAnswer(fields, closed.content)}
+              </p>
+            )}
+            <p className="text-muted" role="status">
+              {t(statusKey)}
             </p>
-          )}
-          <p className="text-muted" role="status">
-            {t(statusKey)}
-          </p>
-        </div>
+          </div>
+        </>
       )}
       {errorKey && (
         <p role="alert" className="text-feedback-error">
