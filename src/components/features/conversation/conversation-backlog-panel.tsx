@@ -70,6 +70,8 @@ function BacklogGroup({
 interface ConversationBacklogPanelProps {
   workingDir: string;
   backlog: ReturnType<typeof useBacklog>;
+  draft: string;
+  onDraftChange: (draft: string) => void;
   onClose: () => void;
   onOpenDetails: (id: string) => void;
 }
@@ -77,6 +79,8 @@ interface ConversationBacklogPanelProps {
 export function ConversationBacklogPanel({
   workingDir,
   backlog,
+  draft,
+  onDraftChange,
   onClose,
   onOpenDetails,
 }: ConversationBacklogPanelProps) {
@@ -89,7 +93,6 @@ export function ConversationBacklogPanel({
     backlog,
   );
 
-  const [draft, setDraft] = useState("");
   const [titleError, setTitleError] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [optionsId, setOptionsId] = useState<string | null>(null);
@@ -104,7 +107,7 @@ export function ConversationBacklogPanel({
     }
     add.mutate(
       { title, description: rest.join("\n") },
-      { onSuccess: () => setDraft("") },
+      { onSuccess: () => onDraftChange("") },
     );
   };
 
@@ -402,7 +405,7 @@ export function ConversationBacklogPanel({
         <textarea
           value={draft}
           onChange={(event) => {
-            setDraft(event.target.value);
+            onDraftChange(event.target.value);
             setTitleError(false);
           }}
           onKeyDown={(event) => {
