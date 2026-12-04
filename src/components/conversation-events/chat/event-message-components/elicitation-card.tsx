@@ -266,6 +266,23 @@ export const ElicitationCard = React.memo(function ElicitationCard({
   );
   const context = (text?: string) =>
     text && <p className="wrap-anywhere">{text}</p>;
+  // Option previews are material to read before answering, so they come
+  // first, as plain text, like the rest of the agent's message.
+  const previews = (block: ElicitationField[]) =>
+    block.flatMap((field) =>
+      field.kind === "text"
+        ? []
+        : field.options
+            .filter((option) => option.preview)
+            .map((option) => (
+              <pre
+                key={`${field.name}-${option.value}`}
+                className="font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+              >
+                {option.preview}
+              </pre>
+            )),
+    );
 
   return (
     <section
@@ -294,6 +311,7 @@ export const ElicitationCard = React.memo(function ElicitationCard({
                   block[0].description &&
                     splitQuestion(block[0].description).context,
                 )}
+                {previews(block)}
                 <div
                   data-testid="elicitation-question"
                   className={blockClassName}

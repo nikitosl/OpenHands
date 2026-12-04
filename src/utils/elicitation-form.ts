@@ -8,6 +8,8 @@ export interface ElicitationOption {
   value: string;
   label: string;
   description?: string;
+  /** Claude Code's option preview: a mockup, code or a document to read. */
+  preview?: string;
 }
 
 /**
@@ -24,11 +26,20 @@ export type ElicitationField = {
   { kind: "single" | "multi"; options: ElicitationOption[] } | { kind: "text" }
 );
 
+const previewOf = (option: ACPElicitationOption) => {
+  const preview = (
+    option._meta?.["_claude/askUserQuestionOption"] as
+      { preview?: unknown } | undefined
+  )?.preview;
+  return typeof preview === "string" && preview.trim() ? preview : undefined;
+};
+
 const toOptions = (options: ACPElicitationOption[]): ElicitationOption[] =>
   options.map((option) => ({
     value: option.const,
     label: option.title || option.const,
     description: option.description,
+    preview: previewOf(option),
   }));
 
 export function parseElicitationForm(
