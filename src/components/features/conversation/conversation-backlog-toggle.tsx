@@ -35,6 +35,8 @@ export function ConversationBacklogToggle() {
   const { data: conversation } = useActiveConversation();
   const [isOpen, setIsOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
+  // Lives here, not in the panel, so closing the panel keeps unsent text.
+  const [draft, setDraft] = useState("");
   // The details drawer is portaled out of this container; clicks in it are not "outside".
   const detailsRef = useRef<HTMLElement>(null);
   const containerRef = useClickOutsideElement<HTMLDivElement>(
@@ -105,6 +107,8 @@ export function ConversationBacklogToggle() {
         <ConversationBacklogPanel
           workingDir={workingDir}
           backlog={backlog}
+          draft={draft}
+          onDraftChange={setDraft}
           onClose={() => setIsOpen(false)}
           onOpenDetails={(id) => {
             setIsOpen(false);
@@ -122,7 +126,10 @@ export function ConversationBacklogToggle() {
             setDetailsId(null);
             setIsOpen(true);
           }}
-          onClose={() => setDetailsId(null)}
+          onClose={() => {
+            setDetailsId(null);
+            setIsOpen(true);
+          }}
         />
       ) : null}
     </div>

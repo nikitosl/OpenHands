@@ -295,6 +295,21 @@ describe("ConversationBacklogToggle", () => {
     ).toBeInTheDocument();
   });
 
+  it("returns to the list when the details are closed", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW]);
+    const user = await openPanel();
+
+    await user.click(await screen.findByTestId("backlog-item-c3"));
+    await user.click(screen.getByRole("button", { name: "BUTTON$CLOSE" }));
+
+    expect(
+      screen.queryByTestId("conversation-backlog-details"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("conversation-backlog-panel"),
+    ).toBeInTheDocument();
+  });
+
   it("deletes an item from its details after confirmation", async () => {
     loadBacklog.mockResolvedValue([IN_REVIEW]);
     removeBacklogItem.mockResolvedValue([]);
@@ -392,6 +407,18 @@ describe("ConversationBacklogToggle", () => {
       });
     },
   );
+
+  it("keeps the unsent text when the panel is closed and reopened", async () => {
+    const user = await openPanel();
+
+    await user.type(screen.getByTestId("backlog-new-task"), "Half-typed task");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("conversation-backlog-toggle"));
+
+    expect(screen.getByTestId("backlog-new-task")).toHaveValue(
+      "Half-typed task",
+    );
+  });
 
   it("requires a title", async () => {
     const user = await openPanel();
