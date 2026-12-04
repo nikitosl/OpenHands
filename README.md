@@ -33,11 +33,11 @@
 ## Community fork: workspace backlog
 
 > [!IMPORTANT]
-> This branch is the [`nikitosl/OpenHands` community
-> fork](https://github.com/nikitosl/OpenHands/tree/feature/backlog) of
+> This is the [`nikitosl/OpenHands` community
+> fork](https://github.com/nikitosl/OpenHands) of
 > [`OpenHands/OpenHands`](https://github.com/OpenHands/OpenHands). It is not an
-> official OpenHands release. The fork-only features currently require running
-> the `feature/backlog` branch from source.
+> official OpenHands release. The fork-only features require running its `main`
+> branch from source.
 
 This fork is the Canvas component of the
 [`nikitosl/agentic-harness`](https://github.com/nikitosl/agentic-harness)
@@ -47,7 +47,9 @@ harness and optional
 
 This fork adds a workspace backlog to Agent Canvas so a user can capture work,
 send it to an agent, and follow its progress without leaving the conversation.
-It also makes conversation archiving a one-click action.
+It also shows Claude and Codex subscription limits, answers Claude Code and
+Codex questions in a form card, and makes conversation archiving a one-click
+action.
 
 ### Changes from upstream
 
@@ -65,6 +67,13 @@ It also makes conversation archiving a one-click action.
   `.agent/backlog.json` in the selected working directory. Canvas preserves
   fields it does not recognize and re-reads the file before every write, so the
   agent, the user, and source control can safely share it.
+- **Subscription limits.** The context popover under the chat input shows the
+  Claude and Codex subscription windows: how much is used and when each resets.
+- **Agent questions in a form card.** Claude Code's `AskUserQuestion` and
+  Codex's `request_user_input` arrive as a card with options and a free-text
+  answer. Option previews, such as a Definition of Done or a mockup, appear as
+  text above the question and stay after the answer. The Agent Server must run
+  with the `acp_questions` experimental feature.
 - **Immediate conversation archive.** Selecting **Archive** archives and
   unpins the conversation immediately, without an extra confirmation dialog.
   Deletion still keeps its existing confirmation flow.
@@ -73,9 +82,15 @@ It also makes conversation archiving a one-click action.
 
 **Prerequisites:** Node.js 24 or later, npm 11.12.1, and `uv`.
 
+> [!WARNING]
+> Agent question cards need a `respondToElicitation` method that
+> `@openhands/typescript-client` has not released yet. Until it ships,
+> `package.json` points the client at a local OpenHands Software Agent SDK
+> checkout in `../software-agent-sdk` with that change, and `npm ci` fails
+> without it.
+
 ```sh
-git clone --branch feature/backlog --single-branch \
-  https://github.com/nikitosl/OpenHands.git
+git clone https://github.com/nikitosl/OpenHands.git
 cd OpenHands
 npm ci
 npm run dev
@@ -88,13 +103,58 @@ select **Backlog** in its header, add an item, then choose **Send here** or
 **Start new conversation**. The agent receives instructions to keep that
 item's stage, history, links, and artifacts current in `.agent/backlog.json`.
 
-To update an existing checkout without mixing it with upstream `main`:
+To update an existing checkout:
 
 ```sh
-git switch feature/backlog
-git pull --ff-only origin feature/backlog
+git switch main
+git pull --ff-only origin main
 npm ci
 ```
+
+### Working on this fork
+
+- **One branch.** `main` holds every fork change and is the branch to build and
+  run. Start each change from it on a short-lived branch and merge it back
+  through a pull request in `nikitosl/OpenHands`; delete the branch afterwards.
+- **Upstream is read-only.** Never push to `OpenHands/OpenHands` or open pull
+  requests or issues there. In a fork `gh` targets the parent repository by
+  default, so pass `-R nikitosl/OpenHands`.
+- **Bring upstream in by merge, on a branch.** Run
+  `scripts/sync-openhands-upstream.sh` from
+  [`agentic-harness`](https://github.com/nikitosl/agentic-harness). It makes the
+  `upstream` remote fetch-only, enables `git rerere`, and merges
+  `upstream/main` into a `sync/upstream-<date>` branch. Resolve conflicts so
+  that every fork change below survives, run `npm run typecheck`, `npm run
+  lint`, `npm test`, and `npm run build`, then merge the pull request into
+  `main`. Do not rebase `main` or use GitHub's **Sync fork** button: both skip
+  this review.
+- **Keep fork code in its own files.** Touch upstream files only where a fork
+  feature has to plug in, and keep the list below current.
+
+#### Fork touch points
+
+These upstream files carry fork changes. After an upstream merge each must
+still contain them; the tests named here fail when one is lost.
+
+| File | Fork change |
+| --- | --- |
+| `README.md` | This fork section |
+| `package.json`, `package-lock.json` | `@openhands/typescript-client` from `../software-agent-sdk` |
+| `scripts/check-translation-completeness.cjs` | Allows `CONVERSATION$BACKLOG_STAGE_MR` (`MR` is the same in every language) |
+| `src/i18n/translation.json` | `CONVERSATION$BACKLOG*`, `CONVERSATION$SUBSCRIPTION_LIMITS*`, and `ELICITATION$*` keys |
+| `src/hooks/query/query-keys.ts` | `BACKLOG_QUERY_KEYS` |
+| `src/components/features/conversation/conversation-name-with-status.tsx` | `ConversationBacklogToggle` in the header |
+| `src/components/features/conversation-panel/conversation-panel.tsx` | Archive without the confirmation modal |
+| `src/components/features/chat/components/context-window-meter.tsx` | `SubscriptionLimitsSection` in the popover |
+| `src/api/conversation-service/agent-server-conversation-service.api.ts` | `respondToElicitation` |
+| `src/components/conversation-events/chat/messages.tsx` | `ElicitationCard` with its response event |
+| `src/components/conversation-events/chat/event-content-helpers/should-render-event.ts` | Renders question events, hides their answers |
+| `src/types/agent-server/core/events/index.ts`, `src/types/agent-server/core/openhands-event.ts`, `src/types/agent-server/type-guards.ts` | ACP elicitation event types and guards |
+
+Tests that guard them: `__tests__/components/features/conversation/conversation-name-with-status.test.tsx`,
+`__tests__/components/features/conversation-panel/conversation-panel-actions.test.tsx`,
+`__tests__/components/features/chat/components/context-window-meter.test.tsx`, and
+`__tests__/components/conversation-events/chat/elicitation-card.test.tsx`.
 
 For upstream installation methods and the rest of the Agent Canvas
 documentation, continue with the standard README below.
