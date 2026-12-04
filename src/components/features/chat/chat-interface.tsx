@@ -40,6 +40,7 @@ import { WorkspaceFilesForChatProvider } from "./chat-markdown-path-code";
 import { ChatSuggestions } from "./chat-suggestions";
 import { ScrollProvider } from "#/context/scroll-context";
 import { useSendMessage } from "#/hooks/use-send-message";
+import { useFlushQueuedMessages } from "#/hooks/use-flush-queued-messages";
 import { useAgentState } from "#/hooks/use-agent-state";
 import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation";
 import { useHandleBuildPlanClick } from "#/hooks/use-handle-build-plan-click";
@@ -63,6 +64,7 @@ import {
   type MessagesHandle,
 } from "#/components/conversation-events/chat/messages";
 import { PendingUserMessages } from "./pending-user-messages";
+import { QueuedMessagesShelf } from "./queued-messages-shelf";
 import { useUnifiedUploadFiles } from "#/hooks/mutation/use-unified-upload-files";
 import { validateFiles } from "#/utils/file-validation";
 import { useConversationStore } from "#/stores/conversation-store";
@@ -136,6 +138,7 @@ export function ChatInterface({
   const isProvisioningTask = isTask;
   const conversationWebSocket = useConversationWebSocket();
   const { send } = useSendMessage();
+  useFlushQueuedMessages();
   const {
     renderableEvents,
     allConversationEvents,
@@ -782,6 +785,7 @@ export function ChatInterface({
         enabled={isComposerDocked}
         minimal={isMinimalComposer}
       >
+        <QueuedMessagesShelf />
         <InteractiveChatBox
           onSubmit={(content, images, files) => {
             if (isComposerDocked) onDockedComposerSubmit?.();
@@ -793,7 +797,11 @@ export function ChatInterface({
           placeholder={
             isMinimalComposer
               ? t(I18nKey.AUTOMATION_SETUP$DOCKED_COMPOSER_PLACEHOLDER)
-              : composerPlaceholder
+              : (composerPlaceholder ??
+                (curAgentState === AgentState.RUNNING &&
+                conversationMode !== "plan"
+                  ? t(I18nKey.CHAT_INTERFACE$QUEUE_PLACEHOLDER)
+                  : undefined))
           }
         />
       </ComposerDockedProvider>
