@@ -1,7 +1,10 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  useOptimisticUserMessageStore,
+  type PendingUserMessage,
+} from "#/stores/optimistic-user-message-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useSendMessage } from "#/hooks/use-send-message";
 import { createChatMessage } from "#/services/chat-service";
@@ -10,6 +13,10 @@ import { matchesPendingConversationId } from "#/utils/pending-task-message-link"
 import { ImageCarousel } from "#/components/features/images/image-carousel";
 import { EventExpansionContext } from "./row-expansion-context";
 import { ChatMessage } from "./chat-message";
+
+type VisiblePendingMessage = PendingUserMessage & {
+  status: "sending" | "error";
+};
 
 /**
  * Renders the queue of locally-tracked user messages that have been submitted
@@ -52,11 +59,14 @@ export function PendingUserMessages({
   const visibleMessages = React.useMemo(
     () =>
       conversationId
-        ? pendingMessages.filter((message) =>
-            matchesPendingConversationId(
-              conversationId,
-              message.conversationId,
-            ),
+        ? pendingMessages.filter(
+            (message): message is VisiblePendingMessage =>
+              // Queued messages wait on the composer's queue shelf instead.
+              message.status !== "queued" &&
+              matchesPendingConversationId(
+                conversationId,
+                message.conversationId,
+              ),
           )
         : [],
     [pendingMessages, conversationId],

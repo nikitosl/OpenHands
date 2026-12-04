@@ -2,9 +2,54 @@ import { useCallback } from "react";
 import { useConversationWebSocket } from "#/contexts/conversation-websocket-context";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { MessageContent } from "#/api/conversation-service/agent-server-conversation-service.types";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useConversationStore } from "#/stores/conversation-store";
+import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 
 interface SendResult {
   queued: boolean; // true if message was queued for later delivery
+}
+
+/**
+ * A message sent while the agent runs would make the agent server cancel the
+ * running turn. Hold it as a "queued" bubble instead; `useFlushQueuedMessages`
+ * sends it once the agent finishes. Plan mode talks to a separate planner
+ * conversation, so it keeps sending right away.
+ */
+function queueWhileAgentRuns(
+  conversationId: string | null | undefined,
+  content: string,
+  imageUrls: string[] | undefined,
+  timestamp: string | undefined,
+): boolean {
+  if (
+    !conversationId ||
+    useConversationStore.getState().conversationMode === "plan" ||
+    useConversationStateStore.getState().executionStatusByConversation[
+      conversationId
+    ] !== ExecutionStatus.RUNNING
+  ) {
+    return false;
+  }
+  const store = useOptimisticUserMessageStore.getState();
+  const bubble = store.pendingMessages.find(
+    (message) =>
+      message.status === "sending" &&
+      matchesPendingConversationId(conversationId, message.conversationId) &&
+      message.content === content,
+  );
+  store.markPendingMessageQueued(
+    bubble?.id ??
+      store.enqueuePendingMessage({
+        conversationId,
+        text: content,
+        imageUrls,
+        timestamp,
+      }),
+  );
+  return true;
 }
 
 /**
@@ -20,7 +65,11 @@ export function useSendMessage() {
   const conversationContext = useConversationWebSocket();
 
   const send = useCallback(
-    async (event: Record<string, unknown>): Promise<SendResult> => {
+    async (
+      event: Record<string, unknown>,
+      // `interrupt` skips the queue: the agent server cancels the running turn.
+      { interrupt = false }: { interrupt?: boolean } = {},
+    ): Promise<SendResult> => {
       if (conversationContext) {
         // Convert chat input payloads to agent-server message content.
         const { action, args } = event as {
@@ -34,6 +83,18 @@ export function useSendMessage() {
         };
 
         if (action === "message" && args?.content) {
+          if (
+            !interrupt &&
+            queueWhileAgentRuns(
+              conversationId,
+              args.content,
+              args.image_urls,
+              args.timestamp,
+            )
+          ) {
+            return { queued: true };
+          }
+
           // Build agent-server message content array
           const content: Array<MessageContent> = [
             {

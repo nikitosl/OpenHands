@@ -1,6 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSendMessage } from "#/hooks/use-send-message";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useConversationStore } from "#/stores/conversation-store";
+import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 const { useConversationWebSocketMock, useOptionalConversationIdMock } =
   vi.hoisted(() => ({
@@ -42,6 +46,9 @@ function renderSendMessageHook({
 
 afterEach(() => {
   vi.clearAllMocks();
+  useConversationStateStore.getState().reset();
+  useOptimisticUserMessageStore.getState().clearPendingMessages();
+  useConversationStore.setState({ conversationMode: "code" });
 });
 
 describe("sending chat messages", () => {
@@ -188,5 +195,90 @@ describe("sending chat messages", () => {
         args: { content: "Please deliver this" },
       }),
     ).rejects.toBe(deliveryError);
+  });
+
+  describe("while the agent is running", () => {
+    const runAgent = () =>
+      useConversationStateStore
+        .getState()
+        .setExecutionStatus("conversation-1", ExecutionStatus.RUNNING);
+
+    it("holds the message instead of interrupting the agent and marks its bubble queued", async () => {
+      runAgent();
+      const sendMessage = vi.fn();
+      const { result } = renderSendMessageHook({ sendMessage });
+      const id = useOptimisticUserMessageStore
+        .getState()
+        .enqueuePendingMessage({
+          conversationId: "conversation-1",
+          text: "Also update the changelog",
+        });
+
+      await expect(
+        result.current.send({
+          action: "message",
+          args: { content: "Also update the changelog" },
+        }),
+      ).resolves.toEqual({ queued: true });
+
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(
+        useOptimisticUserMessageStore
+          .getState()
+          .pendingMessages.find((message) => message.id === id)?.status,
+      ).toBe("queued");
+    });
+
+    it("adds a queued bubble for a message sent without one", async () => {
+      runAgent();
+      const sendMessage = vi.fn();
+      const { result } = renderSendMessageHook({ sendMessage });
+
+      await result.current.send({
+        action: "message",
+        args: {
+          content: "Build the plan",
+          image_urls: ["data:image/png;base64,a"],
+          timestamp: "2026-12-04T10:00:00.000Z",
+        },
+      });
+
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
+        expect.objectContaining({
+          conversationId: "conversation-1",
+          text: "Build the plan",
+          content: "Build the plan",
+          imageUrls: ["data:image/png;base64,a"],
+          timestamp: "2026-12-04T10:00:00.000Z",
+          status: "queued",
+        }),
+      ]);
+    });
+
+    it("sends right away when asked to interrupt the agent", async () => {
+      runAgent();
+      const { result, sendMessage } = renderSendMessageHook();
+
+      await result.current.send(
+        { action: "message", args: { content: "Stop and do this" } },
+        { interrupt: true },
+      );
+
+      expect(sendMessage).toHaveBeenCalledOnce();
+    });
+
+    it("still sends right away in plan mode", async () => {
+      runAgent();
+      useConversationStore.setState({ conversationMode: "plan" });
+      const { result, sendMessage } = renderSendMessageHook();
+
+      await result.current.send({
+        action: "message",
+        args: { content: "Plan this" },
+      });
+
+      expect(sendMessage).toHaveBeenCalledOnce();
+    });
   });
 });

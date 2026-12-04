@@ -119,12 +119,10 @@ describe("PendingUserMessages", () => {
   });
 
   it("retains delivery errors, retry and stop while session progress owns the status", () => {
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "Continue safely",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "Continue safely",
+    });
     renderWithProviders(
       <PendingUserMessages
         showPendingStatus={false}
@@ -341,5 +339,19 @@ describe("PendingUserMessages", () => {
       expect(entry.status).toBe("error");
       expect(entry.errorMessage).toBe("still broken");
     });
+  });
+
+  it("leaves messages queued while the agent runs to the queue shelf", () => {
+    const store = useOptimisticUserMessageStore.getState();
+    store.markPendingMessageQueued(
+      store.enqueuePendingMessage({
+        conversationId: ACTIVE_CONVO,
+        text: "later please",
+      }),
+    );
+
+    const { container } = renderWithProviders(<PendingUserMessages />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -4,7 +4,7 @@ import { parseDateAsUTC } from "#/utils/format-time-delta";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 import type { BaseEvent } from "#/types/agent-server/core/base/event";
 
-export type PendingUserMessageStatus = "sending" | "error";
+export type PendingUserMessageStatus = "sending" | "queued" | "error";
 
 /**
  * How long a pending message is allowed to stay in "sending" state before we
@@ -85,6 +85,11 @@ interface OptimisticUserMessageActions {
   enqueuePendingMessage: (payload: EnqueuePendingMessagePayload) => string;
   /** Mark a pending message as failed (the API rejected it). */
   markPendingMessageError: (id: string, errorMessage?: string) => void;
+  /**
+   * Hold a message until the running agent finishes (see `useSendMessage`).
+   * A queued message is not sent yet, so the send watchdog ignores it.
+   */
+  markPendingMessageQueued: (id: string) => void;
   /** Mark a pending message as sending again (used when retrying). */
   markPendingMessageSending: (id: string) => void;
   /** Drop a pending message from the queue (e.g., after success/cancellation). */
@@ -207,6 +212,13 @@ export const useOptimisticUserMessageStore = create<OptimisticUserMessageStore>(
           message.id === id
             ? { ...message, status: "error", errorMessage }
             : message,
+        ),
+      })),
+
+    markPendingMessageQueued: (id) =>
+      set((state) => ({
+        pendingMessages: state.pendingMessages.map((message) =>
+          message.id === id ? { ...message, status: "queued" } : message,
         ),
       })),
 

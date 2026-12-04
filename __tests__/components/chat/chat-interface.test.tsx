@@ -1290,6 +1290,19 @@ describe("ChatInterface - Status Indicator", () => {
     expect(live.querySelector('[data-testid="spinner-icon"]')).not.toBeNull();
   });
 
+  it("tells the user a message sent while the agent runs will be queued", () => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.RUNNING,
+    });
+
+    renderChatInterfaceWithRouter();
+
+    expect(screen.getByTestId("chat-input")).toHaveAttribute(
+      "data-placeholder",
+      I18nKey.CHAT_INTERFACE$QUEUE_PLACEHOLDER,
+    );
+  });
+
   it("hides the live activity chip when the agent is no longer running", () => {
     vi.mocked(useAgentState).mockReturnValue({
       curAgentState: AgentState.PAUSED,
