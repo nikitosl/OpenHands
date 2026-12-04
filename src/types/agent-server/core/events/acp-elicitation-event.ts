@@ -10,6 +10,7 @@ export interface ACPElicitationOption {
   const: string;
   title?: string;
   description?: string;
+  _meta?: Record<string, unknown>;
 }
 
 export interface ACPElicitationProperty {

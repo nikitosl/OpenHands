@@ -326,3 +326,69 @@ it("hides Codex's generic heading", () => {
     screen.queryByText("Codex needs your input to continue."),
   ).not.toBeInTheDocument();
 });
+
+it("shows each option's preview as text above the question block", () => {
+  const dod = "Behaviour\n[ ] A new checkbox\n    (off by default)";
+  const mockup = "┌ Box ┐\n└─────┘";
+  useEventStore.getState().addEvents([
+    {
+      ...twoQuestions,
+      requested_schema: {
+        type: "object" as const,
+        properties: {
+          question_0: {
+            type: "string",
+            title: "DoD",
+            description: "Approve the DoD?",
+            oneOf: [
+              {
+                const: "Agree",
+                title: "Agree",
+                _meta: { "_claude/askUserQuestionOption": { preview: dod } },
+              },
+              { const: "Change", title: "Change" },
+            ],
+          },
+          question_0_custom: { type: "string", title: "Other" },
+          question_1: {
+            type: "string",
+            title: "Mockup",
+            description: "Approve the mockup?",
+            oneOf: [
+              {
+                const: "Fine",
+                title: "Fine",
+                _meta: { "_claude/askUserQuestionOption": { preview: mockup } },
+              },
+            ],
+          },
+          question_1_custom: { type: "string", title: "Other" },
+        },
+      },
+    },
+  ]);
+  renderWithProviders(<Transcript />);
+
+  const dodBlock = questionBlock("Approve the DoD?")!;
+  const mockupBlock = questionBlock("Approve the mockup?")!;
+  const dodText = screen.getByText(
+    (_, element) => element?.tagName === "PRE" && element.textContent === dod,
+  );
+  const mockupText = screen.getByText(
+    (_, element) =>
+      element?.tagName === "PRE" && element.textContent === mockup,
+  );
+  expect(dodBlock).not.toContainElement(dodText);
+  expect(
+    dodText.compareDocumentPosition(dodBlock) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    mockupText.compareDocumentPosition(dodBlock) &
+      Node.DOCUMENT_POSITION_PRECEDING,
+  ).toBeTruthy();
+  expect(
+    mockupText.compareDocumentPosition(mockupBlock) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
