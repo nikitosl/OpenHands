@@ -399,6 +399,38 @@ it("shows each option's preview as text above the question block", () => {
   ).toHaveTextContent("Fine");
 });
 
+it("shows a preview and its caption in the card's regular font", () => {
+  useEventStore.getState().addEvents([
+    {
+      ...singleQuestion,
+      requested_schema: {
+        type: "object" as const,
+        properties: {
+          question_0: {
+            type: "string",
+            title: "DoD",
+            oneOf: [
+              {
+                const: "Agree",
+                title: "Agree",
+                _meta: { "_claude/askUserQuestionOption": { preview: "Text" } },
+              },
+            ],
+          },
+        },
+      },
+    },
+  ]);
+  renderWithProviders(<Transcript />);
+
+  const preview = screen.getByText("Text");
+  const caption = preview.closest("figure")!.querySelector("figcaption")!;
+  for (const element of [preview, caption]) {
+    expect(element.className).not.toMatch(/font-mono|text-xs/);
+  }
+  expect(preview).toHaveClass("font-sans");
+});
+
 it("keeps the previews once the question is answered", () => {
   const dod = "[ ] Tests\n[ ] Docs";
   useEventStore.getState().addEvents([
