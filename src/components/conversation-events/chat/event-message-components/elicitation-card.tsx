@@ -279,10 +279,8 @@ export const ElicitationCard = React.memo(function ElicitationCard({
                 key={`${field.name}-${option.value}`}
                 className="flex min-w-0 flex-col gap-1"
               >
-                <figcaption className="text-xs text-muted">
-                  {option.label}
-                </figcaption>
-                <pre className="font-mono text-xs whitespace-pre-wrap wrap-anywhere">
+                <figcaption className="text-muted">{option.label}</figcaption>
+                <pre className="font-sans whitespace-pre-wrap wrap-anywhere">
                   {option.preview}
                 </pre>
               </figure>
