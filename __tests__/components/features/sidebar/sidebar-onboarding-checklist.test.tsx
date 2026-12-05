@@ -76,14 +76,20 @@ vi.mock("#/hooks/query/use-llm-profiles", () => ({
   useLlmProfiles: () => mockUseLlmProfiles(),
 }));
 
-function renderChecklist({ withSettingsSwitch = false } = {}) {
+function renderChecklist({
+  withSettingsSwitch = false,
+  conversationId = null,
+}: {
+  withSettingsSwitch?: boolean;
+  conversationId?: string | null;
+} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const navigate = vi.fn();
   const navigation: NavigationContextValue = {
     currentPath: "/",
-    conversationId: null,
+    conversationId,
     isNavigating: false,
     navigate,
   };
@@ -332,6 +338,26 @@ describe("SidebarOnboardingChecklist", () => {
       screen.queryByTestId("sidebar-onboarding-checklist-item-schedule-task"),
     ).not.toBeInTheDocument();
     expect(readSidebarOnboardingChecklistMinimized()).toBe(true);
+
+    await user.click(screen.getByTestId("sidebar-onboarding-checklist-toggle"));
+
+    expect(
+      screen.getByTestId("sidebar-onboarding-checklist-item-schedule-task"),
+    ).toBeInTheDocument();
+    expect(readSidebarOnboardingChecklistMinimized()).toBe(false);
+  });
+
+  it("starts compact when a conversation is open and still expands", async () => {
+    const user = userEvent.setup();
+    renderChecklist({ conversationId: "conv-1" });
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "true",
+    );
+    expect(
+      screen.queryByTestId("sidebar-onboarding-checklist-item-schedule-task"),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId("sidebar-onboarding-checklist-toggle"));
 

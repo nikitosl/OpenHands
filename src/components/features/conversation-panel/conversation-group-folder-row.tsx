@@ -11,6 +11,7 @@ import type {
 } from "./conversation-panel-list-helpers";
 import { getGroupConversationPreview } from "./conversation-panel-list-helpers";
 import {
+  CONVERSATION_ATTENTION_LABEL_KEYS,
   getGroupAttentionStatus,
   type ConversationAttentionStatus,
 } from "#/utils/conversation-attention-status";
@@ -213,7 +214,9 @@ export function ConversationGroupFolderRow({
           </button>
           {groupStatus ? (
             <span
-              aria-hidden
+              role="img"
+              aria-label={t(CONVERSATION_ATTENTION_LABEL_KEYS[groupStatus])}
+              title={t(CONVERSATION_ATTENTION_LABEL_KEYS[groupStatus])}
               data-testid={`thread-folder-status-${groupStatus}`}
               className={cn(
                 "size-2 shrink-0 rounded-full",

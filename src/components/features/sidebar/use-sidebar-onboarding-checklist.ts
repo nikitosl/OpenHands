@@ -20,7 +20,7 @@ import {
 import { isConfigureLlmChecklistItemComplete } from "./sidebar-onboarding-checklist-llm-complete";
 import {
   readSidebarOnboardingChecklistCustomizeExplored,
-  readSidebarOnboardingChecklistMinimized,
+  readSidebarOnboardingChecklistMinimizedPreference,
   readSidebarOnboardingChecklistSlackJoined,
   subscribeSidebarOnboardingChecklistDismissed,
   getSidebarOnboardingChecklistDismissedSnapshot,
@@ -42,14 +42,16 @@ function hasConfiguredMcpServers(mcpConfig: unknown): boolean {
 export function useSidebarOnboardingChecklist() {
   const { isCompleted: onboardingCompleted } = useOnboardingCompletion();
   const setupGuide = useSuperAdminSetupGuide();
-  const { currentPath } = useNavigation();
+  const { currentPath, conversationId } = useNavigation();
   const isDismissed = useSyncExternalStore(
     subscribeSidebarOnboardingChecklistDismissed,
     getSidebarOnboardingChecklistDismissedSnapshot,
     () => false,
   );
   const [isMinimized, setIsMinimized] = useState(
-    readSidebarOnboardingChecklistMinimized,
+    () =>
+      readSidebarOnboardingChecklistMinimizedPreference() ??
+      conversationId !== null,
   );
   const [hasExploredCustomize, setHasExploredCustomize] = useState(
     readSidebarOnboardingChecklistCustomizeExplored,

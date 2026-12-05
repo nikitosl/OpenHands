@@ -16055,6 +16055,24 @@
     "uk": "Відкріпити розмову",
     "id": "Lepas sematan percakapan"
   },
+  "CONVERSATION_PANEL$STATUS_UNREAD": {
+    "en": "Unread",
+    "ja": "未読",
+    "zh-CN": "未读",
+    "zh-TW": "未讀",
+    "ko-KR": "읽지 않음",
+    "no": "Ulest",
+    "ar": "غير مقروء",
+    "de": "Ungelesen",
+    "fr": "Non lu",
+    "it": "Non letto",
+    "pt": "Não lido",
+    "es": "No leído",
+    "ca": "No llegit",
+    "tr": "Okunmadı",
+    "uk": "Непрочитано",
+    "id": "Belum dibaca"
+  },
   "CONVERSATION$CONFIRM_DELETE_ALL_TITLE": {
     "en": "Delete all conversations",
     "ja": "すべての会話を削除",

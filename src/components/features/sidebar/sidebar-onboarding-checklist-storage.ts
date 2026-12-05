@@ -54,15 +54,19 @@ export function writeSidebarOnboardingChecklistDismissed(
 }
 
 export function readSidebarOnboardingChecklistMinimized(): boolean {
+  return readSidebarOnboardingChecklistMinimizedPreference() ?? false;
+}
+
+export function readSidebarOnboardingChecklistMinimizedPreference():
+  boolean | null {
   if (typeof window === "undefined") {
-    return false;
+    return null;
   }
 
-  return (
-    window.localStorage.getItem(
-      SIDEBAR_ONBOARDING_CHECKLIST_MINIMIZED_STORAGE_KEY,
-    ) === "true"
+  const stored = window.localStorage.getItem(
+    SIDEBAR_ONBOARDING_CHECKLIST_MINIMIZED_STORAGE_KEY,
   );
+  return stored === null ? null : stored === "true";
 }
 
 export function writeSidebarOnboardingChecklistMinimized(

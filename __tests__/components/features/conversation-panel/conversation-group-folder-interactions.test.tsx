@@ -165,9 +165,14 @@ describe("conversation group folder interactions", () => {
       ],
     });
 
-    expect(screen.getByTestId("thread-folder-status-attention")).toHaveClass(
-      "bg-warning",
+    const indicator = screen.getByRole("img", {
+      name: I18nKey.PROJECTS$GROUP_NEEDS_YOU,
+    });
+    expect(indicator).toHaveAttribute(
+      "data-testid",
+      "thread-folder-status-attention",
     );
+    expect(indicator).toHaveClass("bg-warning");
   });
 
   it("renders a sanitized, accessible collapsed folder and toggles it", async () => {
