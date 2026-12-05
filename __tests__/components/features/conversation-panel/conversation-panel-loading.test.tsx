@@ -308,6 +308,9 @@ describe("ConversationPanel list loading", () => {
   });
 
   it("lists a conversation once when it comes back on the next page", async () => {
+    useConversationPanelPreferencesStore.setState({
+      organizeMode: "chronological",
+    });
     // A conversation's updated_at moved between the two requests, so page 2
     // repeats the last row of page 1.
     const user = userEvent.setup();
@@ -645,6 +648,9 @@ describe("ConversationPanel list loading", () => {
   });
 
   it("keeps invalid timestamps recent and shows older conversations by default", async () => {
+    useConversationPanelPreferencesStore.setState({
+      organizeMode: "chronological",
+    });
     const now = Date.now();
     const minutesAgo = (minutes: number) =>
       new Date(now - minutes * 60 * 1000).toISOString();

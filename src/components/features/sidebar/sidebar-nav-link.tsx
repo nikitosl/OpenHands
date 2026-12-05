@@ -63,6 +63,7 @@ interface SidebarNavLinkProps {
   pinAction?: SidebarNavLinkPinAction;
   /** Always-visible "+" action; rendered only when the sidebar is expanded. */
   addAction?: SidebarNavLinkAddAction;
+  appearance?: "default" | "secondary";
 }
 
 export function SidebarNavLink({
@@ -79,6 +80,7 @@ export function SidebarNavLink({
   forceInactive = false,
   pinAction,
   addAction,
+  appearance = "default",
 }: SidebarNavLinkProps) {
   const { currentPath } = useNavigation();
   const active =
@@ -110,9 +112,13 @@ export function SidebarNavLink({
       className={cn(
         sidebarNavRowClassName({ indent, collapsed }),
         !collapsed &&
+          appearance === "default" &&
           (active
             ? SIDEBAR_ROW_INTERACTIVE_CLASS.active
             : SIDEBAR_ROW_INTERACTIVE_CLASS.idle),
+        !collapsed &&
+          appearance === "secondary" &&
+          "border border-border bg-canvas-base text-contrast hover:bg-surface-raised",
         disabled && "opacity-50",
         disabled && "pointer-events-none",
         // Constant right reserve so label truncation doesn't reflow on hover.

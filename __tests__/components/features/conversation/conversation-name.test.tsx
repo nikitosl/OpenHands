@@ -170,6 +170,7 @@ describe("ConversationName", () => {
     );
 
     expect(container).toBeInTheDocument();
+    expect(container).toHaveClass("text-lg", "font-semibold");
     expect(titleElement).toBeInTheDocument();
     expect(titleElement).toHaveTextContent("Test Conversation");
   });

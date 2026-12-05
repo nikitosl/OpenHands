@@ -389,6 +389,7 @@ describe("ConversationMain - Layout Transition Stability", () => {
     const toolbar = screen.getByTestId("conversation-tabs");
 
     expect(chatPanel).toContainElement(toolbar);
+    expect(screen.getByTestId("chat-pane-header")).toHaveClass("h-18");
     expect(screen.queryByTestId("tab-content")).not.toBeInTheDocument();
   });
 

@@ -348,7 +348,7 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
               <div
                 data-testid="chat-pane-header"
                 className={cn(
-                  "flex h-10 min-h-10 shrink-0 items-center",
+                  "flex h-18 min-h-18 shrink-0 items-center border-b border-border px-3",
                   isSidebarRailHidden && "h-12 min-h-12 gap-2 pl-2.5",
                 )}
               >
@@ -358,7 +358,7 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
                 </div>
               </div>
               {!isMobile && !children ? (
-                <div className="h-9 min-h-9 shrink-0 border-b border-border px-1.5">
+                <div className="h-10 min-h-10 shrink-0 border-b border-border px-3">
                   <ConversationTabs variant="compact" />
                 </div>
               ) : null}

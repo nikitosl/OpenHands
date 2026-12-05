@@ -66,7 +66,7 @@ export type LayoutSettingsSlice = Pick<
 >;
 
 export const DEFAULT_LAYOUT_SETTINGS: LayoutSettingsSlice = {
-  organizeMode: "chronological",
+  organizeMode: "grouped",
   groupBy: "location",
   conversationSort: "updated",
   threadScope: "all",

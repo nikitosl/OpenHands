@@ -5,6 +5,7 @@ import { openhandsNeo } from "./openhands-neo";
 import { lightPlus } from "./light-plus";
 import { solarizedLight } from "./solarized-light";
 import { paper } from "./paper";
+import { mono } from "./mono";
 
 /**
  * The theme registry.
@@ -13,6 +14,7 @@ import { paper } from "./paper";
  * add its key to `ColorThemeKey` in `../types.ts`, and register it below.
  */
 export const COLOR_THEMES: Record<ColorThemeKey, ColorThemeDefinition> = {
+  mono,
   "openhands-deepsea": openhandsDeepsea,
   "openhands-neutral": openhandsNeutral,
   "openhands-neo": openhandsNeo,

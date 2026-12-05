@@ -6,7 +6,17 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Check, ChevronDown, Minus } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleGauge,
+  FileText,
+  Globe2,
+  ListTodo,
+  Minus,
+  Plug,
+  ShieldCheck,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
@@ -28,12 +38,15 @@ export interface ContextRailBlock {
   summary?: string;
   content: ReactNode;
   defaultOpen?: boolean;
+  icon?: ReactNode;
 }
 
 interface ContextRailProps {
   label: string;
   blocks: ContextRailBlock[];
 }
+
+const CONTEXT_RAIL_WIDTH_PX = 520;
 
 function moveBlock(
   order: string[],
@@ -49,6 +62,7 @@ function moveBlock(
 }
 
 export function ContextRail({ label, blocks }: ContextRailProps) {
+  const { t } = useTranslation("openhands");
   const blockIds = useMemo(() => blocks.map((block) => block.id), [blocks]);
   const [order, setOrder] = useState(blockIds);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -98,11 +112,25 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
     <aside
       aria-label={label}
       data-testid="conversation-context-rail"
-      className="flex h-full min-h-0 flex-col border-l border-border bg-surface"
+      data-layout="mono"
+      className="flex h-full min-h-0 flex-col border-l border-border bg-canvas-base"
     >
+      <header className="flex h-18 min-h-18 items-center justify-between border-b border-border px-4">
+        <div className="min-w-0">
+          <span className="block text-3xs font-semibold uppercase tracking-widest text-muted">
+            {t(I18nKey.WORKSPACE$TITLE)}
+          </span>
+          <h2 className="truncate text-lg font-semibold text-content">
+            {label}
+          </h2>
+        </div>
+        <span className="rounded-md bg-surface-raised px-2 py-1 text-3xs font-medium text-muted">
+          {`${CONTEXT_RAIL_WIDTH_PX} px`}
+        </span>
+      </header>
       <div
         data-testid="conversation-context-rail-blocks"
-        className="min-h-0 flex-1 overflow-y-auto custom-scrollbar-always"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 custom-scrollbar-always"
       >
         {orderedBlocks.map((block) => (
           <details
@@ -110,7 +138,7 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
             open={block.defaultOpen}
             data-testid={`context-rail-block-${block.id}`}
             data-block-id={block.id}
-            className="group border-b border-border bg-surface"
+            className="group overflow-hidden rounded-md border border-border bg-surface"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => handleDrop(event, block.id)}
           >
@@ -125,6 +153,11 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
                 "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border",
               )}
             >
+              {block.icon ? (
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-muted [&_svg]:size-3.5">
+                  {block.icon}
+                </span>
+              ) : null}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">
                   {block.title}
@@ -140,7 +173,7 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
                 aria-hidden
               />
             </summary>
-            <div className="border-t border-border px-3 py-3 text-sm text-content">
+            <div className="border-t border-border bg-canvas-base px-3 py-3 text-sm text-content">
               {block.content}
             </div>
           </details>
@@ -236,6 +269,7 @@ export function ConversationContextRail() {
     () => [
       {
         id: "plan",
+        icon: <ListTodo aria-hidden />,
         title: t(I18nKey.COMMON$PLAN),
         summary: handoffPath ?? firstMeaningfulLine(handoffText),
         content: <TextSource text={handoffText} />,
@@ -243,6 +277,7 @@ export function ConversationContextRail() {
       },
       {
         id: "backlog",
+        icon: <ListTodo aria-hidden />,
         title: t(I18nKey.CONVERSATION$BACKLOG),
         summary: String(openBacklog.length),
         content:
@@ -260,6 +295,7 @@ export function ConversationContextRail() {
       },
       {
         id: "run",
+        icon: <ShieldCheck aria-hidden />,
         title: t(I18nKey.CONVERSATION$RUN_AND_SAFETY),
         summary: runLabel,
         content: (
@@ -283,6 +319,7 @@ export function ConversationContextRail() {
       },
       {
         id: "mcp",
+        icon: <Plug aria-hidden />,
         title: t(I18nKey.SETTINGS$AGENT_PROFILE_MCP),
         summary: String(mcpServers.length),
         content:
@@ -304,18 +341,21 @@ export function ConversationContextRail() {
       },
       {
         id: "global",
+        icon: <Globe2 aria-hidden />,
         title: t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS),
         summary: firstMeaningfulLine(globalInstructions),
         content: <TextSource text={globalInstructions} />,
       },
       {
         id: "local",
+        icon: <FileText aria-hidden />,
         title: t(I18nKey.CONVERSATION$PROJECT_INSTRUCTIONS),
         summary: "AGENTS.md",
         content: <TextSource text={projectInstructions.data?.text} />,
       },
       {
         id: "limits",
+        icon: <CircleGauge aria-hidden />,
         title: t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS),
         summary:
           highestLimit === null || highestLimit === undefined

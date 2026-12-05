@@ -22,6 +22,7 @@ describe("color themes", () => {
   it("offers the built-in light palettes", () => {
     expect(AVAILABLE_COLOR_THEMES).toEqual(
       expect.arrayContaining([
+        { key: "mono", label: "Mono" },
         { key: "light-plus", label: "Light+" },
         { key: "solarized-light", label: "Solarized Light" },
         { key: "paper", label: "Paper" },
@@ -69,7 +70,7 @@ describe("color themes", () => {
     ).not.toContain("--oh-background: #FFFFFF");
   });
 
-  it.each(["solarized-light", "paper"] as const)(
+  it.each(["mono", "solarized-light", "paper"] as const)(
     "persists %s and notifies only after CSS is applied",
     (key) => {
       const listener = vi.fn(() => {
@@ -86,6 +87,7 @@ describe("color themes", () => {
   );
 
   it.each([
+    "mono",
     "light-plus",
     "solarized-light",
     "paper",

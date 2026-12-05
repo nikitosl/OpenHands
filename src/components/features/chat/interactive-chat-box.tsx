@@ -102,7 +102,10 @@ export function InteractiveChatBox({
     isTaskPolling(subConversationTaskStatus);
 
   return (
-    <div data-testid="interactive-chat-box">
+    <div
+      data-testid="interactive-chat-box"
+      className="overflow-hidden rounded-md border border-border bg-surface"
+    >
       <CustomChatInput
         disabled={isDisabled}
         isNewConversationPending={disabled}
@@ -113,7 +116,10 @@ export function InteractiveChatBox({
         onFilesPaste={handleUpload}
       />
       {showGitControlBar ? (
-        <div className="mt-3 pb-3" data-testid="chat-git-control-bar">
+        <div
+          className="border-t border-border bg-surface-raised px-3 py-2"
+          data-testid="chat-git-control-bar"
+        >
           <GitControlBar onSuggestionsClick={handleSuggestionsClick} />
         </div>
       ) : null}

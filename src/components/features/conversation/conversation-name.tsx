@@ -180,7 +180,7 @@ export function ConversationName() {
 
   if (!conversation) {
     return (
-      <div className="flex items-center gap-2 h-5.5 text-base font-normal text-left pl-0 lg:pl-1 min-w-0">
+      <div className="flex min-w-0 items-center gap-2 text-left text-lg font-semibold">
         <div className="text-contrast leading-5 truncate" title={displayTitle}>
           <ConversationTitleText title={displayTitle} pending={titlePending} />
         </div>
@@ -192,7 +192,7 @@ export function ConversationName() {
   return (
     <>
       <div
-        className="flex items-center gap-2 h-5.5 text-base font-normal text-left pl-0 lg:pl-1 min-w-0"
+        className="flex min-w-0 items-center gap-2 text-left text-lg font-semibold"
         data-testid="conversation-name"
       >
         <ProjectBadge tags={conversation.tags} />
@@ -206,7 +206,7 @@ export function ConversationName() {
             onKeyUp={handleKeyUp}
             type="text"
             defaultValue={displayTitle}
-            className="text-contrast leading-5 bg-transparent border-none outline-none text-base font-normal w-fit max-w-fit field-sizing-content"
+            className="text-contrast leading-6 bg-transparent border-none outline-none text-lg font-semibold w-fit max-w-fit field-sizing-content"
           />
         ) : (
           <div
