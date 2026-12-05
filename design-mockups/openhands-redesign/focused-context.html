@@ -18,7 +18,7 @@
         <div class="sessions-toolbar"><b>Sessions</b><span><button aria-label="New thread">＋</button><button aria-label="Filter sessions">☷</button><button aria-label="Session layout">↕</button><button aria-label="Notifications">♢</button></span></div>
         <div class="session-list">
           <section class="project-group">
-            <button class="project-folder"><span>▾</span><i>▰</i><b>Agent Canvas</b><small>4</small><em>•••</em></button>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Agent Canvas"><span>▾</span><i>▰</i><b>Agent Canvas</b><small>4</small></button><button class="project-add" aria-label="Add session to Agent Canvas">＋</button><button class="project-menu" aria-label="Agent Canvas menu">•••</button></div>
             <div class="project-sessions">
               <button class="session session-working active"><i></i><span><b>Redesign Agent Canvas</b><small>Worktree · 3 files changed</small></span><time>10:24</time></button>
               <button class="session session-action"><i></i><span><b>Improve session search</b><small>Needs your answer</small></span><time>09:56</time></button>
@@ -27,14 +27,14 @@
             </div>
           </section>
           <section class="project-group">
-            <button class="project-folder"><span>▾</span><i>▰</i><b>Runtime</b><small>2</small><em>•••</em></button>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Runtime"><span>▾</span><i>▰</i><b>Runtime</b><small>2</small></button><button class="project-add" aria-label="Add session to Runtime">＋</button><button class="project-menu" aria-label="Runtime menu">•••</button></div>
             <div class="project-sessions">
               <button class="session session-unread"><i></i><span><b>Stream tool output</b><small>1 unread update</small></span><time>08:42</time></button>
               <button class="session"><i></i><span><b>Document gateway setup</b><small>Completed · read</small></span><time>Yesterday</time></button>
             </div>
           </section>
           <section class="project-group project-collapsed">
-            <button class="project-folder"><span>›</span><i>▰</i><b>Agent Server</b><small>3</small><em>•••</em></button>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Expand Agent Server"><span>›</span><i>▰</i><b>Agent Server</b><small>3</small></button><button class="project-add" aria-label="Add session to Agent Server">＋</button><button class="project-menu" aria-label="Agent Server menu">•••</button></div>
           </section>
         </div>
         <footer class="profile"><span class="backend-dot"></span><div><b>Local backend</b><small>Connected · Nikita</small></div><button aria-label="Settings">⚙</button><button aria-label="Backend menu">•••</button></footer>
@@ -43,11 +43,10 @@
       <section class="workspace">
         <header class="topbar">
           <div><h1><button class="server-status" aria-label="Server status">●</button>Redesign Agent Canvas</h1><p>◉ nikitosl/OpenHands <em>·</em> ⑂ feature/redesign</p></div>
-          <nav><button class="panel-toggle" id="left-toggle" aria-label="Toggle sessions panel">☰</button><button id="checkpoint-button" aria-label="Create checkpoint">↶</button><button aria-label="Git actions">⑂</button><button aria-label="Conversation overview">◎</button><button class="panel-toggle" id="right-toggle" aria-label="Toggle context panel">▥</button><button aria-label="More">•••</button></nav>
+          <nav><button class="panel-toggle" id="left-toggle" aria-label="Toggle sessions panel">☰</button><button class="panel-toggle" id="right-toggle" aria-label="Toggle context panel">▥</button></nav>
         </header>
-        <nav class="workspace-tools" aria-label="Workspace tools"><button class="active">▰ Project</button><button>▤ Files</button><button>◫ Changes <b>3</b></button><button>✓ Tasks</button><button>›_ Terminal</button><button>◎ Browser</button><button>◔ Usage</button><button class="vscode">Open VS Code ↗</button></nav>
+        <nav class="workspace-tools" aria-label="Workspace tools"><button class="active drawer-tab" aria-label="Project">▰ <span>Project</span></button><button class="drawer-tab" aria-label="Files">▤</button><button class="drawer-tab" aria-label="Changes">◫<b>3</b></button><button class="drawer-tab" aria-label="Tasks">✓</button><button class="drawer-tab" aria-label="Terminal">›_</button><button class="drawer-tab" aria-label="Browser">◎</button><button class="drawer-tab" aria-label="Usage">◔</button><button class="drawer-more" aria-label="Customize workspace tools">•••</button><button class="vscode">Open VS Code ↗</button></nav>
         <section class="transcript">
-          <section class="run-strip"><div><small>ACTIVE RUN</small><b>Implement approved Focused design</b></div><ol><li class="done">Plan</li><li class="active">Build</li><li>Verify</li><li>Review</li></ol><span><b>2</b><small>workers</small></span></section>
           <article class="message"><span class="avatar">N</span><div><header><b>You</b><time>10:24</time></header><p>Develop the Focused direction. Keep the workspace light and make the right side useful.</p></div></article>
           <article class="message"><span class="avatar agent">{ }</span><div><header><b>OpenHands</b><time>10:24</time></header><p>I’m turning the right side into a persistent context rail. Each source stays visible as a block and can be expanded only when needed.</p></div></article>
           <button class="tool"><span>›_</span><b>Read project context</b><small>5 sources</small><i>✓</i><time>1.2s</time><strong>⌄</strong></button>
@@ -59,7 +58,6 @@
           <div class="utility"><span><b>◉ Working</b><small>pause</small></span><span><b>42%</b><small>context</small></span><span class="quality"><b>✓ 38/38</b><small>quality gate</small></span><span><b>⑂ feature/redesign</b><small>worktree</small></span><span class="git-actions"><button id="review-changes">Review 3</button><button>Pull</button><button>Push</button><button>PR</button></span></div>
         </footer>
         <div class="review-sheet" id="review-sheet" hidden><header><div><small>REVIEW CHANGES</small><b>3 files · +184 −27</b></div><button id="review-close" aria-label="Close review">×</button></header><p><span>focused-context.html</span><b>+91 −12</b></p><p><span>focused-context.css</span><b>+78 −15</b></p><p><span>functional-audit.md</span><b>+15</b></p><footer><button>Revert selected</button><button class="approve">Approve changes</button></footer></div>
-        <div class="checkpoint-toast" id="checkpoint-toast" role="status" aria-live="polite" hidden>Checkpoint created · restore available</div>
       </section>
 
       <aside class="context-rail">
@@ -67,11 +65,11 @@
         <header class="rail-head"><div><small>WORKSPACE</small><h2>Context</h2></div><span id="variant-name">Balanced</span><button id="collapse-all" aria-label="Collapse all blocks">−</button><button id="right-close" aria-label="Hide context panel">×</button></header>
         <div id="rail-blocks">
         <details class="context-block backlog-block" data-block="backlog">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Backlog">⠿</button><span class="block-icon">☷</span><span><b>Backlog</b><small>6 open · 1 active</small></span><strong>6</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">☷</span><span><b>Backlog</b><small>6 open · 1 active</small></span><strong>6</strong><i>⌄</i></summary>
           <div class="block-body task-list"><button><span class="check"></span><span><b>Focused context rail</b><small>In progress</small></span><em class="progress">Active</em></button><button><span class="check"></span><span><b>Session status hierarchy</b><small>Review colors and priority</small></span><em>Next</em></button><button><span class="check"></span><span><b>Composer utility area</b><small>Responsive behavior</small></span><em>Queued</em></button><a>View all 6 tasks →</a></div>
         </details>
         <details class="context-block plan-block" data-block="plan" open>
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Agent plan">⠿</button><span class="block-icon">≡</span><span><b>Agent plan</b><small>handoff.md · updated just now</small></span><strong>3/5</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">≡</span><span><b>Agent plan</b><small>handoff.md · updated just now</small></span><strong>3/5</strong><i>⌄</i></summary>
           <div class="block-body plan-body">
             <header><span><b>Current state</b><small>Focused mockup approval</small></span><em>In progress</em></header>
             <ol><li class="done"><span>Research harness practices</span><b>Done</b></li><li class="done"><span>Audit current functionality</span><b>Done</b></li><li class="active"><span>Refine right context rail</span><b>Now</b></li><li><span>Approve layout and Definition of Done</span><b>Next</b></li><li><span>Implement with TDD and open PR</span><b>Later</b></li></ol>
@@ -80,23 +78,23 @@
           </div>
         </details>
         <details class="context-block run-block" data-block="run">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Run and safety">⠿</button><span class="block-icon">↻</span><span><b>Run &amp; safety</b><small>Isolated · guarded · recoverable</small></span><strong class="online">Healthy</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">↻</span><span><b>Run &amp; safety</b><small>Isolated · guarded · recoverable</small></span><strong class="online">Healthy</strong><i>⌄</i></summary>
           <div class="block-body run-body"><button><span>Worktree</span><b>feature/redesign</b><em>Isolated</em></button><button><span>Quality hooks</span><b>lint · test · typecheck</b><em>38/38</em></button><button><span>Permission mode</span><b>Auto, destructive asks</b><em>Safe</em></button><button><span>Checkpoint</span><b id="checkpoint-label">Before UI changes</b><em>Restore</em></button></div>
         </details>
         <details class="context-block mcp-block" data-block="mcp">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move MCP gateway">⠿</button><span class="block-icon">⌘</span><span><b>MCP gateway</b><small>3 available · connected</small></span><strong class="online">●</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">⌘</span><span><b>MCP gateway</b><small>3 available · connected</small></span><strong class="online">●</strong><i>⌄</i></summary>
           <div class="block-body mcp-list"><button><span class="service">FS</span><span><b>filesystem</b><small>7 tools available</small></span><em>Ready</em><i>›</i></button><button><span class="service">GH</span><span><b>github</b><small>12 tools available</small></span><em>Ready</em><i>›</i></button><button><span class="service">PW</span><span><b>playwright</b><small>9 tools available</small></span><em>Ready</em><i>›</i></button></div>
         </details>
         <details class="context-block global-block" data-block="global">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Global instructions">⠿</button><span class="block-icon">◎</span><span><b>Global instructions</b><small>~/.codex/AGENTS.md · 18 rules</small></span><strong>18</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">◎</span><span><b>Global instructions</b><small>~/.codex/AGENTS.md · 18 rules</small></span><strong>18</strong><i>⌄</i></summary>
           <div class="block-body instruction-body"><code>Talk to the user in Russian.<br />Read relevant code before changing it.<br />Use TDD for every code change.</code><a>Open instructions →</a></div>
         </details>
         <details class="context-block local-block" data-block="local">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Project instructions">⠿</button><span class="block-icon">⌂</span><span><b>Project instructions</b><small>agent-canvas/AGENTS.md · 24 rules</small></span><strong>24</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">⌂</span><span><b>Project instructions</b><small>agent-canvas/AGENTS.md · 24 rules</small></span><strong>24</strong><i>⌄</i></summary>
           <div class="block-body instruction-body"><code>Changes target nikitosl/OpenHands.<br />Mockups require approval first.<br />Merge through a pull request.</code><a>Open project rules →</a></div>
         </details>
         <details class="context-block limits-block" data-block="limits">
-          <summary><button class="drag-grip" draggable="true" aria-label="Move Model limits">⠿</button><span class="block-icon">◔</span><span><b>Model limits</b><small>gpt-5.6-sol · refreshed now</small></span><strong>61%</strong><i>⌄</i></summary>
+          <summary draggable="true"><span class="block-icon">◔</span><span><b>Model limits</b><small>gpt-5.6-sol · refreshed now</small></span><strong>61%</strong><i>⌄</i></summary>
           <div class="block-body limits-body"><label><span><b>Session context</b><small>42% used</small></span><i><u style="width:42%"></u></i></label><label><span><b>5-hour limit</b><small>61% remaining</small></span><i><u style="width:61%"></u></i></label><label><span><b>Weekly limit</b><small>78% remaining</small></span><i><u style="width:78%"></u></i></label></div>
         </details>
         </div>
@@ -105,7 +103,7 @@
     <script>
       const params = new URLSearchParams(location.search);
       const variant = ["balanced", "compact", "inspector"].includes(params.get("variant")) ? params.get("variant") : "balanced";
-      const palette = ["air", "paper", "mist", "sage", "mono"].includes(params.get("palette")) ? params.get("palette") : "air";
+      const palette = ["air", "paper", "mist", "sage", "mono"].includes(params.get("palette")) ? params.get("palette") : "mono";
       const paletteLabels = { air: "Air", paper: "Paper", mist: "Mist", sage: "Sage", mono: "Mono" };
       document.body.dataset.variant = variant;
       document.body.dataset.palette = palette;
@@ -139,18 +137,17 @@
         if (!sibling) return;
         if (direction < 0) railBlocks.insertBefore(block, sibling);
         else railBlocks.insertBefore(sibling, block);
-        block.querySelector(".drag-grip")?.focus();
+        block.querySelector("summary")?.focus();
       };
-      document.querySelectorAll(".drag-grip").forEach((grip) => {
-        const block = grip.closest(".context-block");
-        grip.onclick = (event) => event.preventDefault();
-        grip.onkeydown = (event) => {
+      document.querySelectorAll(".context-block summary").forEach((summary) => {
+        const block = summary.closest(".context-block");
+        summary.onkeydown = (event) => {
           if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
           event.preventDefault();
           moveBlock(block, event.key === "ArrowUp" ? -1 : 1);
         };
-        grip.ondragstart = (event) => { block.classList.add("dragging-block"); event.dataTransfer.setData("text/plain", block.dataset.block); };
-        grip.ondragend = () => block.classList.remove("dragging-block");
+        summary.ondragstart = (event) => { block.classList.add("dragging-block"); event.dataTransfer.setData("text/plain", block.dataset.block); };
+        summary.ondragend = () => block.classList.remove("dragging-block");
       });
       blocks.forEach((target) => {
         target.ondragover = (event) => { event.preventDefault(); target.classList.add("drop-target"); };
@@ -167,11 +164,10 @@
       document.getElementById("left-close").onclick = () => { leftHidden = true; applyPanelVisibility(); };
       document.getElementById("right-close").onclick = () => { rightHidden = true; applyPanelVisibility(); };
       document.querySelectorAll(".workspace-tools button:not(.vscode)").forEach((button) => button.onclick = () => { document.querySelectorAll(".workspace-tools button").forEach((item) => item.classList.remove("active")); button.classList.add("active"); });
-      document.querySelectorAll(".project-folder").forEach((button) => button.onclick = () => { const group = button.closest(".project-group"); const sessions = group.querySelector(".project-sessions"); if (!sessions) return; sessions.hidden = !sessions.hidden; group.classList.toggle("project-collapsed", sessions.hidden); button.querySelector("span").textContent = sessions.hidden ? "›" : "▾"; });
+      document.querySelectorAll(".project-folder").forEach((button) => button.onclick = () => { const group = button.closest(".project-group"); const sessions = group.querySelector(".project-sessions"); if (!sessions) return; sessions.hidden = !sessions.hidden; group.classList.toggle("project-collapsed", sessions.hidden); button.querySelector("span").textContent = sessions.hidden ? "›" : "▾"; const name = button.querySelector("b").textContent; button.setAttribute("aria-label", `${sessions.hidden ? "Expand" : "Collapse"} ${name}`); });
+      if (params.get("collapsed") === "agent-canvas") document.querySelector(".project-folder")?.click();
       document.querySelectorAll(".session").forEach((button) => button.onclick = () => { document.querySelectorAll(".session").forEach((item) => item.classList.remove("active")); button.classList.add("active"); });
       document.querySelectorAll("[data-send-mode]").forEach((button) => button.onclick = () => { const mode = button.dataset.sendMode; document.querySelectorAll("[data-send-mode]").forEach((item) => item.classList.toggle("active", item === button)); document.getElementById("send-mode-hint").textContent = mode === "steer" ? "Interrupts at the next safe boundary" : "Runs after the current tool call"; document.getElementById("queue-send").setAttribute("aria-label", mode === "steer" ? "Steer current run" : "Queue message"); });
-      const toast = document.getElementById("checkpoint-toast");
-      document.getElementById("checkpoint-button").onclick = () => { document.getElementById("checkpoint-label").textContent = "Created just now"; toast.hidden = false; clearTimeout(window.checkpointTimer); window.checkpointTimer = setTimeout(() => toast.hidden = true, 2200); };
       const reviewSheet = document.getElementById("review-sheet");
       document.getElementById("review-changes").onclick = () => reviewSheet.hidden = false;
       document.getElementById("review-close").onclick = () => reviewSheet.hidden = true;
