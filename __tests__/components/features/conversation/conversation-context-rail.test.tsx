@@ -25,7 +25,9 @@ const blocks: ContextRailBlock[] = [
 describe("ContextRail", () => {
   it("collapses blocks and reorders them from the block header", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ContextRail label="Context" blocks={blocks} />);
+    const { rerender } = render(
+      <ContextRail label="Context" blocks={blocks} />,
+    );
 
     const rail = screen.getByTestId("conversation-context-rail-blocks");
     expect(screen.getByRole("heading", { name: "Context" })).toBeVisible();
@@ -33,11 +35,13 @@ describe("ContextRail", () => {
       "data-layout",
       "mono",
     );
-    expect(screen.getByText("520 px")).toBeVisible();
-    expect(within(rail).getAllByTestId(/context-rail-block-/)[0]).toHaveAttribute(
-      "data-block-id",
-      "plan",
+    expect(screen.queryByText("520 px")).not.toBeInTheDocument();
+    expect(screen.getByTestId("context-rail-block-plan")).toHaveClass(
+      "bg-canvas-base",
     );
+    expect(
+      within(rail).getAllByTestId(/context-rail-block-/)[0],
+    ).toHaveAttribute("data-block-id", "plan");
 
     await user.click(screen.getByText("Plan"));
     expect(screen.queryByText("Plan content")).not.toBeVisible();
@@ -48,10 +52,9 @@ describe("ContextRail", () => {
     screen.getByText("Backlog").closest("summary")?.focus();
     await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
 
-    expect(within(rail).getAllByTestId(/context-rail-block-/)[0]).toHaveAttribute(
-      "data-block-id",
-      "backlog",
-    );
+    expect(
+      within(rail).getAllByTestId(/context-rail-block-/)[0],
+    ).toHaveAttribute("data-block-id", "backlog");
     expect(screen.queryByTestId("context-rail-drag-grip")).toBeNull();
   });
 });

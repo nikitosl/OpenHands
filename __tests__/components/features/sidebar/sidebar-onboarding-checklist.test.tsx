@@ -76,28 +76,42 @@ vi.mock("#/hooks/query/use-llm-profiles", () => ({
   useLlmProfiles: () => mockUseLlmProfiles(),
 }));
 
-function renderChecklist({ withSettingsSwitch = false } = {}) {
+function renderChecklist({
+  withSettingsSwitch = false,
+  conversationId = null,
+}: {
+  withSettingsSwitch?: boolean;
+  conversationId?: string | null;
+} = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const navigate = vi.fn();
   const navigation: NavigationContextValue = {
     currentPath: "/",
-    conversationId: null,
+    conversationId,
     isNavigating: false,
     navigate,
   };
 
+  const checklist = (nextConversationId: string | null) => (
+    <QueryClientProvider client={queryClient}>
+      <NavigationProvider
+        value={{ ...navigation, conversationId: nextConversationId }}
+      >
+        <SidebarOnboardingChecklist collapsed={false} />
+        {withSettingsSwitch ? <GettingStartedChecklistSwitch /> : null}
+      </NavigationProvider>
+    </QueryClientProvider>
+  );
+
+  const rendered = render(checklist(conversationId));
+
   return {
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <NavigationProvider value={navigation}>
-          <SidebarOnboardingChecklist collapsed={false} />
-          {withSettingsSwitch ? <GettingStartedChecklistSwitch /> : null}
-        </NavigationProvider>
-      </QueryClientProvider>,
-    ),
+    ...rendered,
     navigate,
+    navigateToConversation: (nextConversationId: string) =>
+      rendered.rerender(checklist(nextConversationId)),
   };
 }
 
@@ -339,6 +353,42 @@ describe("SidebarOnboardingChecklist", () => {
       screen.getByTestId("sidebar-onboarding-checklist-item-schedule-task"),
     ).toBeInTheDocument();
     expect(readSidebarOnboardingChecklistMinimized()).toBe(false);
+  });
+
+  it("starts compact when a conversation is open and still expands", async () => {
+    const user = userEvent.setup();
+    renderChecklist({ conversationId: "conv-1" });
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "true",
+    );
+    expect(
+      screen.queryByTestId("sidebar-onboarding-checklist-item-schedule-task"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("sidebar-onboarding-checklist-toggle"));
+
+    expect(
+      screen.getByTestId("sidebar-onboarding-checklist-item-schedule-task"),
+    ).toBeInTheDocument();
+    expect(readSidebarOnboardingChecklistMinimized()).toBe(false);
+  });
+
+  it("becomes compact when navigation opens the first conversation", () => {
+    const { navigateToConversation } = renderChecklist();
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "false",
+    );
+
+    navigateToConversation("conv-1");
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "true",
+    );
   });
 
   it.each([

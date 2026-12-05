@@ -46,8 +46,6 @@ interface ContextRailProps {
   blocks: ContextRailBlock[];
 }
 
-const CONTEXT_RAIL_WIDTH_PX = 520;
-
 function moveBlock(
   order: string[],
   blockId: string,
@@ -124,9 +122,6 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
             {label}
           </h2>
         </div>
-        <span className="rounded-md bg-surface-raised px-2 py-1 text-3xs font-medium text-muted">
-          {`${CONTEXT_RAIL_WIDTH_PX} px`}
-        </span>
       </header>
       <div
         data-testid="conversation-context-rail-blocks"
@@ -138,7 +133,7 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
             open={block.defaultOpen}
             data-testid={`context-rail-block-${block.id}`}
             data-block-id={block.id}
-            className="group overflow-hidden rounded-md border border-border bg-surface"
+            className="group overflow-hidden rounded-md border border-border-subtle bg-canvas-base"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => handleDrop(event, block.id)}
           >
@@ -149,12 +144,12 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
               onKeyDown={(event) => handleKeyDown(event, block.id)}
               className={cn(
                 "flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2",
-                "text-left text-sm text-content hover:bg-surface-raised",
+                "text-left text-sm text-content hover:bg-surface",
                 "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border",
               )}
             >
               {block.icon ? (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-muted [&_svg]:size-3.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-surface text-muted [&_svg]:size-3.5">
                   {block.icon}
                 </span>
               ) : null}
@@ -173,7 +168,7 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
                 aria-hidden
               />
             </summary>
-            <div className="border-t border-border bg-canvas-base px-3 py-3 text-sm text-content">
+            <div className="border-t border-border-subtle bg-canvas-base px-3 py-3 text-sm text-content">
               {block.content}
             </div>
           </details>

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "#/utils/utils";
 import { useConversationReadStore } from "#/stores/conversation-read-store";
-import { getConversationAttentionStatus } from "#/utils/conversation-attention-status";
+import {
+  CONVERSATION_ATTENTION_LABEL_KEYS,
+  getConversationAttentionStatus,
+} from "#/utils/conversation-attention-status";
 import type { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 interface ConversationAttentionDotProps {
@@ -17,6 +21,7 @@ export function ConversationAttentionDot({
   updatedAt,
   isActive = false,
 }: ConversationAttentionDotProps) {
+  const { t } = useTranslation("openhands");
   const seenUpdates = useConversationReadStore((state) => state.seenUpdates);
   const markRead = useConversationReadStore((state) => state.markRead);
 
@@ -38,9 +43,13 @@ export function ConversationAttentionDot({
 
   if (!status) return null;
 
+  const label = t(CONVERSATION_ATTENTION_LABEL_KEYS[status]);
+
   return (
     <span
-      aria-hidden
+      role="img"
+      aria-label={label}
+      title={label}
       data-testid={`conversation-attention-${status}`}
       className={cn(
         "size-2 shrink-0 rounded-full",

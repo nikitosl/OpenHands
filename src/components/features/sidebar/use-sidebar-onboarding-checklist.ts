@@ -20,7 +20,7 @@ import {
 import { isConfigureLlmChecklistItemComplete } from "./sidebar-onboarding-checklist-llm-complete";
 import {
   readSidebarOnboardingChecklistCustomizeExplored,
-  readSidebarOnboardingChecklistMinimized,
+  readSidebarOnboardingChecklistMinimizedPreference,
   readSidebarOnboardingChecklistSlackJoined,
   subscribeSidebarOnboardingChecklistDismissed,
   getSidebarOnboardingChecklistDismissedSnapshot,
@@ -42,15 +42,16 @@ function hasConfiguredMcpServers(mcpConfig: unknown): boolean {
 export function useSidebarOnboardingChecklist() {
   const { isCompleted: onboardingCompleted } = useOnboardingCompletion();
   const setupGuide = useSuperAdminSetupGuide();
-  const { currentPath } = useNavigation();
+  const { currentPath, conversationId } = useNavigation();
   const isDismissed = useSyncExternalStore(
     subscribeSidebarOnboardingChecklistDismissed,
     getSidebarOnboardingChecklistDismissedSnapshot,
     () => false,
   );
-  const [isMinimized, setIsMinimized] = useState(
-    readSidebarOnboardingChecklistMinimized,
+  const [minimizedPreference, setMinimizedPreference] = useState(
+    readSidebarOnboardingChecklistMinimizedPreference,
   );
+  const isMinimized = minimizedPreference ?? conversationId !== null;
   const [hasExploredCustomize, setHasExploredCustomize] = useState(
     readSidebarOnboardingChecklistCustomizeExplored,
   );
@@ -151,11 +152,9 @@ export function useSidebarOnboardingChecklist() {
   };
 
   const toggleMinimized = () => {
-    setIsMinimized((current) => {
-      const next = !current;
-      writeSidebarOnboardingChecklistMinimized(next);
-      return next;
-    });
+    const next = !isMinimized;
+    writeSidebarOnboardingChecklistMinimized(next);
+    setMinimizedPreference(next);
   };
 
   const markJoinSlackComplete = () => {

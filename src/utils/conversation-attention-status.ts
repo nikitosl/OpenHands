@@ -1,7 +1,17 @@
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { I18nKey } from "#/i18n/declaration";
 
 export type ConversationAttentionStatus = "attention" | "unread" | "working";
+
+export const CONVERSATION_ATTENTION_LABEL_KEYS: Record<
+  ConversationAttentionStatus,
+  I18nKey
+> = {
+  attention: I18nKey.PROJECTS$GROUP_NEEDS_YOU,
+  unread: I18nKey.CONVERSATION_PANEL$STATUS_UNREAD,
+  working: I18nKey.COMMON$WORKING,
+};
 
 export function getConversationAttentionStatus(
   conversation: Pick<AppConversation, "id" | "execution_status" | "updated_at">,
