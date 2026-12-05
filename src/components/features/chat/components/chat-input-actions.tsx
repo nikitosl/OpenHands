@@ -14,6 +14,7 @@ import { ChatAddFileButton } from "../chat-add-file-button";
 import { ChatSendButton } from "../chat-send-button";
 import { ChatDictationButton } from "../chat-dictation-button";
 import { ContextWindowMeter } from "./context-window-meter";
+import { ChatMessageHistory } from "./chat-message-history";
 import CarretRightFillIcon from "#/icons/carret-right-fill.svg?react";
 import LessonPlanIcon from "#/icons/lesson-plan.svg?react";
 import ThreeDotsVerticalIcon from "#/icons/three-dots-vertical.svg?react";
@@ -71,6 +72,8 @@ interface ChatInputActionsProps {
   onDictationTranscript?: (text: string) => void;
   /** Tracks the text field's editability, not submit availability. */
   isDictationDisabled?: boolean;
+  /** Fills the composer with a previous message; shown inside a conversation. */
+  onHistorySelect?: (text: string) => void;
 }
 
 export function ChatInputActions({
@@ -83,6 +86,7 @@ export function ChatInputActions({
   handleSubmit = () => {},
   onDictationTranscript,
   isDictationDisabled = false,
+  onHistorySelect,
 }: ChatInputActionsProps) {
   const { t } = useTranslation("openhands");
   const isComposerDockedMinimal = useComposerDockedMinimal();
@@ -572,12 +576,34 @@ export function ChatInputActions({
     >
       <div className="flex min-w-0 items-center gap-1">
         <div className="flex min-w-0 items-center gap-3">
-          <div ref={addFileRef} className={cn(!showAddFileInline && "hidden")}>
+          <div
+            ref={addFileRef}
+            className={cn(
+              "flex items-center gap-2",
+              !showAddFileInline && "hidden",
+            )}
+          >
             <ChatAddFileButton
               disabled={disabled}
               handleFileIconClick={onAddFileClick}
               showAgentProfileSwitch={showAgentProfileSwitch}
             />
+            {conversationId && onHistorySelect && (
+              <ChatMessageHistory
+                conversationId={conversationId}
+                conversationUrl={
+                  conversation?.id === conversationId
+                    ? conversation.conversation_url
+                    : undefined
+                }
+                sessionApiKey={
+                  conversation?.id === conversationId
+                    ? conversation.session_api_key
+                    : undefined
+                }
+                onSelect={onHistorySelect}
+              />
+            )}
           </div>
           {showChangeAgentButton && (
             <div ref={codeRef} className={cn(!showCodeInline && "hidden")}>

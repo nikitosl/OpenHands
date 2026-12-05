@@ -105,6 +105,8 @@ class EventService {
       if (options.timestampGte)
         params.set("timestamp__gte", options.timestampGte);
       if (options.timestampLt) params.set("timestamp__lt", options.timestampLt);
+      if (options.kind) params.set("kind", options.kind);
+      if (options.source) params.set("source", options.source);
       if (options.excludeFullState) params.set("exclude_full_state", "true");
 
       const doCloudSearch = (searchParams: URLSearchParams) =>
@@ -146,6 +148,8 @@ class EventService {
       ...(options.sortOrder ? { sort_order: options.sortOrder } : {}),
       ...(options.timestampGte ? { timestamp__gte: options.timestampGte } : {}),
       ...(options.timestampLt ? { timestamp__lt: options.timestampLt } : {}),
+      ...(options.kind ? { kind: options.kind } : {}),
+      ...(options.source ? { source: options.source } : {}),
     });
 
     return {
