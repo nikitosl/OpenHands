@@ -35,7 +35,10 @@ kbd { padding:3px 7px; border:1px solid #ccd4dc; border-radius:5px; color:#67748
 .project-folder>span { color:#778491; font-size:11px; }
 .project-folder>i { color:#a66d12; font-size:12px; font-style:normal; }
 .project-folder>b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
-.project-folder>small { padding:2px 6px; border-radius:8px; color:#687584; background:#dde3e8; font-size:9px; }
+.project-folder>.project-status { width:8px; height:8px; border-radius:50%; }
+.project-folder>.project-action { background:#d09a00; box-shadow:0 0 0 3px rgba(208,154,0,.12); }
+.project-folder>.project-unread { background:#2f9b64; box-shadow:0 0 0 3px rgba(47,155,100,.11); }
+.project-folder>.project-working { background:#20252b; box-shadow:0 0 0 3px rgba(32,37,43,.09); }
 .project-add,.project-menu { width:26px; height:26px; flex:none; border-radius:3px; }
 .project-add { color:#111; font-size:18px; font-weight:650; line-height:1; }
 .project-menu { margin-right:3px; color:#84909c; font-size:10px; }
@@ -79,7 +82,6 @@ kbd { padding:3px 7px; border:1px solid #ccd4dc; border-radius:5px; color:#67748
 .workspace-tools .drawer-more { width:29px; padding:0; }
 .workspace-tools button.active { color:#744c0d; background:#f6ead0; font-weight:700; }
 .workspace-tools button b { margin-left:3px; padding:1px 4px; border-radius:7px; color:#fff; background:#9a6410; font-size:8px; }
-.workspace-tools .vscode { margin-left:auto; border:1px solid #d5dce3; background:#f8f9fa; }
 .transcript { min-height:0; overflow:hidden; padding:28px 42px 16px; }
 .run-strip { min-height:53px; margin:-13px 0 20px; padding:8px 11px; display:flex; align-items:center; gap:14px; border:1px solid #d3dae2; border-radius:8px; background:#fff; }
 .run-strip>div { min-width:155px; display:flex; flex-direction:column; gap:3px; }
@@ -117,11 +119,17 @@ kbd { padding:3px 7px; border:1px solid #ccd4dc; border-radius:5px; color:#67748
 .result p b { font-size:11px; }
 .result p small { color:#6b7886; font-size:9px; line-height:1.4; }
 .composer-zone { padding:0 18px 12px; }
-.composer { min-height:76px; padding:11px 12px; display:flex; align-items:center; gap:11px; border:1px solid #aeb9c4; border-radius:10px 10px 0 0; background:#fff; }
-.composer>button:first-child { width:26px; color:#677483; font-size:20px; }
-.composer>div { min-width:0; flex:1; display:flex; flex-direction:column; gap:5px; color:#36424e; font-size:13px; }
+.composer { min-height:124px; padding:14px 12px 10px; display:flex; flex-direction:column; gap:13px; border:1px solid #aeb9c4; border-radius:10px 10px 0 0; background:#fff; }
+.composer-input { min-width:0; flex:1; display:flex; flex-direction:column; gap:6px; color:#36424e; font-size:13px; }
 .composer small { color:#75818e; font-size:10px; }
+.composer-actions { width:100%; display:flex; align-items:center; gap:6px; }
+.composer-actions>span { flex:1; }
+.composer .attach { width:28px; height:31px; color:#677483; font-size:20px; }
 .composer .mode,.composer .agent-profile,.composer .model { height:31px; padding:0 7px; border:1px solid #d2d9e1; border-radius:7px; color:#566372; font-size:9px; }
+.composer .dictate { position:relative; width:34px; height:34px; color:#4d5a67; }
+.composer .dictate i { position:absolute; top:7px; left:13px; width:8px; height:13px; border:1.5px solid currentColor; border-radius:6px; }
+.composer .dictate::before { content:""; position:absolute; top:12px; left:10px; width:14px; height:10px; border:1.5px solid currentColor; border-top:0; border-radius:0 0 9px 9px; }
+.composer .dictate::after { content:""; position:absolute; left:16px; bottom:5px; width:2px; height:5px; background:currentColor; box-shadow:-3px 4px 0 -0.5px currentColor,3px 4px 0 -0.5px currentColor; }
 .composer .send { width:38px; height:38px; border-radius:8px; color:#fff; background:#9a6410; font-size:17px; }
 .send-modes { height:28px; padding:0 11px; display:flex; align-items:center; gap:4px; border:1px solid #d6dde4; border-top:0; background:#fff; }
 .send-modes button { height:20px; padding:0 7px; border-radius:5px; color:#6a7784; font-size:8px; }

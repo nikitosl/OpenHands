@@ -18,7 +18,7 @@
         <div class="sessions-toolbar"><b>Sessions</b><span><button aria-label="New thread">＋</button><button aria-label="Filter sessions">☷</button><button aria-label="Session layout">↕</button><button aria-label="Notifications">♢</button></span></div>
         <div class="session-list">
           <section class="project-group">
-            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Agent Canvas"><span>▾</span><i>▰</i><b>Agent Canvas</b><small>4</small></button><button class="project-add" aria-label="Add session to Agent Canvas">＋</button><button class="project-menu" aria-label="Agent Canvas menu">•••</button></div>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Agent Canvas"><span>▾</span><i>▰</i><b>Agent Canvas</b><i class="project-status project-action" aria-label="Action required"></i></button><button class="project-add" aria-label="Add session to Agent Canvas">＋</button><button class="project-menu" aria-label="Agent Canvas menu">•••</button></div>
             <div class="project-sessions">
               <button class="session session-working active"><i></i><span><b>Redesign Agent Canvas</b><small>Worktree · 3 files changed</small></span><time>10:24</time></button>
               <button class="session session-action"><i></i><span><b>Improve session search</b><small>Needs your answer</small></span><time>09:56</time></button>
@@ -27,14 +27,14 @@
             </div>
           </section>
           <section class="project-group">
-            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Runtime"><span>▾</span><i>▰</i><b>Runtime</b><small>2</small></button><button class="project-add" aria-label="Add session to Runtime">＋</button><button class="project-menu" aria-label="Runtime menu">•••</button></div>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Collapse Runtime"><span>▾</span><i>▰</i><b>Runtime</b><i class="project-status project-unread" aria-label="Unread updates"></i></button><button class="project-add" aria-label="Add session to Runtime">＋</button><button class="project-menu" aria-label="Runtime menu">•••</button></div>
             <div class="project-sessions">
               <button class="session session-unread"><i></i><span><b>Stream tool output</b><small>1 unread update</small></span><time>08:42</time></button>
               <button class="session"><i></i><span><b>Document gateway setup</b><small>Completed · read</small></span><time>Yesterday</time></button>
             </div>
           </section>
           <section class="project-group project-collapsed">
-            <div class="project-folder-row"><button class="project-folder" aria-label="Expand Agent Server"><span>›</span><i>▰</i><b>Agent Server</b><small>3</small></button><button class="project-add" aria-label="Add session to Agent Server">＋</button><button class="project-menu" aria-label="Agent Server menu">•••</button></div>
+            <div class="project-folder-row"><button class="project-folder" aria-label="Expand Agent Server"><span>›</span><i>▰</i><b>Agent Server</b><i class="project-status project-working" aria-label="Work in progress"></i></button><button class="project-add" aria-label="Add session to Agent Server">＋</button><button class="project-menu" aria-label="Agent Server menu">•••</button></div>
           </section>
         </div>
         <footer class="profile"><span class="backend-dot"></span><div><b>Local backend</b><small>Connected · Nikita</small></div><button aria-label="Settings">⚙</button><button aria-label="Backend menu">•••</button></footer>
@@ -45,7 +45,7 @@
           <div><h1><button class="server-status" aria-label="Server status">●</button>Redesign Agent Canvas</h1><p>◉ nikitosl/OpenHands <em>·</em> ⑂ feature/redesign</p></div>
           <nav><button class="panel-toggle" id="left-toggle" aria-label="Toggle sessions panel">☰</button><button class="panel-toggle" id="right-toggle" aria-label="Toggle context panel">▥</button></nav>
         </header>
-        <nav class="workspace-tools" aria-label="Workspace tools"><button class="active drawer-tab" aria-label="Project">▰ <span>Project</span></button><button class="drawer-tab" aria-label="Files">▤</button><button class="drawer-tab" aria-label="Changes">◫<b>3</b></button><button class="drawer-tab" aria-label="Tasks">✓</button><button class="drawer-tab" aria-label="Terminal">›_</button><button class="drawer-tab" aria-label="Browser">◎</button><button class="drawer-tab" aria-label="Usage">◔</button><button class="drawer-more" aria-label="Customize workspace tools">•••</button><button class="vscode">Open VS Code ↗</button></nav>
+        <nav class="workspace-tools" aria-label="Workspace tools"><button class="active drawer-tab" aria-label="Project">▰ <span>Project</span></button><button class="drawer-tab" aria-label="Files">▤</button><button class="drawer-tab" aria-label="Changes">◫<b>3</b></button><button class="drawer-tab" aria-label="Tasks">✓</button><button class="drawer-tab" aria-label="Terminal">›_</button><button class="drawer-tab" aria-label="Browser">◎</button><button class="drawer-tab" aria-label="Usage">◔</button><button class="drawer-more" aria-label="Customize workspace tools">•••</button></nav>
         <section class="transcript">
           <article class="message"><span class="avatar">N</span><div><header><b>You</b><time>10:24</time></header><p>Develop the Focused direction. Keep the workspace light and make the right side useful.</p></div></article>
           <article class="message"><span class="avatar agent">{ }</span><div><header><b>OpenHands</b><time>10:24</time></header><p>I’m turning the right side into a persistent context rail. Each source stays visible as a block and can be expanded only when needed.</p></div></article>
@@ -53,7 +53,10 @@
           <article class="result"><header><b>Workspace context mapped</b><span>7 blocks</span></header><div><p><b>Session navigation</b><small>Semantic highlighting and clear priority.</small></p><p><b>Context rail</b><small>Plan, backlog, MCP, instructions, and limits.</small></p><p><b>Composer</b><small>Runtime controls remain below the input.</small></p></div></article>
         </section>
         <footer class="composer-zone">
-          <div class="composer"><button aria-label="Attach">＋</button><div><span id="composer-placeholder">Add a follow-up while the agent works…</span><small>Queue it for later or steer the current run immediately.</small></div><button class="mode">Plan⌄</button><button class="agent-profile">Codex⌄</button><button class="model">gpt-5.6⌄</button><button aria-label="Dictate">♩</button><button class="send" id="queue-send" aria-label="Queue message">↗</button></div>
+          <div class="composer">
+            <div class="composer-input"><span id="composer-placeholder">Add a follow-up while the agent works…</span><small>Queue it for later or steer the current run immediately.</small></div>
+            <div class="composer-actions"><button class="attach" aria-label="Attach">＋</button><button class="mode">Plan⌄</button><button class="agent-profile">Codex⌄</button><button class="model">gpt-5.6⌄</button><span></span><button class="dictate" aria-label="Dictate task"><i></i></button><button class="send" id="queue-send" aria-label="Queue message">↗</button></div>
+          </div>
           <div class="send-modes"><button class="active" data-send-mode="queue">Queue next</button><button data-send-mode="steer">Steer now</button><span id="send-mode-hint">Runs after the current tool call</span></div>
           <div class="utility"><span><b>◉ Working</b><small>pause</small></span><span><b>42%</b><small>context</small></span><span class="quality"><b>✓ 38/38</b><small>quality gate</small></span><span><b>⑂ feature/redesign</b><small>worktree</small></span><span class="git-actions"><button id="review-changes">Review 3</button><button>Pull</button><button>Push</button><button>PR</button></span></div>
         </footer>
