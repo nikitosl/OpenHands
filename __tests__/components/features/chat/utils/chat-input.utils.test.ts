@@ -11,6 +11,7 @@ import {
   isContentEmpty,
   normalizePastedFile,
   partitionImagesForUpload,
+  replaceTextContent,
 } from "#/components/features/chat/utils/chat-input.utils";
 
 afterEach(() => {
@@ -356,5 +357,29 @@ describe("insertTextAtCaret", () => {
     insertTextAtCaret(element, "world");
 
     expect(execCommand).toHaveBeenCalledWith("insertText", false, " world");
+  });
+});
+
+describe("replaceTextContent", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("replaces the draft, reports it as input and leaves the caret at the end", () => {
+    const element = document.createElement("div");
+    element.contentEditable = "true";
+    // jsdom only focuses a contentEditable element that has a tabIndex.
+    element.tabIndex = 0;
+    element.textContent = "old draft";
+    document.body.appendChild(element);
+    const onInput = vi.fn();
+    element.addEventListener("input", onInput);
+
+    replaceTextContent(element, "Run the tests");
+
+    expect(element.textContent).toBe("Run the tests");
+    expect(onInput).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(element);
+    expect(window.getSelection()!.getRangeAt(0).collapsed).toBe(true);
   });
 });

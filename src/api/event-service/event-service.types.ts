@@ -20,6 +20,10 @@ export interface EventSearchOptions {
   timestampGte?: string;
   /** Filter: event timestamp < this value (ISO 8601). */
   timestampLt?: string;
+  /** Filter: event kind, such as "MessageEvent". */
+  kind?: string;
+  /** Filter: event source, such as "user". */
+  source?: string;
   /** Omit full state snapshots from Cloud display history when supported. */
   excludeFullState?: boolean;
   /**

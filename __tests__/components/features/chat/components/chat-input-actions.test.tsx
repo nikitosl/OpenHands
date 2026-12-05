@@ -383,6 +383,29 @@ describe("ChatInputActions", () => {
     ).toHaveAttribute("data-testid", "submit-button");
   });
 
+  it("offers the user's previous messages only inside a conversation", () => {
+    const { unmount } = renderWithProviders(
+      <ChatInputActions disabled={false} onHistorySelect={vi.fn()} />,
+      { navigation: { conversationId: "test-conversation-id" } },
+    );
+    expect(
+      screen.getByRole("button", {
+        name: I18nKey.CHAT_INTERFACE$MESSAGE_HISTORY,
+      }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(
+      <ChatInputActions disabled={false} onHistorySelect={vi.fn()} />,
+      { navigation: { conversationId: null } },
+    );
+    expect(
+      screen.queryByRole("button", {
+        name: I18nKey.CHAT_INTERFACE$MESSAGE_HISTORY,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it("hides the Change Agent button on a local backend", () => {
     renderWithProviders(<ChatInputActions disabled={false} />);
 

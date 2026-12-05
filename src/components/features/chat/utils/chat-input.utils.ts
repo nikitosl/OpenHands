@@ -206,3 +206,20 @@ export const insertTextAtCaret = (
   // when the field is read-only.
   document.execCommand("insertText", false, `${lead}${text}${trail}`);
 };
+
+/**
+ * Replace the input's text and report it as input, so resize, draft saving
+ * and submit-button state follow the same path as typing. Nothing is sent.
+ */
+export const replaceTextContent = (
+  element: HTMLElement | null,
+  text: string,
+): void => {
+  if (!element) {
+    return;
+  }
+
+  element.textContent = text;
+  element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  focusContentEditableAtEnd(element);
+};

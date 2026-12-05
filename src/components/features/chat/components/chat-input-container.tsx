@@ -9,7 +9,10 @@ import { useConversationStore } from "#/stores/conversation-store";
 import { cn } from "#/utils/utils";
 import { SlashCommandItem } from "#/hooks/chat/use-slash-command";
 import { ConversationMentionItem } from "#/hooks/chat/use-conversation-mention-picker";
-import { insertTextAtCaret } from "../utils/chat-input.utils";
+import {
+  insertTextAtCaret,
+  replaceTextContent,
+} from "../utils/chat-input.utils";
 
 interface ChatInputContainerProps {
   chatContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -134,6 +137,9 @@ export function ChatInputContainer({
           insertTextAtCaret(chatInputRef.current, text)
         }
         isDictationDisabled={isNewConversationPending}
+        onHistorySelect={(text) =>
+          replaceTextContent(chatInputRef.current, text)
+        }
       />
     </div>
   );
