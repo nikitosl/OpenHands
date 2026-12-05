@@ -37,6 +37,11 @@ interface LayoutPreset {
   settings: LayoutSettingsSlice;
 }
 
+const CHRONOLOGICAL_LAYOUT_SETTINGS: LayoutSettingsSlice = {
+  ...DEFAULT_LAYOUT_SETTINGS,
+  organizeMode: "chronological",
+};
+
 /**
  * Layout presets are complete preference bundles (design inference from the
  * 2026-08-14 PM walkthrough video; the video names the presets but not their
@@ -67,16 +72,14 @@ const LAYOUT_PRESETS: LayoutPreset[] = [
     id: "recent-activity",
     icon: Clock3,
     labelKey: I18nKey.CONVERSATION_PANEL$LAYOUT_RECENT_ACTIVITY,
-    // Exactly the default bundle, so a profile that never changed a layout
-    // preference reads as Recent rather than Custom.
-    settings: DEFAULT_LAYOUT_SETTINGS,
+    settings: CHRONOLOGICAL_LAYOUT_SETTINGS,
   },
   {
     id: "focused",
     icon: Star,
     labelKey: I18nKey.CONVERSATION_PANEL$LAYOUT_FOCUSED,
     settings: {
-      ...DEFAULT_LAYOUT_SETTINGS,
+      ...CHRONOLOGICAL_LAYOUT_SETTINGS,
       threadScope: "relevant",
       showOlderConversations: false,
     },
@@ -86,7 +89,7 @@ const LAYOUT_PRESETS: LayoutPreset[] = [
     icon: Shrink,
     labelKey: I18nKey.CONVERSATION_PANEL$LAYOUT_MINIMAL,
     settings: {
-      ...DEFAULT_LAYOUT_SETTINGS,
+      ...CHRONOLOGICAL_LAYOUT_SETTINGS,
       threadScope: "relevant",
       showOlderConversations: false,
       showRepoBranchMetadata: false,

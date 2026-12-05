@@ -134,7 +134,7 @@ describe("ConversationLayoutsMenu", () => {
       .getAllByRole("menuitemradio")
       .filter((row) => row.getAttribute("aria-checked") === "true");
     expect(checkedPresets).toEqual([
-      screen.getByTestId("layout-preset-recent-activity"),
+      screen.getByTestId("layout-preset-by-workspace"),
     ]);
     expect(screen.getByTestId("advanced-options-row")).not.toHaveTextContent(
       "CONVERSATION_PANEL$ADVANCED_OPTIONS_CUSTOM",

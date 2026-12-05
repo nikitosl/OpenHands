@@ -82,6 +82,7 @@ const paper: ITheme = {
 };
 
 const palettes: Record<ColorThemeKey, ITheme> = {
+  mono: light,
   "openhands-deepsea": dark,
   "openhands-neutral": dark,
   "openhands-neo": dark,

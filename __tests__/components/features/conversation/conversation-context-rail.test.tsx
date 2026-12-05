@@ -28,6 +28,12 @@ describe("ContextRail", () => {
     const { rerender } = render(<ContextRail label="Context" blocks={blocks} />);
 
     const rail = screen.getByTestId("conversation-context-rail-blocks");
+    expect(screen.getByRole("heading", { name: "Context" })).toBeVisible();
+    expect(screen.getByTestId("conversation-context-rail")).toHaveAttribute(
+      "data-layout",
+      "mono",
+    );
+    expect(screen.getByText("520 px")).toBeVisible();
     expect(within(rail).getAllByTestId(/context-rail-block-/)[0]).toHaveAttribute(
       "data-block-id",
       "plan",

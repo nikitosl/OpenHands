@@ -297,6 +297,24 @@ describe("Sidebar", () => {
     sidebarConversationListMockState.renderNestedEscapeMenu = false;
   });
 
+  it("shows the product identity in the expanded rail", () => {
+    renderSidebar("/conversations");
+
+    const desktopSidebar = getDesktopSidebar(false);
+    expect(within(desktopSidebar).getByText("OpenHands")).toBeVisible();
+    expect(within(desktopSidebar).getByText("Agent Canvas")).toBeVisible();
+    expect(
+      within(desktopSidebar).getByTestId("sidebar-conversations-link"),
+    ).toHaveClass("border", "bg-canvas-base");
+    expect(
+      within(desktopSidebar)
+        .getByTestId("sidebar-conversations-link")
+        .compareDocumentPosition(
+          within(desktopSidebar).getByTestId("command-menu-trigger"),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("opens and closes the mobile navigation drawer from the menu button", async () => {
     renderSidebar("/conversations");
 

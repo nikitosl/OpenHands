@@ -14,7 +14,7 @@ export const SIDEBAR_COLLAPSED_ICON_SLOT_CLASS =
 
 export function sidebarHeaderRowClassName(collapsed: boolean): string {
   return cn(
-    "flex h-10 min-h-10 shrink-0 items-center w-full",
+    "flex h-16 min-h-16 shrink-0 items-center w-full border-b border-border-subtle",
     collapsed ? "px-0" : "gap-2 pl-2.5 pr-2.5",
   );
 }
