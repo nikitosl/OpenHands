@@ -48,11 +48,10 @@ export function useSidebarOnboardingChecklist() {
     getSidebarOnboardingChecklistDismissedSnapshot,
     () => false,
   );
-  const [isMinimized, setIsMinimized] = useState(
-    () =>
-      readSidebarOnboardingChecklistMinimizedPreference() ??
-      conversationId !== null,
+  const [minimizedPreference, setMinimizedPreference] = useState(
+    readSidebarOnboardingChecklistMinimizedPreference,
   );
+  const isMinimized = minimizedPreference ?? conversationId !== null;
   const [hasExploredCustomize, setHasExploredCustomize] = useState(
     readSidebarOnboardingChecklistCustomizeExplored,
   );
@@ -153,11 +152,9 @@ export function useSidebarOnboardingChecklist() {
   };
 
   const toggleMinimized = () => {
-    setIsMinimized((current) => {
-      const next = !current;
-      writeSidebarOnboardingChecklistMinimized(next);
-      return next;
-    });
+    const next = !isMinimized;
+    writeSidebarOnboardingChecklistMinimized(next);
+    setMinimizedPreference(next);
   };
 
   const markJoinSlackComplete = () => {

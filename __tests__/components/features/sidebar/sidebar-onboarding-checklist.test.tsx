@@ -94,16 +94,24 @@ function renderChecklist({
     navigate,
   };
 
+  const checklist = (nextConversationId: string | null) => (
+    <QueryClientProvider client={queryClient}>
+      <NavigationProvider
+        value={{ ...navigation, conversationId: nextConversationId }}
+      >
+        <SidebarOnboardingChecklist collapsed={false} />
+        {withSettingsSwitch ? <GettingStartedChecklistSwitch /> : null}
+      </NavigationProvider>
+    </QueryClientProvider>
+  );
+
+  const rendered = render(checklist(conversationId));
+
   return {
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <NavigationProvider value={navigation}>
-          <SidebarOnboardingChecklist collapsed={false} />
-          {withSettingsSwitch ? <GettingStartedChecklistSwitch /> : null}
-        </NavigationProvider>
-      </QueryClientProvider>,
-    ),
+    ...rendered,
     navigate,
+    navigateToConversation: (nextConversationId: string) =>
+      rendered.rerender(checklist(nextConversationId)),
   };
 }
 
@@ -365,6 +373,22 @@ describe("SidebarOnboardingChecklist", () => {
       screen.getByTestId("sidebar-onboarding-checklist-item-schedule-task"),
     ).toBeInTheDocument();
     expect(readSidebarOnboardingChecklistMinimized()).toBe(false);
+  });
+
+  it("becomes compact when navigation opens the first conversation", () => {
+    const { navigateToConversation } = renderChecklist();
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "false",
+    );
+
+    navigateToConversation("conv-1");
+
+    expect(screen.getByTestId("sidebar-onboarding-checklist")).toHaveAttribute(
+      "data-minimized",
+      "true",
+    );
   });
 
   it.each([
