@@ -105,7 +105,10 @@
     <script>
       const params = new URLSearchParams(location.search);
       const variant = ["balanced", "compact", "inspector"].includes(params.get("variant")) ? params.get("variant") : "balanced";
+      const palette = ["air", "paper", "mist", "sage", "mono"].includes(params.get("palette")) ? params.get("palette") : "air";
+      const paletteLabels = { air: "Air", paper: "Paper", mist: "Mist", sage: "Sage", mono: "Mono" };
       document.body.dataset.variant = variant;
+      document.body.dataset.palette = palette;
       const clampWidth = (value) => Math.max(400, Math.min(640, value));
       let railWidth = clampWidth(Number(params.get("width")) || 520);
       let leftHidden = params.get("left") === "hidden";
@@ -118,7 +121,7 @@
       };
       const applyRailWidth = () => {
         document.documentElement.style.setProperty("--rail-width", `${railWidth}px`);
-        document.getElementById("variant-name").textContent = `${railWidth}px`;
+        document.getElementById("variant-name").textContent = `${paletteLabels[palette]} · ${railWidth}px`;
       };
       applyRailWidth();
       applyPanelVisibility();
