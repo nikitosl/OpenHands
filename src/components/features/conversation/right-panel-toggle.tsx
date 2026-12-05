@@ -31,7 +31,8 @@ export function RightPanelToggle({ className }: RightPanelToggleProps) {
   const navigate = useNavigate();
   const { conversationId } = useConversationId();
   const {
-    isRightPanelShown,
+    isContextPanelShown,
+    setIsContextPanelShown,
     setHasRightPanelToggled,
     setIsRightPanelShown,
     setSelectedTab,
@@ -55,30 +56,18 @@ export function RightPanelToggle({ className }: RightPanelToggleProps) {
       return;
     }
 
-    const newState = !isRightPanelShown;
-    setHasRightPanelToggled(newState);
-    setIsRightPanelShown(newState);
-    if (conversationId) {
-      setConversationState(conversationId, { rightPanelShown: newState });
-    }
-
-    if (newState) {
-      const { selectedTab } = useConversationStore.getState();
-      if (!selectedTab) {
-        setSelectedTab("files");
-      }
-    }
+    setIsContextPanelShown(!isContextPanelShown);
   };
 
   const tooltipText = isArchivedConversation
     ? t(I18nKey.CONVERSATION$UNAVAILABLE_FOR_ARCHIVES)
     : isMobile
       ? t(I18nKey.COMMON$SHOW_PANEL)
-      : isRightPanelShown
+      : isContextPanelShown
         ? t(I18nKey.COMMON$HIDE_PANEL)
         : t(I18nKey.COMMON$SHOW_PANEL);
 
-  const ariaPressed = isMobile ? false : isRightPanelShown;
+  const ariaPressed = isMobile ? false : isContextPanelShown;
 
   return (
     <ChatActionTooltip tooltip={tooltipText} ariaLabel={tooltipText}>

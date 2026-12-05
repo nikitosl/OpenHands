@@ -494,7 +494,7 @@ describe("ConversationTabs localStorage behavior", () => {
       ).toBeDisabled();
     });
 
-    it("leaves the build bar out of the compact tab row, which sits in the fixed-height phone top bar", () => {
+    it("keeps only Files and Terminal in the compact header", () => {
       setActiveTabState("planner");
       useConversationStore.setState({
         planContent: "# Plan content",
@@ -504,9 +504,22 @@ describe("ConversationTabs localStorage behavior", () => {
         wrapper: createWrapper(REAL_CONVERSATION_ID),
       });
 
+      expect(screen.getByTestId("conversation-tab-files")).toBeInTheDocument();
       expect(
-        screen.getByTestId("conversation-tab-planner"),
+        screen.getByTestId("conversation-tab-terminal"),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("conversation-tab-planner"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("conversation-tab-commits"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("conversation-tab-browser"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("conversation-tab-usage"),
+      ).not.toBeInTheDocument();
       expect(
         screen.queryByTestId("planner-tab-build-button"),
       ).not.toBeInTheDocument();
@@ -577,12 +590,12 @@ describe("ConversationTabs localStorage behavior", () => {
     });
   });
 
-  describe("vscode link visibility by backend kind", () => {
+  describe("editor action", () => {
     beforeEach(() => {
       mockConversationId = REAL_CONVERSATION_ID;
     });
 
-    it("should show the vscode link when the active backend is local", () => {
+    it("does not render the VS Code link", () => {
       // Arrange
       seedActiveBackend({
         id: "local-test",
@@ -597,75 +610,7 @@ describe("ConversationTabs localStorage behavior", () => {
         wrapper: createWrapper(REAL_CONVERSATION_ID),
       });
 
-      // Assert — self-hosted backends serve VSCode too; the URL comes from
-      // the agent server's /api/vscode/url via useUnifiedVSCodeUrl's local
-      // branch, rather than from cloud `exposed_urls`.
-      expect(screen.getByTestId("drawer-vscode-link")).toBeInTheDocument();
-    });
-
-    it("should show the vscode link when the active backend is cloud", () => {
-      // Arrange
-      seedActiveBackend({
-        id: "cloud-test",
-        name: "Cloud Test",
-        host: "https://app.example.com",
-        apiKey: "secret",
-        kind: "cloud",
-      });
-
-      // Act
-      render(<ConversationTabs />, {
-        wrapper: createWrapper(REAL_CONVERSATION_ID),
-      });
-
-      // Assert
-      expect(screen.getByTestId("drawer-vscode-link")).toBeInTheDocument();
-    });
-
-    it("re-measures the tab row when the vscode button's own width changes", () => {
-      // The button's width is folded into how many tabs fit inline, and its
-      // presence is now resolved asynchronously (the hook probes
-      // /api/vscode/status). It sits inside an `ml-auto shrink-0` wrapper, so
-      // it appearing or disappearing leaves the row's own box unchanged —
-      // observing only the row would leave the fit computed against a button
-      // that is no longer on screen, permanently costing an inline tab.
-      const observed: Element[] = [];
-      class RecordingResizeObserver {
-        observe = (el: Element) => {
-          observed.push(el);
-        };
-
-        unobserve = vi.fn();
-
-        disconnect = vi.fn();
-      }
-      // Swap only this global back afterwards: vi.unstubAllGlobals() would
-      // also drop the localStorage/ResizeObserver stubs vitest.setup.ts
-      // installs in beforeAll, breaking every later test in the file.
-      const originalResizeObserver = globalThis.ResizeObserver;
-      globalThis.ResizeObserver =
-        RecordingResizeObserver as unknown as typeof ResizeObserver;
-
-      try {
-        seedActiveBackend({
-          id: "local-test",
-          name: "Local Test",
-          host: "http://localhost:8000",
-          apiKey: "",
-          kind: "local",
-        });
-
-        render(<ConversationTabs />, {
-          wrapper: createWrapper(REAL_CONVERSATION_ID),
-        });
-
-        const vscodeWrapper =
-          screen.getByTestId("drawer-vscode-link").parentElement;
-        expect(vscodeWrapper).not.toBeNull();
-        expect(observed).toContain(vscodeWrapper);
-      } finally {
-        globalThis.ResizeObserver = originalResizeObserver;
-      }
+      expect(screen.queryByTestId("drawer-vscode-link")).toBeNull();
     });
   });
 
@@ -841,9 +786,6 @@ describe("ConversationTabs localStorage behavior", () => {
         }
         if (element.querySelector('[data-testid="ellipsis-button"]')) {
           return { width: 40 } as DOMRect;
-        }
-        if (element.querySelector('[data-testid="drawer-vscode-link"]')) {
-          return { width: 0 } as DOMRect;
         }
         return originalRect.call(element);
       });

@@ -3,6 +3,7 @@ import { SandboxStatus } from "#/api/conversation-service/agent-server-conversat
 import { isMissingSandboxStatus } from "#/utils/conversation-archive-status";
 import { ConversationCardTitle } from "./conversation-card-title";
 import { ConversationStatusDot } from "../conversation-status-dot";
+import { ConversationAttentionDot } from "../conversation-attention-dot";
 
 interface ConversationCardHeaderProps {
   title: string;
@@ -19,6 +20,9 @@ interface ConversationCardHeaderProps {
    * sandbox status.
    */
   isArchived?: boolean;
+  conversationId?: string;
+  lastUpdatedAt: string;
+  isActive?: boolean;
 }
 
 export function ConversationCardHeader({
@@ -30,11 +34,21 @@ export function ConversationCardHeader({
   isStarting,
   sandboxStatus,
   isArchived,
+  conversationId,
+  lastUpdatedAt,
+  isActive,
 }: ConversationCardHeaderProps) {
   const archived = isArchived ?? isMissingSandboxStatus(sandboxStatus);
   return (
     <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
-      {(executionStatus !== undefined || isStarting) && (
+      <ConversationCardTitle
+        title={title}
+        titlePending={titlePending}
+        titleMode={titleMode}
+        onSave={onTitleSave}
+        isConversationArchived={archived}
+      />
+      {archived || isStarting || (!conversationId && executionStatus) ? (
         <div className="flex w-4.5 shrink-0 items-center justify-center">
           <ConversationStatusDot
             executionStatus={executionStatus}
@@ -44,14 +58,14 @@ export function ConversationCardHeader({
             showTooltip={false}
           />
         </div>
-      )}
-      <ConversationCardTitle
-        title={title}
-        titlePending={titlePending}
-        titleMode={titleMode}
-        onSave={onTitleSave}
-        isConversationArchived={archived}
-      />
+      ) : conversationId ? (
+        <ConversationAttentionDot
+          conversationId={conversationId}
+          executionStatus={executionStatus}
+          updatedAt={lastUpdatedAt}
+          isActive={isActive}
+        />
+      ) : null}
     </div>
   );
 }

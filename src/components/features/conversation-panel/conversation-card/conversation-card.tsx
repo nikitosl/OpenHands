@@ -324,6 +324,9 @@ export function ConversationCard({
             isStarting={isStarting}
             sandboxStatus={sandboxStatus}
             isArchived={effectiveArchived}
+            conversationId={conversationId}
+            lastUpdatedAt={lastUpdatedAt}
+            isActive={isActive}
           />
           {sandboxStatus === "ERROR" && !effectiveArchived && (
             <ConversationStatusBadges />

@@ -3,6 +3,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,8 +17,7 @@ import { ChatInterfaceWrapper } from "./chat-interface-wrapper";
 import { ConversationTabContent } from "../conversation-tabs/conversation-tab-content/conversation-tab-content";
 import { ConversationNameWithStatus } from "../conversation-name-with-status";
 import { ConversationTabs } from "../conversation-tabs/conversation-tabs";
-import { ResizeHandle } from "../../../ui/resize-handle";
-import { useResizablePanels } from "#/hooks/use-resizable-panels";
+import { ConversationContextRail } from "../conversation-context-rail";
 import { useConversationStore } from "#/stores/conversation-store";
 import { AUTOMATION_SETUP_SHOW_AGENT_EVENT } from "#/components/features/automations/setup/automation-setup-agent-request";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
@@ -105,8 +105,12 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
     enabled: isSidebarRailHidden && mobileNav !== null,
     onSwipe: () => mobileNav?.open(),
   });
-  const { isRightPanelShown, setHasRightPanelToggled, setIsRightPanelShown } =
-    useConversationStore();
+  const {
+    isRightPanelShown,
+    isContextPanelShown,
+    setHasRightPanelToggled,
+    setIsRightPanelShown,
+  } = useConversationStore();
   const [openedTabConversationId, setOpenedTabConversationId] = useState<
     string | null
   >(null);
@@ -157,13 +161,7 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
   const showMobileAutomationForm =
     isMobile && isAutomationSetupMode && mobileAutomationView === "form";
 
-  const { leftWidth, rightWidth, isDragging, containerRef, handleMouseDown } =
-    useResizablePanels({
-      defaultLeftWidth: 50,
-      minLeftWidth: 30,
-      maxLeftWidth: 80,
-      storageKey: "desktop-layout-panel-width",
-    });
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!automationSetupDraft) return;
@@ -304,15 +302,9 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
       <div
         ref={containerRef}
         className={cn(
-          "flex flex-1 overflow-hidden",
+          "relative flex flex-1 overflow-hidden",
           isMobile ? "flex-col" : "transition-all duration-300 ease-in-out",
         )}
-        // transition toggled at runtime based on drag state
-        style={
-          !isMobile
-            ? { transitionProperty: isDragging ? "none" : "all" }
-            : undefined
-        }
       >
         {/* Chat Panel - always mounted, styled differently for mobile/desktop.
             Owns its own header (name + status) and gets bottom padding so the
@@ -329,7 +321,8 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
             isMobile
               ? cn("flex-1", showMobileAutomationForm && "hidden")
               : cn(
-                  "min-w-0",
+                  "min-w-0 mx-auto",
+                  !isAutomationSetupMode && "conversation-focus-width flex-1",
                   isAutomationSetupMode &&
                     isAutomationAgentHidden &&
                     "pointer-events-none opacity-0",
@@ -337,35 +330,39 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
                     "transition-panel-width duration-300 ease-in-out",
                 ),
           )}
-          // panel width computed at runtime by resize hook; transition toggled by drag state
           style={
-            !isMobile
+            !isMobile && isAutomationSetupMode
               ? {
-                  width:
-                    isAutomationSetupMode && isAutomationAgentHidden
-                      ? "0%"
-                      : isRightPanelShown
-                        ? `${leftWidth}%`
-                        : "100%",
-                  transitionProperty:
-                    isDragging || isSecondaryDrawerOpen ? "none" : "width",
+                  width: isAutomationAgentHidden
+                    ? "0%"
+                    : isRightPanelShown
+                      ? "50%"
+                      : "100%",
+                  transitionProperty: isSecondaryDrawerOpen ? "none" : "width",
                 }
               : undefined
           }
         >
           {!isAutomationSetupMode ? (
-            <div
-              data-testid="chat-pane-header"
-              className={cn(
-                "flex h-10 min-h-10 shrink-0 items-center",
-                isSidebarRailHidden && "h-12 min-h-12 gap-2 pl-2.5",
-              )}
-            >
-              {isSidebarRailHidden ? <SidebarMobileMenuToggle /> : null}
-              <div className="min-w-0 flex-1" inert={!!children}>
-                <ConversationNameWithStatus />
+            <>
+              <div
+                data-testid="chat-pane-header"
+                className={cn(
+                  "flex h-10 min-h-10 shrink-0 items-center",
+                  isSidebarRailHidden && "h-12 min-h-12 gap-2 pl-2.5",
+                )}
+              >
+                {isSidebarRailHidden ? <SidebarMobileMenuToggle /> : null}
+                <div className="min-w-0 flex-1" inert={!!children}>
+                  <ConversationNameWithStatus />
+                </div>
               </div>
-            </div>
+              {!isMobile && !children ? (
+                <div className="h-9 min-h-9 shrink-0 border-b border-border px-1.5">
+                  <ConversationTabs variant="compact" />
+                </div>
+              ) : null}
+            </>
           ) : null}
           <div className="flex-1 min-h-0 flex flex-col">
             <ChatInterfaceWrapper
@@ -389,16 +386,6 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
             />
           </div>
         </div>
-
-        {/* Resize Handle - only shown on desktop when right panel is visible */}
-        {!isMobile &&
-          isRightPanelShown &&
-          !(isAutomationSetupMode && isAutomationAgentHidden) && (
-            <ResizeHandle
-              onMouseDown={handleMouseDown}
-              isDragging={isDragging}
-            />
-          )}
 
         {isMobile && automationSetupDraft ? (
           <div
@@ -425,22 +412,38 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
           </div>
         ) : null}
 
-        {/* Right panel: desktop side drawer. Mobile opens Files/Tools via /panel route. */}
+        {!isMobile && !isAutomationSetupMode && isContextPanelShown ? (
+          <div
+            data-testid="conversation-context-panel"
+            className="conversation-context-width h-full shrink-0 overflow-hidden"
+          >
+            <ConversationContextRail />
+          </div>
+        ) : null}
+
+        {/* Workspace tools: fixed desktop drawer overlays the context rail. */}
         {!isMobile && (
           <div
             data-testid="conversation-right-panel"
             className={cn(
               "transition-all duration-300 ease-in-out overflow-hidden",
               getDesktopTabPanelClass(isRightPanelShown),
+              !isAutomationSetupMode && "absolute inset-y-0 right-0 z-20",
+              isRightPanelShown &&
+                !isAutomationSetupMode &&
+                "conversation-tools-width shrink-0",
             )}
-            style={{
-              width: isRightPanelShown
-                ? isAutomationSetupMode && isAutomationAgentHidden
-                  ? "100%"
-                  : `${rightWidth}%`
-                : "0%",
-              transitionProperty: isDragging ? "opacity, transform" : "all",
-            }}
+            style={
+              isAutomationSetupMode
+                ? {
+                    width: isRightPanelShown
+                      ? isAutomationAgentHidden
+                        ? "100%"
+                        : "50%"
+                      : "0%",
+                  }
+                : undefined
+            }
           >
             <div className="flex h-full w-full flex-col">
               <div
@@ -462,17 +465,9 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
                     />
                   </Suspense>
                 ) : shouldMountTabs ? (
-                  <>
-                    <div
-                      data-testid="tabs-pane-header"
-                      className="flex shrink-0 flex-col border-b border-border"
-                    >
-                      <ConversationTabs isPanelResizing={isDragging} />
-                    </div>
-                    <div className="flex-1 min-h-0 flex flex-col">
-                      <ConversationTabContent />
-                    </div>
-                  </>
+                  <div className="flex-1 min-h-0 flex flex-col">
+                    <ConversationTabContent />
+                  </div>
                 ) : null}
                 {showDockedComposer ? (
                   // The setup form scrolls in a padded column with a stable

@@ -839,19 +839,22 @@ describe("ConversationCard", () => {
     expect(screen.queryByTestId("ellipsis-button")).not.toBeInTheDocument();
   });
 
-  it("renders the status dot in the header when executionStatus is provided", () => {
+  it("renders the working status dot to the right of the session title", () => {
     renderWithProviders(
       <ConversationCard
         title="Conversation 1"
         selectedRepository={null}
         lastUpdatedAt="2021-10-01T12:00:00Z"
         executionStatus={ExecutionStatus.RUNNING}
+        conversationId="conv-1"
       />,
     );
 
-    expect(
-      screen.getByTestId("conversation-status-working"),
-    ).toBeInTheDocument();
+    const title = screen.getByTestId("conversation-card-title");
+    const status = screen.getByTestId("conversation-attention-working");
+    expect(title.compareDocumentPosition(status)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   const statusTable: [ExecutionStatus, boolean][] = [

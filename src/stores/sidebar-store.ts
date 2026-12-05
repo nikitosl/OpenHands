@@ -3,11 +3,14 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 interface SidebarState {
   collapsed: boolean;
+  hidden: boolean;
 }
 
 interface SidebarActions {
   setCollapsed: (next: boolean | ((prev: boolean) => boolean)) => void;
   toggleCollapsed: () => void;
+  setHidden: (hidden: boolean) => void;
+  toggleHidden: () => void;
 }
 
 type SidebarStore = SidebarState & SidebarActions;
@@ -19,16 +22,22 @@ export const useSidebarStore = create<SidebarStore>()(
   persist(
     (set) => ({
       collapsed: false,
+      hidden: false,
       setCollapsed: (next) =>
         set((state) => ({
           collapsed: typeof next === "function" ? next(state.collapsed) : next,
         })),
       toggleCollapsed: () => set((state) => ({ collapsed: !state.collapsed })),
+      setHidden: (hidden) => set({ hidden }),
+      toggleHidden: () => set((state) => ({ hidden: !state.hidden })),
     }),
     {
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state): SidebarState => ({ collapsed: state.collapsed }),
+      partialize: (state): SidebarState => ({
+        collapsed: state.collapsed,
+        hidden: state.hidden,
+      }),
     },
   ),
 );

@@ -57,10 +57,15 @@ afterEach(() => {
 });
 
 describe("ChatDictationButton", () => {
-  it("renders nothing when the browser cannot dictate", () => {
+  it("keeps a disabled microphone visible when dictation is unavailable", () => {
     render(<ChatDictationButton onTranscript={vi.fn()} />);
 
-    expect(screen.queryByTestId("chat-dictation-button")).toBeNull();
+    const button = screen.getByTestId("chat-dictation-button");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute(
+      "aria-label",
+      I18nKey.CHAT_INTERFACE$START_DICTATION,
+    );
   });
 
   it("dictates with browser speech recognition until stopped", async () => {

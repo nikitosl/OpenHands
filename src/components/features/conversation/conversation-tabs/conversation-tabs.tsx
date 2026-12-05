@@ -22,7 +22,6 @@ import { cn } from "#/utils/utils";
 import { useConversationLocalStorageState } from "#/utils/conversation-local-storage";
 import { CONVERSATION_TAB_LABEL_KEYS } from "./conversation-tab-ids";
 import { ConversationTabNav } from "./conversation-tab-nav";
-import { DrawerVSCodeLink } from "./drawer-vscode-link";
 import { ChatActionTooltip } from "../../chat/chat-action-tooltip";
 import { I18nKey } from "#/i18n/declaration";
 import { useConversationStore } from "#/stores/conversation-store";
@@ -31,7 +30,6 @@ import { useConversationId } from "#/hooks/use-conversation-id";
 import { useSelectConversationTab } from "#/hooks/use-select-conversation-tab";
 import { useTaskList } from "#/hooks/use-task-list";
 import { useConversationProjectId } from "#/hooks/query/use-conversation-project";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useHandleBuildPlanClick } from "#/hooks/use-handle-build-plan-click";
 import { useAgentState, usePlanningAgentState } from "#/hooks/use-agent-state";
 import { AgentState } from "#/types/agent-state";
@@ -56,7 +54,6 @@ export function ConversationTabs({
 
   const { hasTaskList } = useTaskList();
   const projectId = useConversationProjectId();
-  const { backend } = useActiveBackend();
 
   const { handleBuildPlanClick } = useHandleBuildPlanClick();
   const { curAgentState } = useAgentState();
@@ -191,6 +188,12 @@ export function ConversationTabs({
     if (!persistedState.unpinnedTabs.includes(tab.tabValue)) return true;
     return selectedTab === tab.tabValue;
   });
+  const headerTabs =
+    variant === "compact"
+      ? visibleTabs.filter(
+          (tab) => tab.tabValue === "files" || tab.tabValue === "terminal",
+        )
+      : visibleTabs;
 
   const unpinnedSignature = persistedState.unpinnedTabs.join(",");
 
@@ -203,16 +206,14 @@ export function ConversationTabs({
   const tabsRowInnerRef = useRef<HTMLDivElement>(null);
   const measureRowRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const vscodeButtonRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLButtonElement>(null);
-  const [inlineTabCount, setInlineTabCount] = useState(visibleTabs.length);
+  const [inlineTabCount, setInlineTabCount] = useState(headerTabs.length);
 
   useLayoutEffect(() => {
     const rowInner = tabsRowInnerRef.current;
     const measureRow = measureRowRef.current;
     const menuEl = menuRef.current;
-    const vscodeEl = vscodeButtonRef.current;
-    if (!rowInner || !measureRow || !menuEl || !vscodeEl) return undefined;
+    if (!rowInner || !measureRow || !menuEl) return undefined;
 
     const measure = () => {
       const measureButtons = measureRow.querySelectorAll<HTMLButtonElement>(
@@ -236,14 +237,13 @@ export function ConversationTabs({
       }
 
       const menuWidth = menuEl.getBoundingClientRect().width;
-      const vscodeWidth = vscodeEl.getBoundingClientRect().width;
       const gapCss =
         getComputedStyle(rowInner).columnGap || getComputedStyle(rowInner).gap;
       const gapPx = parseFloat(gapCss) || 6;
 
       let nextCount = 0;
       for (let k = tabCount; k >= 0; k -= 1) {
-        let total = menuWidth + vscodeWidth;
+        let total = menuWidth;
         for (let i = 0; i < k; i += 1) {
           total += widths[i] ?? 0;
         }
@@ -263,26 +263,19 @@ export function ConversationTabs({
     if (typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(measure);
     ro.observe(rowInner);
-    // The editor button's presence is resolved asynchronously (the hook probes
-    // /api/vscode/status), and it sits inside an `ml-auto shrink-0` wrapper, so
-    // it appearing or disappearing does not change `rowInner`'s own box and
-    // would not otherwise re-measure. Its width is folded into the fit
-    // calculation above, so a stale value permanently costs an inline tab.
-    ro.observe(vscodeEl);
     return () => ro.disconnect();
   }, [
     unpinnedSignature,
-    visibleTabs.length,
+    headerTabs.length,
     hasTaskList,
-    backend.kind,
     selectedTab,
     isRightPanelShown,
     i18n.language,
   ]);
 
-  const safeInlineTabCount = Math.min(inlineTabCount, visibleTabs.length);
-  const initialInlineTabs = visibleTabs.slice(0, safeInlineTabCount);
-  const selectedVisibleTab = visibleTabs.find(
+  const safeInlineTabCount = Math.min(inlineTabCount, headerTabs.length);
+  const initialInlineTabs = headerTabs.slice(0, safeInlineTabCount);
+  const selectedVisibleTab = headerTabs.find(
     (tab) => tab.tabValue === selectedTab,
   );
   const inlineTabs =
@@ -355,7 +348,7 @@ export function ConversationTabs({
           aria-hidden
           className="pointer-events-none absolute top-0 left-[-10000px] flex flex-nowrap items-center gap-1.5"
         >
-          {visibleTabs.map(
+          {headerTabs.map(
             (
               {
                 tabValue,
@@ -458,11 +451,6 @@ export function ConversationTabs({
                 />
               </div>
             </div>
-          </div>
-          {/* The ref'd wrapper must stay mounted — the overflow measurement
-              effect above bails if it's missing. */}
-          <div ref={vscodeButtonRef} className="ml-auto shrink-0 pr-1">
-            <DrawerVSCodeLink />
           </div>
         </div>
       </div>
