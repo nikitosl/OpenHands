@@ -4,6 +4,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { ConversationGroupFolderRow } from "#/components/features/conversation-panel/conversation-group-folder-row";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -152,6 +153,23 @@ afterEach(() => {
 });
 
 describe("conversation group folder interactions", () => {
+  it("shows the highest-priority session indicator beside the project", () => {
+    renderRow({
+      conversations: [
+        createConversation("working", {
+          execution_status: ExecutionStatus.RUNNING,
+        }),
+        createConversation("attention", {
+          execution_status: ExecutionStatus.IDLE,
+        }),
+      ],
+    });
+
+    expect(screen.getByTestId("thread-folder-status-attention")).toHaveClass(
+      "bg-warning",
+    );
+  });
+
   it("renders a sanitized, accessible collapsed folder and toggles it", async () => {
     useTranslationMock.mockClear();
     const { callbacks, user } = renderRow();
@@ -187,7 +205,7 @@ describe("conversation group folder interactions", () => {
     expect(folderOpen).toHaveClass("h-4", "hidden", "group-hover/folder:block");
     expect(add).toHaveClass(
       "h-6",
-      "text-inherit",
+      "text-contrast",
       "hover:bg-contrast/10",
       "focus-visible:outline-none",
       "disabled:cursor-not-allowed",

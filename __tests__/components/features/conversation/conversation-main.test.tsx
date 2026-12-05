@@ -13,6 +13,7 @@ import { initializeAutomationFormSession } from "#/api/automation-form-session";
 // Mutable mock state for controlling breakpoint
 let mockIsMobile = false;
 let mockIsRightPanelShown = false;
+let mockIsContextPanelShown = true;
 let mockLeftWidth = 50;
 let mockActiveConversationTags: Record<string, string> | null = null;
 
@@ -48,6 +49,7 @@ vi.mock("#/hooks/use-resizable-panels", () => ({
 vi.mock("#/stores/conversation-store", () => ({
   useConversationStore: () => ({
     isRightPanelShown: mockIsRightPanelShown,
+    isContextPanelShown: mockIsContextPanelShown,
     setHasRightPanelToggled: mockSetHasRightPanelToggled,
     setIsRightPanelShown: mockSetIsRightPanelShown,
   }),
@@ -140,6 +142,15 @@ vi.mock(
 );
 
 vi.mock(
+  "#/components/features/conversation/conversation-context-rail",
+  () => ({
+    ConversationContextRail: () => (
+      <div data-testid="conversation-context-rail" />
+    ),
+  }),
+);
+
+vi.mock(
   "#/components/features/automations/setup/automation-setup-panel",
   () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -210,6 +221,7 @@ describe("ConversationMain - Layout Transition Stability", () => {
   beforeEach(() => {
     mockIsMobile = false;
     mockIsRightPanelShown = false;
+    mockIsContextPanelShown = true;
     mockLeftWidth = 50;
     mockActiveConversationTags = null;
     window.sessionStorage.clear();
@@ -331,6 +343,53 @@ describe("ConversationMain - Layout Transition Stability", () => {
     );
 
     expect(screen.getByTestId("chat-interface")).toBeInTheDocument();
+  });
+
+  it("uses fixed desktop panel widths without a resize handle", () => {
+    mockIsRightPanelShown = true;
+
+    const { container } = renderConversationMain();
+
+    expect(screen.getByTestId("conversation-chat-panel")).toHaveClass(
+      "conversation-focus-width",
+    );
+    expect(screen.getByTestId("conversation-right-panel")).toHaveClass(
+      "conversation-tools-width",
+    );
+    expect(container.querySelector(".cursor-ew-resize")).toBeNull();
+  });
+
+  it("keeps the fixed context rail independent from the workspace tool drawer", () => {
+    const { rerender } = renderConversationMain();
+
+    expect(screen.getByTestId("conversation-context-panel")).toHaveClass(
+      "conversation-context-width",
+    );
+    expect(screen.getByTestId("conversation-context-rail")).toBeInTheDocument();
+    expect(screen.queryByTestId("conversation-right-panel")).toHaveClass(
+      "w-0",
+    );
+
+    mockIsContextPanelShown = false;
+    mockIsRightPanelShown = true;
+    rerender(conversationMainTree());
+
+    expect(screen.queryByTestId("conversation-context-panel")).toBeNull();
+    expect(screen.getByTestId("conversation-right-panel")).toHaveClass(
+      "absolute",
+      "conversation-tools-width",
+    );
+  });
+
+  it("keeps the compact workspace toolbar in the central chat header", () => {
+    mockIsRightPanelShown = false;
+    renderConversationMain();
+
+    const chatPanel = screen.getByTestId("conversation-chat-panel");
+    const toolbar = screen.getByTestId("conversation-tabs");
+
+    expect(chatPanel).toContainElement(toolbar);
+    expect(screen.queryByTestId("tab-content")).not.toBeInTheDocument();
   });
 
   it.each([

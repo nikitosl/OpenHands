@@ -131,6 +131,10 @@ vi.mock("#/components/features/conversation/right-panel-toggle", () => ({
   ),
 }));
 
+vi.mock("#/components/features/conversation/left-panel-toggle", () => ({
+  LeftPanelToggle: () => <div data-testid="left-panel-toggle" />,
+}));
+
 function renderSubject(onParentClick = vi.fn()) {
   const view = render(
     <div onClick={onParentClick}>
@@ -181,15 +185,16 @@ describe("conversation name status controls", () => {
     mocks.providers = [{ name: "provider-1" }];
   });
 
-  it("places the backlog control left of Git actions", () => {
+  it("keeps only the left and right panel toggles in the central header", () => {
     renderSubject();
 
-    const backlog = screen.getByTestId("conversation-backlog-toggle");
-    const gitActions = screen.getByTestId("conversation-git-actions-toggle");
+    const left = screen.getByTestId("left-panel-toggle");
+    const right = screen.getByTestId("right-panel-toggle");
     expect(
-      backlog.compareDocumentPosition(gitActions) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(screen.queryByTestId("conversation-backlog-toggle")).toBeNull();
+    expect(screen.queryByTestId("conversation-git-actions-toggle")).toBeNull();
   });
 
   it("shows a failed launch instead of the previous conversation status", () => {

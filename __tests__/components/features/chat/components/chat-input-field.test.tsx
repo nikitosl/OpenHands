@@ -69,6 +69,7 @@ describe("ChatInputField accessibility semantics", () => {
     expect(input).toHaveAttribute("aria-multiline", "true");
     expect(input).toHaveAttribute("contenteditable", "true");
     expect(input).toHaveAttribute("tabindex", "0");
+    expect(input).toHaveClass("min-h-20");
   });
 
   it("keeps the disabled composer out of the tab order", () => {

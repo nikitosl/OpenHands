@@ -29,12 +29,11 @@ export function ChatDictationButton({
       displayErrorToast(t(I18nKey.CHAT_INTERFACE$DICTATION_FAILED)),
   });
 
-  if (!isSupported) return null;
-
   const isRecording = status === "recording";
   const isBusy = status === "starting" || status === "transcribing";
   // Stopping stays possible even if the text field turned read-only.
-  const isDisabled = !isRecording && (disabled || status !== "idle");
+  const isDisabled =
+    !isRecording && (!isSupported || disabled || status !== "idle");
   const Icon = STATUS_ICONS[status];
 
   return (
