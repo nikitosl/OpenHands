@@ -51,7 +51,7 @@
           <article class="message"><span class="avatar">N</span><div><header><b>You</b><time>10:24</time></header><p>Develop the Focused direction. Keep the workspace light and make the right side useful.</p></div></article>
           <article class="message"><span class="avatar agent">{ }</span><div><header><b>OpenHands</b><time>10:24</time></header><p>I’m turning the right side into a persistent context rail. Each source stays visible as a block and can be expanded only when needed.</p></div></article>
           <button class="tool"><span>›_</span><b>Read project context</b><small>5 sources</small><i>✓</i><time>1.2s</time><strong>⌄</strong></button>
-          <article class="result"><header><b>Workspace context mapped</b><span>5 blocks</span></header><div><p><b>Session navigation</b><small>Semantic highlighting and clear priority.</small></p><p><b>Context rail</b><small>Backlog, MCP, instructions, and limits.</small></p><p><b>Composer</b><small>Runtime controls remain below the input.</small></p></div></article>
+          <article class="result"><header><b>Workspace context mapped</b><span>7 blocks</span></header><div><p><b>Session navigation</b><small>Semantic highlighting and clear priority.</small></p><p><b>Context rail</b><small>Plan, backlog, MCP, instructions, and limits.</small></p><p><b>Composer</b><small>Runtime controls remain below the input.</small></p></div></article>
         </section>
         <footer class="composer-zone">
           <div class="composer"><button aria-label="Attach">＋</button><div><span id="composer-placeholder">Add a follow-up while the agent works…</span><small>Queue it for later or steer the current run immediately.</small></div><button class="mode">Plan⌄</button><button class="agent-profile">Codex⌄</button><button class="model">gpt-5.6⌄</button><button aria-label="Dictate">♩</button><button class="send" id="queue-send" aria-label="Queue message">↗</button></div>
@@ -65,30 +65,41 @@
       <aside class="context-rail">
         <div class="resize-handle" id="resize-handle" role="separator" aria-label="Resize context panel" aria-orientation="vertical" tabindex="0"><i></i></div>
         <header class="rail-head"><div><small>WORKSPACE</small><h2>Context</h2></div><span id="variant-name">Balanced</span><button id="collapse-all" aria-label="Collapse all blocks">−</button><button id="right-close" aria-label="Hide context panel">×</button></header>
-        <details class="context-block backlog-block" open>
-          <summary><span class="block-icon">☷</span><span><b>Backlog</b><small>6 open · 1 active</small></span><strong>6</strong><i>⌄</i></summary>
+        <div id="rail-blocks">
+        <details class="context-block backlog-block" data-block="backlog">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Backlog">⠿</button><span class="block-icon">☷</span><span><b>Backlog</b><small>6 open · 1 active</small></span><strong>6</strong><i>⌄</i></summary>
           <div class="block-body task-list"><button><span class="check"></span><span><b>Focused context rail</b><small>In progress</small></span><em class="progress">Active</em></button><button><span class="check"></span><span><b>Session status hierarchy</b><small>Review colors and priority</small></span><em>Next</em></button><button><span class="check"></span><span><b>Composer utility area</b><small>Responsive behavior</small></span><em>Queued</em></button><a>View all 6 tasks →</a></div>
         </details>
-        <details class="context-block run-block" open>
-          <summary><span class="block-icon">↻</span><span><b>Run &amp; safety</b><small>Isolated · guarded · recoverable</small></span><strong class="online">Healthy</strong><i>⌄</i></summary>
+        <details class="context-block plan-block" data-block="plan" open>
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Agent plan">⠿</button><span class="block-icon">≡</span><span><b>Agent plan</b><small>handoff.md · updated just now</small></span><strong>3/5</strong><i>⌄</i></summary>
+          <div class="block-body plan-body">
+            <header><span><b>Current state</b><small>Focused mockup approval</small></span><em>In progress</em></header>
+            <ol><li class="done"><span>Research harness practices</span><b>Done</b></li><li class="done"><span>Audit current functionality</span><b>Done</b></li><li class="active"><span>Refine right context rail</span><b>Now</b></li><li><span>Approve layout and Definition of Done</span><b>Next</b></li><li><span>Implement with TDD and open PR</span><b>Later</b></li></ol>
+            <p class="plan-blocker"><b>Waiting for:</b> refreshed layout approval</p>
+            <footer><span>Next: approve refreshed Focused layout</span><a>Open handoff.md →</a></footer>
+          </div>
+        </details>
+        <details class="context-block run-block" data-block="run">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Run and safety">⠿</button><span class="block-icon">↻</span><span><b>Run &amp; safety</b><small>Isolated · guarded · recoverable</small></span><strong class="online">Healthy</strong><i>⌄</i></summary>
           <div class="block-body run-body"><button><span>Worktree</span><b>feature/redesign</b><em>Isolated</em></button><button><span>Quality hooks</span><b>lint · test · typecheck</b><em>38/38</em></button><button><span>Permission mode</span><b>Auto, destructive asks</b><em>Safe</em></button><button><span>Checkpoint</span><b id="checkpoint-label">Before UI changes</b><em>Restore</em></button></div>
         </details>
-        <details class="context-block mcp-block" open>
-          <summary><span class="block-icon">⌘</span><span><b>MCP gateway</b><small>3 available · connected</small></span><strong class="online">●</strong><i>⌄</i></summary>
+        <details class="context-block mcp-block" data-block="mcp">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move MCP gateway">⠿</button><span class="block-icon">⌘</span><span><b>MCP gateway</b><small>3 available · connected</small></span><strong class="online">●</strong><i>⌄</i></summary>
           <div class="block-body mcp-list"><button><span class="service">FS</span><span><b>filesystem</b><small>7 tools available</small></span><em>Ready</em><i>›</i></button><button><span class="service">GH</span><span><b>github</b><small>12 tools available</small></span><em>Ready</em><i>›</i></button><button><span class="service">PW</span><span><b>playwright</b><small>9 tools available</small></span><em>Ready</em><i>›</i></button></div>
         </details>
-        <details class="context-block global-block">
-          <summary><span class="block-icon">◎</span><span><b>Global instructions</b><small>~/.codex/AGENTS.md · 18 rules</small></span><strong>18</strong><i>⌄</i></summary>
+        <details class="context-block global-block" data-block="global">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Global instructions">⠿</button><span class="block-icon">◎</span><span><b>Global instructions</b><small>~/.codex/AGENTS.md · 18 rules</small></span><strong>18</strong><i>⌄</i></summary>
           <div class="block-body instruction-body"><code>Talk to the user in Russian.<br />Read relevant code before changing it.<br />Use TDD for every code change.</code><a>Open instructions →</a></div>
         </details>
-        <details class="context-block local-block">
-          <summary><span class="block-icon">⌂</span><span><b>Project instructions</b><small>agent-canvas/AGENTS.md · 24 rules</small></span><strong>24</strong><i>⌄</i></summary>
+        <details class="context-block local-block" data-block="local">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Project instructions">⠿</button><span class="block-icon">⌂</span><span><b>Project instructions</b><small>agent-canvas/AGENTS.md · 24 rules</small></span><strong>24</strong><i>⌄</i></summary>
           <div class="block-body instruction-body"><code>Changes target nikitosl/OpenHands.<br />Mockups require approval first.<br />Merge through a pull request.</code><a>Open project rules →</a></div>
         </details>
-        <details class="context-block limits-block">
-          <summary><span class="block-icon">◔</span><span><b>Model limits</b><small>gpt-5.6-sol · refreshed now</small></span><strong>61%</strong><i>⌄</i></summary>
+        <details class="context-block limits-block" data-block="limits">
+          <summary><button class="drag-grip" draggable="true" aria-label="Move Model limits">⠿</button><span class="block-icon">◔</span><span><b>Model limits</b><small>gpt-5.6-sol · refreshed now</small></span><strong>61%</strong><i>⌄</i></summary>
           <div class="block-body limits-body"><label><span><b>Session context</b><small>42% used</small></span><i><u style="width:42%"></u></i></label><label><span><b>5-hour limit</b><small>61% remaining</small></span><i><u style="width:61%"></u></i></label><label><span><b>Weekly limit</b><small>78% remaining</small></span><i><u style="width:78%"></u></i></label></div>
         </details>
+        </div>
       </aside>
     </main>
     <script>
@@ -115,6 +126,39 @@
       if (variant === "compact") blocks.forEach((block) => block.open = true);
       if (variant === "inspector") blocks.forEach((block) => block.open = block.classList.contains("global-block") || block.classList.contains("local-block") || block.classList.contains("limits-block"));
       document.getElementById("collapse-all").onclick = () => blocks.forEach((block) => block.open = false);
+      const railBlocks = document.getElementById("rail-blocks");
+      const requestedOrder = params.get("order")?.split(",") || [];
+      requestedOrder.forEach((name) => { const block = railBlocks.querySelector(`[data-block="${name}"]`); if (block) railBlocks.append(block); });
+      const previewDrag = params.get("drag");
+      if (previewDrag) railBlocks.querySelector(`[data-block="${previewDrag}"]`)?.classList.add("drag-preview");
+      const moveBlock = (block, direction) => {
+        const sibling = direction < 0 ? block.previousElementSibling : block.nextElementSibling;
+        if (!sibling) return;
+        if (direction < 0) railBlocks.insertBefore(block, sibling);
+        else railBlocks.insertBefore(sibling, block);
+        block.querySelector(".drag-grip")?.focus();
+      };
+      document.querySelectorAll(".drag-grip").forEach((grip) => {
+        const block = grip.closest(".context-block");
+        grip.onclick = (event) => event.preventDefault();
+        grip.onkeydown = (event) => {
+          if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+          event.preventDefault();
+          moveBlock(block, event.key === "ArrowUp" ? -1 : 1);
+        };
+        grip.ondragstart = (event) => { block.classList.add("dragging-block"); event.dataTransfer.setData("text/plain", block.dataset.block); };
+        grip.ondragend = () => block.classList.remove("dragging-block");
+      });
+      blocks.forEach((target) => {
+        target.ondragover = (event) => { event.preventDefault(); target.classList.add("drop-target"); };
+        target.ondragleave = () => target.classList.remove("drop-target");
+        target.ondrop = (event) => {
+          event.preventDefault();
+          target.classList.remove("drop-target");
+          const dragged = railBlocks.querySelector(`[data-block="${event.dataTransfer.getData("text/plain")}"]`);
+          if (dragged && dragged !== target) railBlocks.insertBefore(dragged, target);
+        };
+      });
       document.getElementById("left-toggle").onclick = () => { leftHidden = !leftHidden; applyPanelVisibility(); };
       document.getElementById("right-toggle").onclick = () => { rightHidden = !rightHidden; applyPanelVisibility(); };
       document.getElementById("left-close").onclick = () => { leftHidden = true; applyPanelVisibility(); };
