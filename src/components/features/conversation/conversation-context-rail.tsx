@@ -29,6 +29,7 @@ import { useAgentState } from "#/hooks/use-agent-state";
 import { I18nKey } from "#/i18n/declaration";
 import { useConversationStore } from "#/stores/conversation-store";
 import { AgentState } from "#/types/agent-state";
+import { formatRelativeTime } from "#/utils/format-relative-time";
 import { getMcpServerEnabled } from "#/utils/mcp-config";
 import { cn } from "#/utils/utils";
 
@@ -190,6 +191,75 @@ function TextSource({ text }: { text: string | null | undefined }) {
   );
 }
 
+interface PlanRailContentProps {
+  livePlan: string | null | undefined;
+  handoffText: string | null | undefined;
+  handoffPath: string | null;
+  running: boolean;
+  updatedAt: number;
+}
+
+export function PlanRailContent({
+  livePlan,
+  handoffText,
+  handoffPath,
+  running,
+  updatedAt,
+}: PlanRailContentProps) {
+  const { t, i18n } = useTranslation("openhands");
+  const trimmedLivePlan = livePlan?.trim();
+  const trimmedHandoff = handoffText?.trim();
+  const showLivePlan =
+    Boolean(trimmedLivePlan) && trimmedLivePlan !== trimmedHandoff;
+  const freshness = updatedAt
+    ? formatRelativeTime(new Date(updatedAt).toISOString(), i18n.language, t)
+    : null;
+
+  return (
+    <div className="space-y-3">
+      {(running || freshness) && (
+        <div className="flex items-center justify-between gap-2 text-3xs text-muted">
+          {running ? (
+            <span className="flex items-center gap-1.5 font-semibold uppercase tracking-widest text-content">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden />
+              {t(I18nKey.COMMON$WORKING)}
+            </span>
+          ) : (
+            <span />
+          )}
+          {freshness ? (
+            <time
+              data-testid="plan-freshness"
+              dateTime={new Date(updatedAt).toISOString()}
+            >
+              {freshness}
+            </time>
+          ) : null}
+        </div>
+      )}
+      {showLivePlan ? (
+        <div
+          data-testid="plan-live-content"
+          className="rounded-md bg-surface px-2.5 py-2"
+        >
+          <TextSource text={livePlan} />
+        </div>
+      ) : null}
+      <div
+        data-testid="plan-handoff-content"
+        className={cn(showLivePlan && "border-t border-border-subtle pt-3")}
+      >
+        {handoffPath ? (
+          <p className="mb-2 break-all text-3xs uppercase tracking-wider text-muted">
+            {handoffPath}
+          </p>
+        ) : null}
+        <TextSource text={handoffText ?? livePlan} />
+      </div>
+    </div>
+  );
+}
+
 function firstMeaningfulLine(
   text: string | null | undefined,
 ): string | undefined {
@@ -206,6 +276,9 @@ export function ConversationContextRail() {
   const { data: settings } = useSettings();
   const { curAgentState } = useAgentState();
   const planContent = useConversationStore((state) => state.planContent);
+  const running =
+    curAgentState === AgentState.RUNNING ||
+    curAgentState === AgentState.LOADING;
   const workspaceFiles = useWorkspaceFiles();
   const handoffPath = useMemo(
     () =>
@@ -215,7 +288,12 @@ export function ConversationContextRail() {
         .at(-1) ?? null,
     [workspaceFiles.data],
   );
-  const handoff = useWorkspaceFileContent(handoffPath);
+  const handoff = useWorkspaceFileContent(handoffPath, {
+    // Agent shell commands do not increment the workspace mutation counter.
+    // Poll the small durable task file only while work is active so milestone
+    // updates appear without a manual Files refresh.
+    refetchInterval: running && handoffPath ? 2_000 : false,
+  });
   const projectInstructions = useWorkspaceFileContent("AGENTS.md");
   const workingDir =
     backend.kind === "cloud"
@@ -242,10 +320,7 @@ export function ConversationContextRail() {
   );
   const openBacklog =
     backlog.query.data?.filter((item) => item.stage !== "done") ?? [];
-  const handoffText = handoff.data?.text ?? planContent;
-  const running =
-    curAgentState === AgentState.RUNNING ||
-    curAgentState === AgentState.LOADING;
+  const handoffText = handoff.data?.text;
   const runLabel = t(
     running
       ? I18nKey.COMMON$WORKING
@@ -266,8 +341,20 @@ export function ConversationContextRail() {
         id: "plan",
         icon: <ListTodo aria-hidden />,
         title: t(I18nKey.COMMON$PLAN),
-        summary: handoffPath ?? firstMeaningfulLine(handoffText),
-        content: <TextSource text={handoffText} />,
+        summary:
+          firstMeaningfulLine(planContent) ??
+          firstMeaningfulLine(handoffText) ??
+          handoffPath ??
+          undefined,
+        content: (
+          <PlanRailContent
+            livePlan={planContent}
+            handoffText={handoffText}
+            handoffPath={handoffPath}
+            running={running}
+            updatedAt={handoff.dataUpdatedAt}
+          />
+        ),
         defaultOpen: true,
       },
       {

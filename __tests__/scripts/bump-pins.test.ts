@@ -295,6 +295,35 @@ describe("applyPins", () => {
     expect(requested).toEqual([]);
   });
 
+  it("preserves a local SDK workspace link while updating the other release pins", async () => {
+    const packageJson = JSON.parse(read("package.json"));
+    packageJson.dependencies[CLIENT] =
+      "file:../software-agent-sdk/clients/typescript";
+    writeFileSync(path.join(root, "package.json"), json(packageJson));
+    const lock = JSON.parse(read("package-lock.json"));
+    lock.packages[""].dependencies[CLIENT] =
+      "file:../software-agent-sdk/clients/typescript";
+    lock.packages[`node_modules/${CLIENT}`] = {
+      resolved: "../software-agent-sdk/clients/typescript",
+      link: true,
+    };
+    writeFileSync(path.join(root, "package-lock.json"), json(lock));
+
+    await applyPins(
+      root,
+      { sdk: "1.62.0", automation: "1.32.1", extensions: "0.42.0" },
+      getManifest,
+    );
+
+    expect(JSON.parse(read("package.json")).dependencies[CLIENT]).toBe(
+      "file:../software-agent-sdk/clients/typescript",
+    );
+    expect(
+      JSON.parse(read("package-lock.json")).packages[""].dependencies[CLIENT],
+    ).toBe("file:../software-agent-sdk/clients/typescript");
+    expect(requested).toEqual([`${EXTENSIONS}@0.42.0`]);
+  });
+
   it("touches only what a single pin needs", async () => {
     expect(
       await applyPins(

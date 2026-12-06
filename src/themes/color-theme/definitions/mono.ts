@@ -49,6 +49,10 @@ export const mono: ColorThemeDefinition = {
     "--oh-danger": "#A11F16",
     "--oh-warning": "#E3B100",
     "--oh-warning-foreground": "#202020",
+    // Keep warning fills quiet in the neutral theme while using dark ink.
+    // Inheriting light-plus' warning-colored soft foreground made yellow text
+    // sit on a pale yellow badge at less than 2:1 contrast.
+    "--oh-warning-soft-foreground": "#5B4600",
     "--oh-status-success": "#1F9D55",
     "--oh-border": "#D7D7D7",
     "--oh-border-input": "#737373",

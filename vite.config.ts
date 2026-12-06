@@ -521,6 +521,7 @@ export default defineConfig(({ mode }) => {
             exclude: [
               ...configDefaults.exclude,
               "tests",
+              ".agent/**",
               ...NODE_ENV_PILOT_TESTS,
             ],
           },

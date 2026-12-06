@@ -45,7 +45,7 @@ vi.mock("#/utils/custom-toast-handlers", () => ({
 describe("ConversationPanel list loading", () => {
   setupConversationPanelTest();
 
-  it("keeps one prompt-titled row until the saved row arrives, including a delayed list response", async () => {
+  it("keeps one neutrally titled row until the saved row arrives, including a delayed list response", async () => {
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id, orgId: "org-startup" });
     useConversationLaunchStore.setState({ launches: {} });
@@ -93,7 +93,7 @@ describe("ConversationPanel list loading", () => {
         </ActiveBackendProvider>
       </QueryClientProvider>,
     );
-    await screen.findByText("Explain startup");
+    await screen.findByText("SIDEBAR$NEW_CHAT");
     await waitFor(() =>
       expect(AgentServerConversationService.getStartTask).toHaveBeenCalled(),
     );
@@ -109,7 +109,7 @@ describe("ConversationPanel list loading", () => {
         AgentServerConversationService.searchConversations,
       ).toHaveBeenCalledTimes(2),
     );
-    expect(screen.getAllByText("Explain startup")).toHaveLength(1);
+    expect(screen.getAllByText("SIDEBAR$NEW_CHAT")).toHaveLength(1);
     expect(
       screen.queryByText("CONVERSATION$NO_CONVERSATIONS"),
     ).not.toBeInTheDocument();
@@ -126,10 +126,10 @@ describe("ConversationPanel list loading", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getAllByText("Explain startup")).toHaveLength(1),
+      expect(screen.getAllByText("Conversation 12345")).toHaveLength(1),
     );
     expect(screen.getAllByTestId("conversation-card")).toHaveLength(1);
-    expect(screen.queryByText("Conversation 12345")).not.toBeInTheDocument();
+    expect(screen.queryByText("SIDEBAR$NEW_CHAT")).not.toBeInTheDocument();
     act(() =>
       client.setQueryData(
         [
@@ -144,7 +144,7 @@ describe("ConversationPanel list loading", () => {
       ),
     );
     await waitFor(() =>
-      expect(screen.queryByText("Explain startup")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Conversation 12345")).not.toBeInTheDocument(),
     );
     useConversationLaunchStore.setState({ launches: {} });
     client.clear();

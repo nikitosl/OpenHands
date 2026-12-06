@@ -8,6 +8,7 @@ import {
   ACP_SERVER_TAG_KEY,
   AGENT_CANVAS_SOURCE,
   CLIENT_SOURCE_TAG_KEY,
+  CONVERSATION_TITLE_PROMPT,
   buildStartConversationRequest,
   buildStartPlanningConversationRequest,
   buildStartPlanningConversationRequestWithEncryptedSettings,
@@ -49,6 +50,42 @@ function getPlannerAgentContextSkillNames(payload: {
 }
 
 describe("buildStartConversationRequest", () => {
+  it("asks the title model for a semantic title of at most three words", () => {
+    const payload = buildStartConversationRequest({
+      settings: makeSettings({ agent_kind: "openhands" }),
+      agentProfileId: "profile-xyz",
+      agentProfileKind: "openhands",
+    });
+
+    expect(payload.autotitle).toBe(true);
+    expect(payload.prompt).toBe(CONVERSATION_TITLE_PROMPT);
+    expect(payload.prompt).toContain("one to three words");
+    expect(payload.prompt).toContain("Do not copy or truncate");
+  });
+
+  it("keeps an untitled ACP session neutral when no title model can run", () => {
+    const payload = buildStartConversationRequest({
+      settings: makeSettings({ agent_kind: "acp" }),
+      agentProfileId: "profile-acp",
+      agentProfileKind: "acp",
+    });
+
+    expect(payload.autotitle).toBe(false);
+    expect(payload.prompt).toBeUndefined();
+  });
+
+  it("generates an ACP title when a dedicated title model is available", () => {
+    const payload = buildStartConversationRequest({
+      settings: makeSettings({ agent_kind: "acp" }),
+      agentProfileId: "profile-acp",
+      agentProfileKind: "acp",
+      titleLlmProfile: "Titles",
+    });
+
+    expect(payload.autotitle).toBe(true);
+    expect(payload.prompt).toBe(CONVERSATION_TITLE_PROMPT);
+  });
+
   it("builds a raw planning agent request for local Planner", () => {
     const agentSettings = {
       agent_kind: "openhands",

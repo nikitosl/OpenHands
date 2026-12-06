@@ -104,7 +104,7 @@ it("keeps both titles through launch, task and saved metadata, then adopts gener
   await waitFor(() =>
     expect(client.getQueryState(detailKey)?.data).toBeDefined(),
   );
-  expect(result.current).toEqual([prompt, prompt]);
+  expect(result.current).toEqual(["SIDEBAR$NEW_CHAT", "SIDEBAR$NEW_CHAT"]);
   act(() =>
     client.setQueryData(
       detailKey,
@@ -164,7 +164,7 @@ it("does not reuse a different organization's cached task prompt", () => {
       wrapper,
     },
   );
-  expect(result.current).toBe(prompt);
+  expect(result.current).toBe("SIDEBAR$NEW_CHAT");
   act(() => setActiveSelection({ backendId: "cloud", orgId: "org-2" }));
   expect(result.current).not.toBe("Private task prompt");
   expect(result.current).not.toBe(prompt);
@@ -251,8 +251,62 @@ it("ends the shimmer at the shared deadline even if the server stops responding"
   });
   expect(result.current).toEqual({ title: "SIDEBAR$NEW_CHAT", pending: true });
   act(() => vi.advanceTimersByTime(1001));
-  expect(result.current).toEqual({ title: prompt, pending: false });
+  expect(result.current).toEqual({
+    title: "SIDEBAR$NEW_CHAT",
+    pending: false,
+  });
   vi.useRealTimers();
+});
+
+it("does not present a server fallback truncation as a generated title", () => {
+  routeId = id;
+  client.setQueryData(detailKey, {
+    ...metadata(prompt),
+    title_generation: {
+      status: "fallback",
+      title: prompt,
+      deadline_at: new Date(Date.now() - 1000).toISOString(),
+    },
+  });
+
+  const { result } = renderHook(() => useConversationDisplayTitleState()(id), {
+    wrapper,
+  });
+
+  expect(result.current).toEqual({
+    title: "SIDEBAR$NEW_CHAT",
+    pending: false,
+  });
+});
+
+it("accepts only generated titles of at most three words", async () => {
+  routeId = id;
+  client.setQueryData(detailKey, {
+    ...metadata("Analyse today's automation runs"),
+    title_generation: {
+      status: "generated",
+      title: "Analyse today's automation runs",
+      deadline_at: new Date(Date.now() - 1000).toISOString(),
+    },
+  });
+  const { result } = renderHook(() => useConversationDisplayTitleState()(id), {
+    wrapper,
+  });
+  expect(result.current.title).toBe("SIDEBAR$NEW_CHAT");
+
+  act(() =>
+    client.setQueryData(detailKey, {
+      ...metadata("Analyse automation runs"),
+      title_generation: {
+        status: "generated",
+        title: "Analyse automation runs",
+        deadline_at: new Date(Date.now() - 1000).toISOString(),
+      },
+    }),
+  );
+  await waitFor(() =>
+    expect(result.current.title).toBe("Analyse automation runs"),
+  );
 });
 
 it("shows a manual rename immediately and restores both titles if saving fails", async () => {

@@ -203,7 +203,7 @@ describe("check-sdk-version-sync helpers", () => {
   });
 
   describe("readClientPin", () => {
-    it("reads an exact pin this repo actually ships", () => {
+    it("resolves the exact client version this repo actually ships, including a local workspace link", () => {
       expect(readClientPin()).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
     });
   });

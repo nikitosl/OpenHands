@@ -146,7 +146,7 @@ describe("ConversationName", () => {
     vi.clearAllMocks();
   });
 
-  it("uses the submitted prompt while launch metadata is unavailable", () => {
+  it("uses the neutral title while launch metadata is unavailable", () => {
     useActiveConversationMock.mockReturnValueOnce({ data: undefined } as never);
     const id = useConversationLaunchStore.getState().begin({
       backendId: localBackend.id,
@@ -157,7 +157,7 @@ describe("ConversationName", () => {
     renderWithProviders(<ConversationName />, {
       navigation: { currentPath: `/conversations/${id}`, conversationId: id },
     });
-    expect(screen.getByText("Explain the startup flow")).toBeInTheDocument();
+    expect(screen.getByText("SIDEBAR$NEW_CHAT")).toBeInTheDocument();
     useConversationLaunchStore.setState({ launches: {} });
   });
 

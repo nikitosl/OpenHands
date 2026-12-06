@@ -141,6 +141,52 @@ describe("useChatInputModelState", () => {
     expect(result.current.displayModel).toBe("Fable 5 (1M)");
   });
 
+  it("blank ACP: persists effort for future sessions instead of switching only the blank session", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "c1",
+        agent_kind: "acp",
+        acp_server: "claude-code",
+        llm_model: "sonnet",
+        acp_available_models: CLAUDE_MODELS,
+      },
+    });
+    useOptionalConversationIdMock.mockReturnValue({ conversationId: "c1" });
+    useAcpModelContextMock.mockReturnValue(
+      acpContext({ isActiveAcpConversation: true, isAcpContext: true }),
+    );
+
+    const { result } = renderHook(() =>
+      useChatInputModelState({ hasStartedConversation: false }),
+    );
+
+    expect(result.current.switchConversationId).toBeNull();
+    expect(result.current.persistsForNewSessions).toBe(true);
+  });
+
+  it("started ACP: keeps effort changes scoped to the running session", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "c1",
+        agent_kind: "acp",
+        acp_server: "claude-code",
+        llm_model: "sonnet",
+        acp_available_models: CLAUDE_MODELS,
+      },
+    });
+    useOptionalConversationIdMock.mockReturnValue({ conversationId: "c1" });
+    useAcpModelContextMock.mockReturnValue(
+      acpContext({ isActiveAcpConversation: true, isAcpContext: true }),
+    );
+
+    const { result } = renderHook(() =>
+      useChatInputModelState({ hasStartedConversation: true }),
+    );
+
+    expect(result.current.switchConversationId).toBe("c1");
+    expect(result.current.persistsForNewSessions).toBe(false);
+  });
+
   it("active ACP: a custom server's session list makes the picker selectable", () => {
     const live = [
       { id: "swe-2-high", label: "SWE-2 High" },
