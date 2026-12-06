@@ -41,6 +41,8 @@ const DEPENDENCY_FIELDS = [
   "peerDependenciesMeta",
 ];
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const isLocalPackageReference = (value) =>
+  typeof value === "string" && value.startsWith("file:");
 
 /** Files that quote versions.agentServer as an example or a test expectation. */
 export const EXAMPLE_FILES = [
@@ -159,13 +161,19 @@ export async function applyPins(root, pins, getManifest = fetchManifest) {
       pins.automation,
     ),
   );
+  const packageText = read("package.json");
+  const clientReference =
+    JSON.parse(packageText).dependencies?.[CLIENT_PACKAGE];
+  const packageWithExtensions = setPin(
+    packageText,
+    EXTENSIONS_PACKAGE,
+    pins.extensions,
+  );
   next.set(
     "package.json",
-    setPin(
-      setPin(read("package.json"), CLIENT_PACKAGE, pins.sdk),
-      EXTENSIONS_PACKAGE,
-      pins.extensions,
-    ),
+    isLocalPackageReference(clientReference)
+      ? packageWithExtensions
+      : setPin(packageWithExtensions, CLIENT_PACKAGE, pins.sdk),
   );
   if (current !== pins.sdk) {
     for (const rel of EXAMPLE_FILES) {
@@ -178,6 +186,9 @@ export async function applyPins(root, pins, getManifest = fetchManifest) {
     [CLIENT_PACKAGE, pins.sdk],
     [EXTENSIONS_PACKAGE, pins.extensions],
   ]) {
+    if (name === CLIENT_PACKAGE && isLocalPackageReference(clientReference)) {
+      continue;
+    }
     const locked = JSON.parse(lock).packages?.[`node_modules/${name}`];
     if (locked?.version !== version) {
       lock = setLockedPackage(lock, name, await getManifest(name, version));

@@ -98,7 +98,7 @@ export function ChatInputActions({
   const { backend } = useActiveBackend();
   const isArchived = useIsArchivedConversation();
   const isCloud = backend.kind === "cloud";
-  const modelState = useChatInputModelState();
+  const modelState = useChatInputModelState({ hasStartedConversation });
   const llmProfileState = useChatInputLlmProfileState();
   // Agent-profile switching lives in the "+" tools menu while the conversation
   // hasn't started (OSS-5735) — the pill itself is always an LLM selector. The
@@ -622,7 +622,7 @@ export function ChatInputActions({
             {/* Picker depends on backend + ACP context; see the `pickerKind`
                 cases above. */}
             {pickerKind === "model" ? (
-              <ChatInputModel />
+              <ChatInputModel hasStartedConversation={hasStartedConversation} />
             ) : (
               <ChatInputLlmProfilePicker
                 onAddProfileToConversation={

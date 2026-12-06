@@ -186,6 +186,8 @@ export interface DirectConversationInfo {
   parent_conversation_id?: string | null;
 }
 
+export const CONVERSATION_TITLE_PROMPT = `Summarize the user's task as a concise, descriptive conversation title in the same language as the user. Use one to three words. Capture the task's meaning. Do not copy or truncate the opening words. Return only the title.\n\n{conversation_content}`;
+
 // Falls back to the same default the code agent uses when the user has not
 // configured `conversation_settings.max_iterations` (see buildConfiguredConversationSettings).
 const DEFAULT_MAX_ITERATIONS = 500;
@@ -1108,6 +1110,7 @@ type StartConversationPayloadBase = Record<string, unknown> & {
   max_iterations: number;
   stuck_detection: true;
   autotitle: boolean;
+  prompt?: string;
   title_llm_profile?: string;
   worktree: boolean;
   secrets_encrypted?: true;
@@ -1311,7 +1314,14 @@ export function buildStartConversationRequest(
       getConversationConfirmationPolicy(conversationSettings),
     max_iterations: resolveMaxIterations(conversationSettings.max_iterations),
     stuck_detection: true,
-    autotitle: true,
+    // ACP agents own their model outside the server's LLM abstraction. Unless
+    // a dedicated title profile exists, enabling autotitle can only fall back
+    // to slicing the user's prompt, which looks generated but is not.
+    autotitle:
+      options.agentProfileKind !== "acp" || Boolean(options.titleLlmProfile),
+    ...(options.agentProfileKind !== "acp" || options.titleLlmProfile
+      ? { prompt: CONVERSATION_TITLE_PROMPT }
+      : {}),
     ...(options.titleLlmProfile
       ? { title_llm_profile: options.titleLlmProfile }
       : {}),

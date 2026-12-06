@@ -43,11 +43,19 @@ export interface ChatInputModelState {
   agentDefaultEffortLabel: string | null;
   showAcpPicker: boolean;
   switchConversationId: string | null;
+  /** Whether a picker change is saved to the active profile for later launches. */
+  persistsForNewSessions: boolean;
   destinationPath: AcpModelContext["destinationPath"];
   destinationLabel: string;
 }
 
-export function useChatInputModelState(): ChatInputModelState {
+interface UseChatInputModelStateOptions {
+  hasStartedConversation?: boolean;
+}
+
+export function useChatInputModelState({
+  hasStartedConversation,
+}: UseChatInputModelStateOptions = {}): ChatInputModelState {
   const { t } = useTranslation("openhands");
   const { data: conversation } = useActiveConversation();
   const { data: settings } = useSettings();
@@ -169,8 +177,10 @@ export function useChatInputModelState(): ChatInputModelState {
   // A home-page pick persists into the active ACP profile, which on cloud is
   // org-owned — hide the selectable rows from members who'd only get a 403.
   // Conversation-scoped switches (blank or started) stay member-allowed.
+  const persistsForNewSessions =
+    isHomeAcp || (isActiveAcpConversation && hasStartedConversation === false);
   const canPersistHomeAcpModel =
-    !isHomeAcp || backend.kind !== "cloud" || canManageOrgProfiles;
+    !persistsForNewSessions || backend.kind !== "cloud" || canManageOrgProfiles;
   const showAcpPicker =
     isAcpContext && availableAcpModels.length > 0 && canPersistHomeAcpModel;
   let agentDefaultLabel: string | null = null;
@@ -185,9 +195,13 @@ export function useChatInputModelState(): ChatInputModelState {
         })
       : t(I18nKey.SETTINGS$AGENT_MODEL_AGENT_DEFAULT);
   }
-  const switchConversationId = isActiveAcpConversation
-    ? (conversationId ?? null)
-    : null;
+  // A newly-created conversation has an id before the first user message.
+  // Treat that blank state like the launcher so model/effort choices update
+  // the active ACP profile and therefore carry into future conversations.
+  const switchConversationId =
+    isActiveAcpConversation && !persistsForNewSessions
+      ? (conversationId ?? null)
+      : null;
 
   return {
     isAcpContext,
@@ -201,6 +215,7 @@ export function useChatInputModelState(): ChatInputModelState {
     agentDefaultEffortLabel,
     showAcpPicker,
     switchConversationId,
+    persistsForNewSessions,
     destinationPath,
     destinationLabel,
   };

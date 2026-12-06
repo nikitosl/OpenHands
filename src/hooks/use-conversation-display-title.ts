@@ -29,6 +29,11 @@ import {
 
 const OPTIMISTIC_TITLE_TIMEOUT_MS = 8000;
 
+function isConciseGeneratedTitle(title: string | null | undefined): boolean {
+  const words = title?.trim().split(/\s+/u).filter(Boolean) ?? [];
+  return words.length > 0 && words.length <= 3;
+}
+
 function useCachedQuery<T>(queryKey: QueryKey) {
   const client = useQueryClient();
   const queryHash = hashKey(queryKey);
@@ -155,12 +160,6 @@ export function useConversationDisplayTitleState() {
         (!isPlaceholderConversationTitle(fallback, realId ?? "")
           ? fallback
           : undefined);
-      const prompt =
-        launch?.message ||
-        activeTask?.request.initial_message?.content
-          .filter((content) => content.type === "text")
-          .map((content) => content.text)
-          .join(" ");
       const conversation = candidates[0]?.conversation;
       const generation =
         conversation?.title_generation?.status === "pending"
@@ -181,14 +180,24 @@ export function useConversationDisplayTitleState() {
           Date.now() < Date.parse(generation.deadline_at)) ||
         optimisticPending
       );
+      const generatedTitle =
+        generation?.status === "generated" &&
+        isConciseGeneratedTitle(generation.title)
+          ? generation.title.trim()
+          : undefined;
+      const generationFailed =
+        generation?.status === "fallback" ||
+        (generation?.status === "pending" && !pending) ||
+        (generation?.status === "generated" && !generatedTitle);
       const title = pending
         ? t(I18nKey.SIDEBAR$NEW_CHAT)
-        : generation?.title?.trim() ||
-          serverTitle?.trim() ||
-          activeTask?.request.title?.trim() ||
-          prompt?.trim().replace(/\s+/g, " ") ||
-          fallback?.trim() ||
-          t(I18nKey.SIDEBAR$NEW_CHAT);
+        : generationFailed
+          ? t(I18nKey.SIDEBAR$NEW_CHAT)
+          : generatedTitle ||
+            serverTitle?.trim() ||
+            activeTask?.request.title?.trim() ||
+            fallback?.trim() ||
+            t(I18nKey.SIDEBAR$NEW_CHAT);
       return { title, pending };
     },
     [

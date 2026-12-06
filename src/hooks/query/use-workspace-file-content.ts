@@ -139,7 +139,14 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
  * Pass a falsy `relativePath` to disable the query (e.g. when no file is
  * selected yet).
  */
-export function useWorkspaceFileContent(relativePath: string | null) {
+interface WorkspaceFileContentQueryOptions {
+  refetchInterval?: number | false;
+}
+
+export function useWorkspaceFileContent(
+  relativePath: string | null,
+  options: WorkspaceFileContentQueryOptions = {},
+) {
   const { data: conversation } = useActiveConversation();
   const runtimeIsReady = useRuntimeIsReady({ allowAgentError: true });
   const { data: workspaceSession } = useWorkspaceSession();
@@ -306,6 +313,7 @@ export function useWorkspaceFileContent(relativePath: string | null) {
         mimeType,
       };
     },
+    refetchInterval: options.refetchInterval,
     enabled:
       runtimeIsReady &&
       !!conversationId &&

@@ -205,8 +205,14 @@ export function ChatInputModelMenuContent({
   );
 }
 
-export function ChatInputModel() {
-  const model = useChatInputModelState();
+interface ChatInputModelProps {
+  hasStartedConversation?: boolean;
+}
+
+export function ChatInputModel({
+  hasStartedConversation,
+}: ChatInputModelProps) {
+  const model = useChatInputModelState({ hasStartedConversation });
   const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const popoverRef = useClickOutsideElement<HTMLUListElement>(

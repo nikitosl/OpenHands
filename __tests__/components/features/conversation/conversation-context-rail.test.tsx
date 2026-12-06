@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
   ContextRail,
+  PlanRailContent,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
 
@@ -56,5 +57,44 @@ describe("ContextRail", () => {
       within(rail).getAllByTestId(/context-rail-block-/)[0],
     ).toHaveAttribute("data-block-id", "backlog");
     expect(screen.queryByTestId("context-rail-drag-grip")).toBeNull();
+  });
+});
+
+describe("PlanRailContent", () => {
+  it("keeps live progress visible next to the durable handoff", () => {
+    render(
+      <PlanRailContent
+        livePlan="# Live plan\n\nRunning the full test suite"
+        handoffText="# Handoff\n\nNext: verify Mono"
+        handoffPath=".agent/tasks/fix/handoff.md"
+        running
+        updatedAt={Date.now() - 8_000}
+      />,
+    );
+
+    expect(screen.getByTestId("plan-live-content")).toHaveTextContent(
+      "Running the full test suite",
+    );
+    expect(screen.getByTestId("plan-handoff-content")).toHaveTextContent(
+      "Next: verify Mono",
+    );
+    expect(screen.getByTestId("plan-freshness")).toBeVisible();
+  });
+
+  it("shows the handoff alone when no live planning stream exists", () => {
+    render(
+      <PlanRailContent
+        livePlan={null}
+        handoffText="# Handoff\n\nCurrent state"
+        handoffPath=".agent/tasks/fix/handoff.md"
+        running={false}
+        updatedAt={Date.now()}
+      />,
+    );
+
+    expect(screen.queryByTestId("plan-live-content")).not.toBeInTheDocument();
+    expect(screen.getByTestId("plan-handoff-content")).toHaveTextContent(
+      "Current state",
+    );
   });
 });

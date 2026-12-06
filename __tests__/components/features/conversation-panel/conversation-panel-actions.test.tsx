@@ -176,9 +176,9 @@ describe("ConversationPanel conversation actions", () => {
       expect(
         screen.getByTestId("conversation-status-error"),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText("Investigate the startup indicator"),
-      ).not.toHaveAttribute("aria-busy");
+      expect(screen.getByText("SIDEBAR$NEW_CHAT")).not.toHaveAttribute(
+        "aria-busy",
+      );
     } finally {
       act(() => useConversationLaunchStore.getState().remove(id));
     }
