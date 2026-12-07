@@ -62,4 +62,19 @@ describe("ConversationAttentionDot", () => {
 
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("shows a running session that waits for an answer as needing attention", () => {
+    render(
+      <ConversationAttentionDot
+        conversationId="conv-1"
+        executionStatus={ExecutionStatus.RUNNING}
+        waitingForAnswer
+        updatedAt={UPDATED_AT}
+      />,
+    );
+
+    expect(
+      screen.getByTestId("conversation-attention-attention"),
+    ).toHaveClass("bg-attention-dot");
+  });
 });

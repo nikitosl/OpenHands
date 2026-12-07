@@ -177,6 +177,7 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
           lastUpdatedAt={conversation.updated_at}
           createdAt={conversation.created_at}
           executionStatus={conversation.execution_status}
+          waitingForAnswer={conversation.waiting_for_answer}
           sandboxStatus={conversation.sandbox_status}
           conversationId={conversation.id}
           contextMenuOpen={contextMenuOpen}

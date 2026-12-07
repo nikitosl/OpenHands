@@ -184,6 +184,8 @@ export interface DirectConversationInfo {
    * (Cloud excludes child conversations from the list server-side).
    */
   parent_conversation_id?: string | null;
+  /** An ACP agent's question waits for the person's answer (forked SDK). */
+  waiting_for_answer?: boolean;
 }
 
 export const CONVERSATION_TITLE_PROMPT = `Summarize the user's task as a concise, descriptive conversation title in the same language as the user. Use one to three words. Capture the task's meaning. Do not copy or truncate the opening words. Return only the title.\n\n{conversation_content}`;
@@ -528,6 +530,7 @@ export function toAppConversation(
     public: false,
     sub_conversation_ids: info.sub_conversation_ids ?? [],
     parent_conversation_id: info.parent_conversation_id ?? null,
+    waiting_for_answer: info.waiting_for_answer === true,
   };
 }
 

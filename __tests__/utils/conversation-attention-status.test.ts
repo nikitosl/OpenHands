@@ -30,6 +30,18 @@ describe("conversation attention status", () => {
     ).toBe(expected);
   });
 
+  it("asks for attention while a running session waits for an answer", () => {
+    expect(
+      getConversationAttentionStatus(
+        {
+          ...conversation("conv-1", ExecutionStatus.RUNNING),
+          waiting_for_answer: true,
+        },
+        {},
+      ),
+    ).toBe("attention");
+  });
+
   it("removes the unread marker after a finished session is read", () => {
     expect(
       getConversationAttentionStatus(

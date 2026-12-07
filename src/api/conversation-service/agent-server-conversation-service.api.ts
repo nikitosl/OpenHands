@@ -528,6 +528,7 @@ function requireDirectConversationInfo(item: unknown): DirectConversationInfo {
       item.sub_conversation_ids,
     ),
     parent_conversation_id: stringOrNull(item.parent_conversation_id),
+    waiting_for_answer: item.waiting_for_answer === true,
     // SDK-runtime ACP model fields (populated when the agent-server supports
     // ``ConversationInfo.current_model_*``). Consumed by the conversation
     // adapter to drive the per-card chip's model text. Older agent-servers

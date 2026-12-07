@@ -11,6 +11,7 @@ import type { ExecutionStatus } from "#/types/agent-server/core/base/common";
 interface ConversationAttentionDotProps {
   conversationId: string;
   executionStatus: ExecutionStatus | null | undefined;
+  waitingForAnswer?: boolean;
   updatedAt: string;
   isActive?: boolean;
 }
@@ -18,6 +19,7 @@ interface ConversationAttentionDotProps {
 export function ConversationAttentionDot({
   conversationId,
   executionStatus,
+  waitingForAnswer,
   updatedAt,
   isActive = false,
 }: ConversationAttentionDotProps) {
@@ -37,6 +39,7 @@ export function ConversationAttentionDot({
       id: conversationId,
       execution_status: executionStatus ?? null,
       updated_at: updatedAt,
+      waiting_for_answer: waitingForAnswer,
     },
     effectiveSeenUpdates,
   );
