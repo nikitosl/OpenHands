@@ -16,13 +16,13 @@ describe("ConversationAttentionDot", () => {
     [
       ExecutionStatus.IDLE,
       "attention",
-      "bg-warning",
+      "bg-attention-dot",
       I18nKey.PROJECTS$GROUP_NEEDS_YOU,
     ],
     [
       ExecutionStatus.FINISHED,
       "unread",
-      "bg-status-success",
+      "bg-unread-dot",
       I18nKey.CONVERSATION_PANEL$STATUS_UNREAD,
     ],
     [ExecutionStatus.RUNNING, "working", "bg-contrast", I18nKey.COMMON$WORKING],

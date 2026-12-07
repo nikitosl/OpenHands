@@ -340,6 +340,16 @@ describe("ChatInterface - Empty state", () => {
 
     expect(screen.queryByTestId("chat-suggestions")).not.toBeInTheDocument();
   });
+
+  it("lets composer menus open above the composer frame", () => {
+    renderChatInterfaceWithRouter();
+
+    // Pickers such as the agent profile menu open upward out of the frame;
+    // clipping the frame would cut them off at its top edge.
+    expect(screen.getByTestId("interactive-chat-box")).not.toHaveClass(
+      "overflow-hidden",
+    );
+  });
 });
 
 describe("ChatInterface - Scroll-up loads older events", () => {

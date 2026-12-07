@@ -104,7 +104,7 @@ export function InteractiveChatBox({
   return (
     <div
       data-testid="interactive-chat-box"
-      className="overflow-hidden rounded-md border border-border bg-surface"
+      className="rounded-md border border-border bg-surface"
     >
       <CustomChatInput
         disabled={isDisabled}
@@ -117,7 +117,7 @@ export function InteractiveChatBox({
       />
       {showGitControlBar ? (
         <div
-          className="border-t border-border bg-surface-raised px-3 py-2"
+          className="rounded-b-md border-t border-border bg-surface-raised px-3 py-2"
           data-testid="chat-git-control-bar"
         >
           <GitControlBar onSuggestionsClick={handleSuggestionsClick} />
