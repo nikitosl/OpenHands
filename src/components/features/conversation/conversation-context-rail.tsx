@@ -2,36 +2,39 @@ import {
   useCallback,
   useMemo,
   useState,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import {
-  Check,
   ChevronDown,
+  Circle,
+  CircleCheck,
+  CircleDot,
   CircleGauge,
   FileText,
   Globe2,
   ListTodo,
-  Minus,
   Plug,
-  ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useBacklog } from "#/hooks/query/use-backlog";
-import { useSettings } from "#/hooks/query/use-settings";
+import { useGlobalInstructions } from "#/hooks/query/use-global-instructions";
+import { useMcpGateway } from "#/hooks/query/use-mcp-gateway";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
 import { useWorkspaceFileContent } from "#/hooks/query/use-workspace-file-content";
-import { useWorkspaceFiles } from "#/hooks/query/use-workspace-files";
-import { useAgentState } from "#/hooks/use-agent-state";
 import { I18nKey } from "#/i18n/declaration";
-import { useConversationStore } from "#/stores/conversation-store";
-import { AgentState } from "#/types/agent-state";
-import { formatRelativeTime } from "#/utils/format-relative-time";
-import { getMcpServerEnabled } from "#/utils/mcp-config";
+import { useEventStore } from "#/stores/use-event-store";
+import type { ACPPlanEntry } from "#/types/agent-server/core/events/acp-plan-event";
+import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
+import { getSessionPlan } from "#/utils/session-plan";
 import { cn } from "#/utils/utils";
+import { BACKLOG_SMALL_BUTTON_CLASSNAME } from "./conversation-backlog-panel";
+import { ConversationBacklogRail } from "./conversation-backlog-rail";
 
 export interface ContextRailBlock {
   id: string;
@@ -191,109 +194,200 @@ function TextSource({ text }: { text: string | null | undefined }) {
   );
 }
 
-interface PlanRailContentProps {
-  livePlan: string | null | undefined;
-  handoffText: string | null | undefined;
-  handoffPath: string | null;
-  running: boolean;
-  updatedAt: number;
-}
+const PLAN_STATUS_ICON = {
+  completed: <CircleCheck className="size-4 text-content" aria-hidden />,
+  in_progress: <CircleDot className="size-4 text-content" aria-hidden />,
+  pending: <Circle className="size-4 text-muted" aria-hidden />,
+} as const;
 
-export function PlanRailContent({
-  livePlan,
-  handoffText,
-  handoffPath,
-  running,
-  updatedAt,
-}: PlanRailContentProps) {
-  const { t, i18n } = useTranslation("openhands");
-  const trimmedLivePlan = livePlan?.trim();
-  const trimmedHandoff = handoffText?.trim();
-  const showLivePlan =
-    Boolean(trimmedLivePlan) && trimmedLivePlan !== trimmedHandoff;
-  const freshness = updatedAt
-    ? formatRelativeTime(new Date(updatedAt).toISOString(), i18n.language, t)
-    : null;
-
+export function PlanChecklist({ entries }: { entries: ACPPlanEntry[] }) {
+  const { t } = useTranslation("openhands");
+  if (entries.length === 0) {
+    return (
+      <p className="text-xs text-muted">{t(I18nKey.CONVERSATION$PLAN_EMPTY)}</p>
+    );
+  }
+  const done = entries.filter((entry) => entry.status === "completed").length;
   return (
-    <div className="space-y-3">
-      {(running || freshness) && (
-        <div className="flex items-center justify-between gap-2 text-3xs text-muted">
-          {running ? (
-            <span className="flex items-center gap-1.5 font-semibold uppercase tracking-widest text-content">
-              <span className="size-1.5 rounded-full bg-success" aria-hidden />
-              {t(I18nKey.COMMON$WORKING)}
-            </span>
-          ) : (
-            <span />
-          )}
-          {freshness ? (
-            <time
-              data-testid="plan-freshness"
-              dateTime={new Date(updatedAt).toISOString()}
-            >
-              {freshness}
-            </time>
-          ) : null}
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface">
+          <div
+            className="h-full w-(--plan-done-width) rounded-full bg-content"
+            style={
+              {
+                "--plan-done-width": `${(done / entries.length) * 100}%`,
+              } as CSSProperties
+            }
+          />
         </div>
-      )}
-      {showLivePlan ? (
-        <div
-          data-testid="plan-live-content"
-          className="rounded-md bg-surface px-2.5 py-2"
+        <span
+          data-testid="plan-progress"
+          className="shrink-0 text-3xs text-muted"
         >
-          <TextSource text={livePlan} />
-        </div>
-      ) : null}
-      <div
-        data-testid="plan-handoff-content"
-        className={cn(showLivePlan && "border-t border-border-subtle pt-3")}
-      >
-        {handoffPath ? (
-          <p className="mb-2 break-all text-3xs uppercase tracking-wider text-muted">
-            {handoffPath}
-          </p>
-        ) : null}
-        <TextSource text={handoffText ?? livePlan} />
+          {t(I18nKey.CONVERSATION$PLAN_PROGRESS, {
+            done,
+            total: entries.length,
+          })}
+        </span>
       </div>
+      <ul className="space-y-1.5">
+        {entries.map((entry, index) => (
+          <li
+            // Entries have no id; the agent resends the whole list each time.
+            key={index}
+            data-testid={`plan-entry-${index}`}
+            data-status={entry.status}
+            className="flex items-start gap-2 text-xs"
+          >
+            <span className="mt-px shrink-0">
+              {PLAN_STATUS_ICON[entry.status] ?? PLAN_STATUS_ICON.pending}
+            </span>
+            <span
+              className={cn(
+                entry.status === "completed" && "text-muted line-through",
+                entry.status === "in_progress" && "font-semibold text-content",
+              )}
+            >
+              {entry.content}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-function firstMeaningfulLine(
-  text: string | null | undefined,
-): string | undefined {
-  return text
-    ?.split("\n")
-    .map((line) => line.replace(/^#+\s*/, "").trim())
-    .find(Boolean);
+const MCP_STATUS_LABEL: Record<McpGatewayStatus, I18nKey> = {
+  connected: I18nKey.CONVERSATION$MCP_STATUS_CONNECTED,
+  expired: I18nKey.CONVERSATION$MCP_STATUS_EXPIRED,
+  login_required: I18nKey.CONVERSATION$MCP_STATUS_LOGIN_REQUIRED,
+  unreachable: I18nKey.CONVERSATION$MCP_STATUS_UNREACHABLE,
+  local: I18nKey.CONVERSATION$MCP_STATUS_LOCAL,
+};
+
+const MCP_STATUS_DOT: Record<McpGatewayStatus, string> = {
+  connected: "bg-green-500",
+  expired: "bg-green-500/50",
+  login_required: "bg-yellow-400",
+  unreachable: "bg-red-500",
+  local: "bg-muted",
+};
+
+interface McpGatewayListProps {
+  servers: McpGatewayServer[];
+  isLoading: boolean;
+  reconnecting: string | null;
+  onReconnect: (name: string) => void;
+  onCheckAll: () => void;
+}
+
+export function McpGatewayList({
+  servers,
+  isLoading,
+  reconnecting,
+  onReconnect,
+  onCheckAll,
+}: McpGatewayListProps) {
+  const { t } = useTranslation("openhands");
+  if (servers.length === 0 && !isLoading) {
+    return <p className="text-xs text-muted">{t(I18nKey.COMMON$NO_RESULTS)}</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1.5">
+        {servers.map((server) => (
+          <li
+            key={server.name}
+            data-testid={`mcp-server-${server.name}`}
+            data-status={server.status}
+            className="flex items-center gap-2 text-xs"
+          >
+            <span
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                MCP_STATUS_DOT[server.status],
+              )}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-medium text-content">{server.name}</span>
+              <span className="text-muted">
+                {" · "}
+                {t(MCP_STATUS_LABEL[server.status])}
+              </span>
+            </span>
+            {server.status !== "local" ? (
+              <button
+                type="button"
+                className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+                disabled={reconnecting !== null}
+                onClick={() => onReconnect(server.name)}
+                aria-label={`${t(I18nKey.CONVERSATION$MCP_RECONNECT)} ${server.name}`}
+              >
+                <RefreshCw
+                  className={cn(
+                    "size-3",
+                    reconnecting === server.name && "animate-spin",
+                  )}
+                  aria-hidden
+                />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+        disabled={isLoading}
+        onClick={onCheckAll}
+      >
+        <RefreshCw
+          className={cn("size-3", isLoading && "animate-spin")}
+          aria-hidden
+        />
+        {t(I18nKey.CONVERSATION$MCP_CHECK_ALL)}
+      </button>
+    </div>
+  );
+}
+
+export function GlobalInstructionsContent({
+  path,
+  text,
+}: {
+  path: string | null;
+  text: string | null;
+}) {
+  const { t } = useTranslation("openhands");
+  if (!path) {
+    return (
+      <p className="text-xs text-muted">
+        {t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS_UNSUPPORTED)}
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <p className="break-all font-mono text-3xs text-muted">{path}</p>
+      {text === null ? (
+        <p className="text-xs text-muted">
+          {t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS_MISSING)}
+        </p>
+      ) : (
+        <TextSource text={text} />
+      )}
+    </div>
+  );
 }
 
 export function ConversationContextRail() {
   const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
-  const { data: settings } = useSettings();
-  const { curAgentState } = useAgentState();
-  const planContent = useConversationStore((state) => state.planContent);
-  const running =
-    curAgentState === AgentState.RUNNING ||
-    curAgentState === AgentState.LOADING;
-  const workspaceFiles = useWorkspaceFiles();
-  const handoffPath = useMemo(
-    () =>
-      workspaceFiles.data
-        ?.filter((path) => /^\.agent\/tasks\/[^/]+\/handoff\.md$/.test(path))
-        .sort()
-        .at(-1) ?? null,
-    [workspaceFiles.data],
-  );
-  const handoff = useWorkspaceFileContent(handoffPath, {
-    // Agent shell commands do not increment the workspace mutation counter.
-    // Poll the small durable task file only while work is active so milestone
-    // updates appear without a manual Files refresh.
-    refetchInterval: running && handoffPath ? 2_000 : false,
-  });
+  const events = useEventStore((state) => state.events);
+  const plan = useMemo(() => getSessionPlan(events), [events]);
   const projectInstructions = useWorkspaceFileContent("AGENTS.md");
   const workingDir =
     backend.kind === "cloud"
@@ -303,31 +397,16 @@ export function ConversationContextRail() {
         null;
   const backlog = useBacklog(workingDir, { poll: true });
   const limits = useSubscriptionLimits();
+  const mcp = useMcpGateway();
+  const globalInstructions = useGlobalInstructions();
 
-  const agentSettings = settings?.agent_settings ?? {};
-  const persona =
-    typeof agentSettings.persona === "string" ? agentSettings.persona : null;
-  const systemMessageSuffix =
-    typeof agentSettings.system_message_suffix === "string"
-      ? agentSettings.system_message_suffix
-      : null;
-  const globalInstructions = [persona, systemMessageSuffix]
-    .filter((value): value is string => Boolean(value?.trim()))
-    .join("\n\n");
-
-  const mcpServers = Object.entries(settings?.mcp_config ?? {}).filter(
-    ([, server]) => getMcpServerEnabled(server) !== false,
-  );
   const openBacklog =
     backlog.query.data?.filter((item) => item.stage !== "done") ?? [];
-  const handoffText = handoff.data?.text;
-  const runLabel = t(
-    running
-      ? I18nKey.COMMON$WORKING
-      : curAgentState === AgentState.PAUSED
-        ? I18nKey.COMMON$PAUSED
-        : I18nKey.COMMON$FINISHED,
-  );
+  const planDone = plan.filter((entry) => entry.status === "completed").length;
+  const planCurrent = plan.find((entry) => entry.status === "in_progress");
+  const mcpConnected = mcp.servers.filter(
+    (server) => server.status === "connected" || server.status === "expired",
+  ).length;
   const highestLimit = limits.data
     ?.flatMap((provider) => provider.windows)
     .reduce<number | null>(
@@ -342,19 +421,18 @@ export function ConversationContextRail() {
         icon: <ListTodo aria-hidden />,
         title: t(I18nKey.COMMON$PLAN),
         summary:
-          firstMeaningfulLine(planContent) ??
-          firstMeaningfulLine(handoffText) ??
-          handoffPath ??
-          undefined,
-        content: (
-          <PlanRailContent
-            livePlan={planContent}
-            handoffText={handoffText}
-            handoffPath={handoffPath}
-            running={running}
-            updatedAt={handoff.dataUpdatedAt}
-          />
-        ),
+          plan.length === 0
+            ? t(I18nKey.CONVERSATION$PLAN_EMPTY_SUMMARY)
+            : [
+                t(I18nKey.CONVERSATION$PLAN_PROGRESS, {
+                  done: planDone,
+                  total: plan.length,
+                }),
+                planCurrent?.content,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+        content: <PlanChecklist entries={plan} />,
         defaultOpen: true,
       },
       {
@@ -362,71 +440,43 @@ export function ConversationContextRail() {
         icon: <ListTodo aria-hidden />,
         title: t(I18nKey.CONVERSATION$BACKLOG),
         summary: String(openBacklog.length),
-        content:
-          openBacklog.length > 0 ? (
-            <ul className="space-y-2">
-              {openBacklog.slice(0, 6).map((item) => (
-                <li key={item.id} className="text-xs text-content">
-                  {item.title}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-muted">{t(I18nKey.COMMON$NO_RESULTS)}</p>
-          ),
-      },
-      {
-        id: "run",
-        icon: <ShieldCheck aria-hidden />,
-        title: t(I18nKey.CONVERSATION$RUN_AND_SAFETY),
-        summary: runLabel,
-        content: (
-          <dl className="grid gap-2 text-xs">
-            <div className="flex justify-between gap-3">
-              <dt>{t(I18nKey.COMMON$STATUS)}</dt>
-              <dd>{runLabel}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>{t(I18nKey.COMMON$CONFIRMATION_MODE_ENABLED)}</dt>
-              <dd>
-                {settings?.confirmation_mode ? (
-                  <Check className="size-4" aria-hidden />
-                ) : (
-                  <Minus className="size-4" aria-hidden />
-                )}
-              </dd>
-            </div>
-          </dl>
+        content: workingDir ? (
+          <ConversationBacklogRail workingDir={workingDir} backlog={backlog} />
+        ) : (
+          <p className="text-xs text-muted">{t(I18nKey.COMMON$NO_RESULTS)}</p>
         ),
       },
       {
         id: "mcp",
         icon: <Plug aria-hidden />,
         title: t(I18nKey.SETTINGS$AGENT_PROFILE_MCP),
-        summary: String(mcpServers.length),
-        content:
-          mcpServers.length > 0 ? (
-            <ul className="space-y-2">
-              {mcpServers.map(([name]) => (
-                <li key={name} className="flex items-center gap-2 text-xs">
-                  <span
-                    className="size-2 rounded-full bg-success"
-                    aria-hidden
-                  />
-                  <span className="truncate">{name}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-muted">{t(I18nKey.COMMON$NO_RESULTS)}</p>
-          ),
+        summary: mcp.servers.length
+          ? t(I18nKey.CONVERSATION$MCP_SUMMARY, {
+              connected: mcpConnected,
+              total: mcp.servers.length,
+            })
+          : undefined,
+        content: (
+          <McpGatewayList
+            servers={mcp.servers}
+            isLoading={mcp.isLoading}
+            reconnecting={mcp.reconnecting}
+            onReconnect={mcp.reconnect}
+            onCheckAll={mcp.checkAll}
+          />
+        ),
       },
       {
         id: "global",
         icon: <Globe2 aria-hidden />,
         title: t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS),
-        summary: firstMeaningfulLine(globalInstructions),
-        content: <TextSource text={globalInstructions} />,
+        summary: globalInstructions.path ?? undefined,
+        content: (
+          <GlobalInstructionsContent
+            path={globalInstructions.path}
+            text={globalInstructions.text}
+          />
+        ),
       },
       {
         id: "local",
@@ -466,17 +516,20 @@ export function ConversationContextRail() {
       },
     ],
     [
-      globalInstructions,
-      handoffPath,
-      handoffText,
+      backlog,
+      globalInstructions.path,
+      globalInstructions.text,
       highestLimit,
       limits.data,
-      mcpServers,
+      mcp,
+      mcpConnected,
       openBacklog,
+      plan,
+      planCurrent?.content,
+      planDone,
       projectInstructions.data?.text,
-      runLabel,
-      settings?.confirmation_mode,
       t,
+      workingDir,
     ],
   );
 

@@ -41,6 +41,7 @@ import {
 } from "./core/events/conversation-state-event";
 import { HookExecutionEvent } from "./core/events/hook-execution-event";
 import { ACPToolCallEvent } from "./core/events/acp-tool-call-event";
+import { ACPPlanEvent } from "./core/events/acp-plan-event";
 import {
   ACPElicitationRequestEvent,
   ACPElicitationResponseEvent,
@@ -318,6 +319,10 @@ export const isACPToolCallEvent = (
   event: OpenHandsEvent,
 ): event is ACPToolCallEvent =>
   "kind" in event && event.kind === "ACPToolCallEvent";
+
+/** The plan an ACP agent keeps for the session. */
+export const isACPPlanEvent = (event: OpenHandsEvent): event is ACPPlanEvent =>
+  "kind" in event && event.kind === "ACPPlanEvent";
 
 /** An ACP agent's question to the person (a form elicitation). */
 export const isACPElicitationRequestEvent = (

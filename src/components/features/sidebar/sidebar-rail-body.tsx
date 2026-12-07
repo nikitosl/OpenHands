@@ -165,16 +165,6 @@ export function SidebarRailBody({
               logoClassName="max-w-none"
               className={cn(SIDEBAR_ICON_SLOT_CLASS, "overflow-visible")}
             />
-            {!collapsed ? (
-              <div className="ml-2 min-w-0 leading-tight">
-                <span className="block truncate text-base font-semibold text-content">
-                  {t(I18nKey.SETTINGS$AGENT_TYPE_OPENHANDS)}
-                </span>
-                <span className="block truncate text-xs text-muted">
-                  {t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE)}
-                </span>
-              </div>
-            ) : null}
           </div>
           {collapsed && showCollapseToggle ? (
             <button

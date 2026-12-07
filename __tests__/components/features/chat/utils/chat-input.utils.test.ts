@@ -6,6 +6,8 @@ import {
   ensureCursorVisible,
   focusContentEditableAtEnd,
   getClipboardFiles,
+  getLineBeforeCaret,
+  getListContinuation,
   getTextContent,
   insertTextAtCaret,
   isContentEmpty,
@@ -381,5 +383,64 @@ describe("replaceTextContent", () => {
     expect(onInput).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(element);
     expect(window.getSelection()!.getRangeAt(0).collapsed).toBe(true);
+  });
+});
+
+describe("getListContinuation", () => {
+  it.each([
+    ["1. Header", "2. "],
+    ["  9) nested", "  10) "],
+    ["- item", "- "],
+    ["* item", "* "],
+    ["• item", "• "],
+  ])("continues %j with %j", (line, marker) => {
+    expect(getListContinuation(line)).toEqual({ action: "continue", marker });
+  });
+
+  it.each([
+    ["2. ", 3],
+    ["- ", 2],
+    ["  • ", 4],
+  ])("ends the list on the empty item %j", (line, length) => {
+    expect(getListContinuation(line)).toEqual({ action: "end", length });
+  });
+
+  it.each(["plain text", "1.5 rate", "-dash", ""])(
+    "leaves %j alone",
+    (line) => {
+      expect(getListContinuation(line)).toBeNull();
+    },
+  );
+});
+
+describe("getLineBeforeCaret", () => {
+  const placeCaretAtEnd = (element: HTMLElement) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  };
+
+  it.each([
+    ["intro<br>1. first", "1. first"],
+    ["<div>intro</div><div>- item</div>", "- item"],
+    ["single line", "single line"],
+  ])("reads the caret line of %j", (html, line) => {
+    const element = document.createElement("div");
+    element.innerHTML = html;
+    document.body.appendChild(element);
+    placeCaretAtEnd(element);
+
+    expect(getLineBeforeCaret(element)).toBe(line);
+    element.remove();
+  });
+
+  it("returns null when the caret is outside the element", () => {
+    const element = document.createElement("div");
+    element.textContent = "1. first";
+    window.getSelection()?.removeAllRanges();
+
+    expect(getLineBeforeCaret(element)).toBeNull();
   });
 });

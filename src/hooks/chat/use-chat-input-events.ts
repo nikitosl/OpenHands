@@ -4,6 +4,8 @@ import {
   ensureCursorVisible,
   clearEmptyContent,
   getClipboardFiles,
+  getLineBeforeCaret,
+  getListContinuation,
 } from "#/components/features/chat/utils/chat-input.utils";
 
 /**
@@ -79,6 +81,25 @@ export const useChatInputEvents = (
         return;
       }
 
+      // On a list line Enter continues the list (or ends it on an empty
+      // item) instead of sending.
+      const line = chatInputRef.current
+        ? getLineBeforeCaret(chatInputRef.current)
+        : null;
+      const list = line === null ? null : getListContinuation(line);
+      if (list) {
+        e.preventDefault();
+        if (list.action === "continue") {
+          document.execCommand("insertLineBreak");
+          document.execCommand("insertText", false, list.marker);
+        } else {
+          for (let i = 0; i < list.length; i += 1) {
+            document.execCommand("delete");
+          }
+        }
+        return;
+      }
+
       // Submit on Enter for everything except phones/tablets (where Enter
       // inserts a newline and the user taps the send button). We gate on the
       // user agent rather than touch capability so a desktop OS with a
@@ -88,7 +109,7 @@ export const useChatInputEvents = (
         handleSubmit();
       }
     },
-    [checkIsContentEmpty, increaseHeightForEmptyContent],
+    [checkIsContentEmpty, increaseHeightForEmptyContent, chatInputRef],
   );
 
   // Handle blur events to ensure placeholder shows when empty

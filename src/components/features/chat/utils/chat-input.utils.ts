@@ -223,3 +223,59 @@ export const replaceTextContent = (
   element.dispatchEvent(new InputEvent("input", { bubbles: true }));
   focusContentEditableAtEnd(element);
 };
+
+export type ListContinuation =
+  { action: "continue"; marker: string } | { action: "end"; length: number };
+
+const LIST_ITEM_PATTERN = /^(\s*)(?:(\d+)([.)])|([-*•]))\s(.*)$/;
+
+/**
+ * Decide what Enter does on a list line: start the next item ("2. ", "- "),
+ * or, on an item with no text, remove its marker to end the list.
+ */
+export const getListContinuation = (line: string): ListContinuation | null => {
+  const match = LIST_ITEM_PATTERN.exec(line);
+  if (!match) {
+    return null;
+  }
+  const [, indent, number, separator, bullet, rest] = match;
+  if (!rest.trim()) {
+    return { action: "end", length: line.length };
+  }
+  const marker = bullet ?? `${Number(number) + 1}${separator}`;
+  return { action: "continue", marker: `${indent}${marker} ` };
+};
+
+/**
+ * Text of the line the caret is on, up to the caret. Line breaks in the
+ * contentEditable are `<br>` or block elements, which `Range.toString()`
+ * drops, so they are rebuilt here. Null when the caret is not in `element`.
+ */
+export const getLineBeforeCaret = (element: HTMLElement): string | null => {
+  const selection = window.getSelection();
+  if (
+    !selection ||
+    selection.rangeCount === 0 ||
+    !element.contains(selection.anchorNode)
+  ) {
+    return null;
+  }
+  const caret = selection.getRangeAt(0);
+  const before = document.createRange();
+  before.selectNodeContents(element);
+  before.setEnd(caret.startContainer, caret.startOffset);
+
+  let text = "";
+  const walker = document.createTreeWalker(
+    before.cloneContents(),
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  );
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? "";
+    } else if (node.nodeName === "BR" || node.nodeName === "DIV") {
+      text += "\n";
+    }
+  }
+  return text.slice(text.lastIndexOf("\n") + 1);
+};
