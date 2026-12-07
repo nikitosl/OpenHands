@@ -40,61 +40,13 @@ describe("RightPanelToggle", () => {
     useConversationStore.setState({
       selectedTab: "files",
       isRightPanelShown: true,
-      isContextPanelShown: true,
       hasRightPanelToggled: true,
     });
   });
 
-  it("should render the toggle button", () => {
+  it("renders nothing on desktop, where Context is a tab", () => {
     render(<RightPanelToggle />);
-    expect(screen.getByTestId("right-panel-toggle")).toBeInTheDocument();
-  });
-
-  it("should hide the panel when clicked while panel is open", async () => {
-    const user = userEvent.setup();
-
-    render(<RightPanelToggle />);
-
-    const button = screen.getByTestId("right-panel-toggle");
-    await user.click(button);
-
-    const storeState = useConversationStore.getState();
-    expect(storeState.isContextPanelShown).toBe(false);
-    expect(storeState.isRightPanelShown).toBe(true);
-  });
-
-  it("should show the panel when clicked while panel is hidden", async () => {
-    const user = userEvent.setup();
-
-    useConversationStore.setState({
-      isContextPanelShown: false,
-      hasRightPanelToggled: false,
-    });
-
-    render(<RightPanelToggle />);
-
-    const button = screen.getByTestId("right-panel-toggle");
-    await user.click(button);
-
-    const storeState = useConversationStore.getState();
-    expect(storeState.isContextPanelShown).toBe(true);
-  });
-
-  it("should have aria-pressed attribute reflecting panel state on desktop", () => {
-    const { unmount } = render(<RightPanelToggle />);
-    expect(screen.getByTestId("right-panel-toggle")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    unmount();
-
-    useConversationStore.setState({ isContextPanelShown: false });
-    render(<RightPanelToggle />);
-    expect(screen.getByTestId("right-panel-toggle")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(screen.queryByTestId("right-panel-toggle")).toBeNull();
   });
 
   it("navigates to the full-screen panel route on mobile", async () => {

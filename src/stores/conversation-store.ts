@@ -13,7 +13,8 @@ export type ConversationTab =
   | "planner"
   | "tasklist"
   | "usage"
-  | "project";
+  | "project"
+  | "context";
 
 export type ConversationMode = "code" | "plan";
 
@@ -34,7 +35,6 @@ export interface IMessageToSend {
 
 interface ConversationState {
   isRightPanelShown: boolean;
-  isContextPanelShown: boolean;
   isOverviewPanelShown: boolean;
   isOverviewPanelPeeked: boolean;
   selectedTab: ConversationTab | null;
@@ -62,7 +62,6 @@ interface ConversationState {
 
 interface ConversationActions {
   setIsRightPanelShown: (isRightPanelShown: boolean) => void;
-  setIsContextPanelShown: (isContextPanelShown: boolean) => void;
   setIsOverviewPanelShown: (isOverviewPanelShown: boolean) => void;
   setIsOverviewPanelPeeked: (isOverviewPanelPeeked: boolean) => void;
   setSelectedTab: (selectedTab: ConversationTab | null) => void;
@@ -138,7 +137,6 @@ export const useConversationStore = create<ConversationStore>()(
       // when they come back to the app and only want the panel back when
       // they themselves opened it during the current session.
       isRightPanelShown: false,
-      isContextPanelShown: true,
       isOverviewPanelShown: false,
       isOverviewPanelPeeked: false,
       selectedTab: "files" as ConversationTab,
@@ -163,9 +161,6 @@ export const useConversationStore = create<ConversationStore>()(
       // Actions
       setIsRightPanelShown: (isRightPanelShown) =>
         set({ isRightPanelShown }, false, "setIsRightPanelShown"),
-
-      setIsContextPanelShown: (isContextPanelShown) =>
-        set({ isContextPanelShown }, false, "setIsContextPanelShown"),
 
       setIsOverviewPanelShown: (isOverviewPanelShown) =>
         set(

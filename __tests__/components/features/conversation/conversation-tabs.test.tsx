@@ -273,6 +273,32 @@ describe("ConversationTabs localStorage behavior", () => {
       expect(storedState.rightPanelShown).toBe(false);
     });
 
+    it("opens Context on the first click and closes it on the second, like Files", async () => {
+      mockConversationId = REAL_CONVERSATION_ID;
+      const user = userEvent.setup();
+      seedConversationState(REAL_CONVERSATION_ID, { selectedTab: "files" });
+
+      render(<ConversationTabs variant="compact" />, {
+        wrapper: createWrapper(REAL_CONVERSATION_ID),
+      });
+
+      await user.click(screen.getByTestId("conversation-tab-context"));
+      expect(useConversationStore.getState()).toMatchObject({
+        selectedTab: "context",
+        isRightPanelShown: true,
+      });
+
+      await user.click(screen.getByTestId("conversation-tab-files"));
+      expect(useConversationStore.getState()).toMatchObject({
+        selectedTab: "files",
+        isRightPanelShown: true,
+      });
+
+      await user.click(screen.getByTestId("conversation-tab-context"));
+      await user.click(screen.getByTestId("conversation-tab-context"));
+      expect(useConversationStore.getState().isRightPanelShown).toBe(false);
+    });
+
     it("should switch to different tab when clicking another tab while panel is open", async () => {
       mockConversationId = REAL_CONVERSATION_ID;
       const user = userEvent.setup();
@@ -494,7 +520,7 @@ describe("ConversationTabs localStorage behavior", () => {
       ).toBeDisabled();
     });
 
-    it("keeps only Files and Terminal in the compact header", () => {
+    it("keeps only Files, Terminal, and Context in the compact header", () => {
       setActiveTabState("planner");
       useConversationStore.setState({
         planContent: "# Plan content",
@@ -507,6 +533,9 @@ describe("ConversationTabs localStorage behavior", () => {
       expect(screen.getByTestId("conversation-tab-files")).toBeInTheDocument();
       expect(
         screen.getByTestId("conversation-tab-terminal"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("conversation-tab-context"),
       ).toBeInTheDocument();
       expect(
         screen.queryByTestId("conversation-tab-planner"),
@@ -767,7 +796,7 @@ describe("ConversationTabs localStorage behavior", () => {
 
       // Wraps around the start of the strip.
       await user.keyboard("{ArrowLeft}{ArrowLeft}");
-      expect(screen.getByTestId("conversation-tab-usage")).toHaveFocus();
+      expect(screen.getByTestId("conversation-tab-context")).toHaveFocus();
     });
 
     it("keeps a later selected tab visible when the strip overflows", async () => {

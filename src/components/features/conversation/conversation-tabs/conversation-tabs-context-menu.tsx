@@ -16,6 +16,7 @@ import {
   Gauge,
   Globe,
   ListTodo,
+  LayoutList,
   SquareChevronRight,
 } from "lucide-react";
 import { LuFileDiff } from "react-icons/lu";
@@ -135,6 +136,11 @@ export function ConversationTabsContextMenu({
     },
     { tab: "browser", icon: Globe, i18nKey: I18nKey.COMMON$BROWSER },
     { tab: "usage", icon: Gauge, i18nKey: I18nKey.COMMON$USAGE },
+    {
+      tab: "context",
+      icon: LayoutList,
+      i18nKey: I18nKey.CONVERSATION$CONTEXT,
+    },
   ];
 
   const projectId = useConversationProjectId();

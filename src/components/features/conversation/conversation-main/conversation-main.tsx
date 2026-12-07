@@ -17,7 +17,6 @@ import { ChatInterfaceWrapper } from "./chat-interface-wrapper";
 import { ConversationTabContent } from "../conversation-tabs/conversation-tab-content/conversation-tab-content";
 import { ConversationNameWithStatus } from "../conversation-name-with-status";
 import { ConversationTabs } from "../conversation-tabs/conversation-tabs";
-import { ConversationContextRail } from "../conversation-context-rail";
 import { useConversationStore } from "#/stores/conversation-store";
 import { AUTOMATION_SETUP_SHOW_AGENT_EVENT } from "#/components/features/automations/setup/automation-setup-agent-request";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
@@ -105,12 +104,8 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
     enabled: isSidebarRailHidden && mobileNav !== null,
     onSwipe: () => mobileNav?.open(),
   });
-  const {
-    isRightPanelShown,
-    isContextPanelShown,
-    setHasRightPanelToggled,
-    setIsRightPanelShown,
-  } = useConversationStore();
+  const { isRightPanelShown, setHasRightPanelToggled, setIsRightPanelShown } =
+    useConversationStore();
   const [openedTabConversationId, setOpenedTabConversationId] = useState<
     string | null
   >(null);
@@ -412,16 +407,7 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
           </div>
         ) : null}
 
-        {!isMobile && !isAutomationSetupMode && isContextPanelShown ? (
-          <div
-            data-testid="conversation-context-panel"
-            className="conversation-context-width h-full shrink-0 overflow-hidden"
-          >
-            <ConversationContextRail />
-          </div>
-        ) : null}
-
-        {/* Workspace tools: fixed desktop drawer overlays the context rail. */}
+        {/* Workspace tools: fixed desktop drawer overlays the chat. */}
         {!isMobile && (
           <div
             data-testid="conversation-right-panel"
