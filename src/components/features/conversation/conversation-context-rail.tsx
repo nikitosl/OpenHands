@@ -115,7 +115,7 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
       aria-label={label}
       data-testid="conversation-context-rail"
       data-layout="mono"
-      className="flex h-full min-h-0 flex-col border-l border-border bg-canvas-base"
+      className="flex h-full min-h-0 flex-col bg-canvas-base"
     >
       <header className="flex h-18 min-h-18 items-center justify-between border-b border-border px-4">
         <div className="min-w-0">

@@ -131,10 +131,6 @@ vi.mock("#/components/features/conversation/right-panel-toggle", () => ({
   ),
 }));
 
-vi.mock("#/components/features/conversation/left-panel-toggle", () => ({
-  LeftPanelToggle: () => <div data-testid="left-panel-toggle" />,
-}));
-
 function renderSubject(onParentClick = vi.fn()) {
   const view = render(
     <div onClick={onParentClick}>
@@ -185,14 +181,10 @@ describe("conversation name status controls", () => {
     mocks.providers = [{ name: "provider-1" }];
   });
 
-  it("keeps only the left and right panel toggles in the central header", () => {
+  it("has no left panel toggle in the central header", () => {
     renderSubject();
 
-    const left = screen.getByTestId("left-panel-toggle");
-    const right = screen.getByTestId("right-panel-toggle");
-    expect(
-      left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.queryByTestId("left-panel-toggle")).toBeNull();
     expect(screen.queryByTestId("conversation-backlog-toggle")).toBeNull();
     expect(screen.queryByTestId("conversation-git-actions-toggle")).toBeNull();
   });

@@ -122,10 +122,9 @@ for (const viewport of [
       page,
       "/conversations/table-demo",
     );
-    const panelToggle = page.getByTestId("right-panel-toggle");
-    await expect(panelToggle).toBeVisible();
-    if ((await panelToggle.getAttribute("aria-pressed")) !== "true") {
-      await panelToggle.click();
+    const rightPanel = page.getByTestId("conversation-right-panel");
+    if (!(await rightPanel.getAttribute("class"))?.includes("translate-x-0")) {
+      await page.getByTestId("conversation-tab-files").click();
     }
 
     const modified = fileRow(page, "src/components/hello.tsx");
@@ -240,9 +239,8 @@ test("expanded phone-panel diff survives widening past the breakpoint", async ({
   // phone panel page, which disposes that editor.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page).toHaveURL(/\/conversations\/table-demo$/);
-  await expect(page.getByTestId("right-panel-toggle")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  await expect(page.getByTestId("conversation-right-panel")).toHaveClass(
+    /translate-x-0/,
   );
   // Let any debounced Monaco event from the disposed editor run.
   await page.evaluate(

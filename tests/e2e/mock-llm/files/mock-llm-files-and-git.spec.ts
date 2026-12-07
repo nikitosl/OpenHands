@@ -258,14 +258,8 @@ test.describe("files tab, conversation overview git, and browser tab", () => {
     await dismissAnalyticsModal(page);
     await waitForTestId(page, "chat-interface", 30_000);
 
+    // A tab click opens the right panel on its own.
     await test.step("open right panel and Commits tab", async () => {
-      const toggle = page.getByTestId("right-panel-toggle");
-      await expect(toggle).toBeVisible({ timeout: 10_000 });
-      await toggle.click({ force: true });
-      await expect(toggle).toHaveAttribute("aria-pressed", "true", {
-        timeout: 10_000,
-      });
-
       const anyTab = page.locator('[data-testid^="conversation-tab-"]').first();
       await expect(anyTab).toBeVisible({ timeout: 10_000 });
 
@@ -300,15 +294,7 @@ test.describe("files tab, conversation overview git, and browser tab", () => {
     await dismissAnalyticsModal(page);
     await waitForTestId(page, "chat-interface", 30_000);
 
-    // Open the right panel and wait for the drawer animation to settle
-    await test.step("open right panel", async () => {
-      const toggle = page.getByTestId("right-panel-toggle");
-      await expect(toggle).toBeVisible({ timeout: 10_000 });
-      await toggle.click();
-      await page.waitForTimeout(500);
-    });
-
-    // Click the Browser tab
+    // Click the Browser tab; it opens the right panel on its own.
     await test.step("click browser tab", async () => {
       const browserTab = page.getByTestId("conversation-tab-browser");
       await expect(browserTab).toBeVisible({ timeout: 10_000 });
@@ -369,16 +355,7 @@ test.describe("files tab, conversation overview git, and browser tab", () => {
     // Wait for the agent to reply
     await waitForNonUserMessageText(page, REPLY_TOKEN, 60_000);
 
-    // Open the right panel and wait for the drawer animation to settle
-    await test.step("open right panel", async () => {
-      const toggle = page.getByTestId("right-panel-toggle");
-      await expect(toggle).toBeVisible({ timeout: 10_000 });
-      await toggle.click();
-      await page.waitForTimeout(500);
-    });
-
-    // Ensure the Files surface is showing. Opening the drawer already
-    // defaults the selection to Files, and clicking the active tab again
+    // Ensure the Files surface is showing. Clicking the active tab again
     // deliberately closes the drawer (see useSelectConversationTab), so only
     // click when the Files panel is not already visible.
     await test.step("ensure files tab is active", async () => {
