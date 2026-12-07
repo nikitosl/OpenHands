@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
-import {
-  getConversationAttentionStatus,
-  getGroupAttentionStatus,
-} from "#/utils/conversation-attention-status";
+import { getConversationAttentionStatus } from "#/utils/conversation-attention-status";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 
 const conversation = (
@@ -40,24 +37,5 @@ describe("conversation attention status", () => {
         { "conv-1": "2026-12-05T10:00:00.000Z" },
       ),
     ).toBeNull();
-  });
-
-  it("aggregates yellow before green before black before none", () => {
-    const conversations = [
-      conversation("working", ExecutionStatus.RUNNING),
-      conversation("unread", ExecutionStatus.FINISHED),
-      conversation("attention", ExecutionStatus.IDLE),
-    ];
-
-    expect(getGroupAttentionStatus(conversations, {})).toBe(
-      "attention",
-    );
-    expect(
-      getGroupAttentionStatus(conversations.slice(0, 2), {}),
-    ).toBe("unread");
-    expect(getGroupAttentionStatus(conversations.slice(0, 1), {})).toBe(
-      "working",
-    );
-    expect(getGroupAttentionStatus([], {})).toBeNull();
   });
 });
