@@ -163,6 +163,9 @@
   --color-canvas-update: #3b82f6;
   --color-canvas-update-surface: #1e3a5f;
   --color-canvas-version-copy: var(--oh-text);
+  /* Sidebar conversation dots: "needs you" and "unread", same in every theme. */
+  --color-attention-dot: #facc15;
+  --color-unread-dot: #22c55e;
 
   /* Status badge / banner pairs (see status-tone-classes.ts) */
   --color-success-soft: var(--oh-success-soft);

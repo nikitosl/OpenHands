@@ -172,7 +172,7 @@ describe("conversation group folder interactions", () => {
       "data-testid",
       "thread-folder-status-attention",
     );
-    expect(indicator).toHaveClass("bg-warning");
+    expect(indicator).toHaveClass("bg-attention-dot");
   });
 
   it("renders a sanitized, accessible collapsed folder and toggles it", async () => {

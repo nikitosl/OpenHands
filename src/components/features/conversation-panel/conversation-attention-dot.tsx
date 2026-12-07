@@ -53,8 +53,8 @@ export function ConversationAttentionDot({
       data-testid={`conversation-attention-${status}`}
       className={cn(
         "size-2 shrink-0 rounded-full",
-        status === "attention" && "bg-warning",
-        status === "unread" && "bg-status-success",
+        status === "attention" && "bg-attention-dot",
+        status === "unread" && "bg-unread-dot",
         status === "working" && "bg-contrast",
       )}
     />

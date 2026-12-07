@@ -18,8 +18,8 @@ import {
 import { useConversationReadStore } from "#/stores/conversation-read-store";
 
 const GROUP_STATUS_CLASSES: Record<ConversationAttentionStatus, string> = {
-  attention: "bg-warning",
-  unread: "bg-status-success",
+  attention: "bg-attention-dot",
+  unread: "bg-unread-dot",
   working: "bg-contrast",
 };
 
