@@ -153,7 +153,7 @@ afterEach(() => {
 });
 
 describe("conversation group folder interactions", () => {
-  it("shows the highest-priority session indicator beside the project", () => {
+  it("shows no status indicator beside the project", () => {
     renderRow({
       conversations: [
         createConversation("working", {
@@ -165,14 +165,9 @@ describe("conversation group folder interactions", () => {
       ],
     });
 
-    const indicator = screen.getByRole("img", {
-      name: I18nKey.PROJECTS$GROUP_NEEDS_YOU,
-    });
-    expect(indicator).toHaveAttribute(
-      "data-testid",
-      "thread-folder-status-attention",
-    );
-    expect(indicator).toHaveClass("bg-attention-dot");
+    expect(
+      screen.queryByTestId(/^thread-folder-status-/),
+    ).not.toBeInTheDocument();
   });
 
   it("renders a sanitized, accessible collapsed folder and toggles it", async () => {

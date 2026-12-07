@@ -34,24 +34,3 @@ export function getConversationAttentionStatus(
       return null;
   }
 }
-
-const STATUS_PRIORITY: readonly ConversationAttentionStatus[] = [
-  "attention",
-  "unread",
-  "working",
-];
-
-export function getGroupAttentionStatus(
-  conversations: readonly Pick<
-    AppConversation,
-    "id" | "execution_status" | "updated_at"
-  >[],
-  seenUpdates: Readonly<Record<string, string>>,
-): ConversationAttentionStatus | null {
-  const statuses = new Set(
-    conversations.map((conversation) =>
-      getConversationAttentionStatus(conversation, seenUpdates),
-    ),
-  );
-  return STATUS_PRIORITY.find((status) => statuses.has(status)) ?? null;
-}

@@ -10,18 +10,6 @@ import type {
   GroupFolderDropPosition,
 } from "./conversation-panel-list-helpers";
 import { getGroupConversationPreview } from "./conversation-panel-list-helpers";
-import {
-  CONVERSATION_ATTENTION_LABEL_KEYS,
-  getGroupAttentionStatus,
-  type ConversationAttentionStatus,
-} from "#/utils/conversation-attention-status";
-import { useConversationReadStore } from "#/stores/conversation-read-store";
-
-const GROUP_STATUS_CLASSES: Record<ConversationAttentionStatus, string> = {
-  attention: "bg-attention-dot",
-  unread: "bg-unread-dot",
-  working: "bg-contrast",
-};
 
 interface ConversationGroup {
   id: string;
@@ -75,7 +63,6 @@ export function ConversationGroupFolderRow({
   renderConversationCard,
 }: ConversationGroupFolderRowProps) {
   const { t } = useTranslation("openhands");
-  const seenUpdates = useConversationReadStore((state) => state.seenUpdates);
   const sectionRef = useRef<HTMLElement>(null);
   const headingId = `thread-folder-${group.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const groupTestIdSuffix = group.id.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -85,18 +72,6 @@ export function ConversationGroupFolderRow({
       activeConversationId,
       discoveryConversationIds: discoveryConversationIds ?? undefined,
     });
-  const groupStatus = getGroupAttentionStatus(
-    group.conversations,
-    activeConversationId
-      ? {
-          ...seenUpdates,
-          [activeConversationId]:
-            group.conversations.find(
-              (conversation) => conversation.id === activeConversationId,
-            )?.updated_at ?? seenUpdates[activeConversationId],
-        }
-      : seenUpdates,
-  );
 
   return (
     <motion.section
@@ -212,18 +187,6 @@ export function ConversationGroupFolderRow({
             />
             <span className="truncate">{group.label}</span>
           </button>
-          {groupStatus ? (
-            <span
-              role="img"
-              aria-label={t(CONVERSATION_ATTENTION_LABEL_KEYS[groupStatus])}
-              title={t(CONVERSATION_ATTENTION_LABEL_KEYS[groupStatus])}
-              data-testid={`thread-folder-status-${groupStatus}`}
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                GROUP_STATUS_CLASSES[groupStatus],
-              )}
-            />
-          ) : null}
           {group.launch ? (
             <button
               type="button"
