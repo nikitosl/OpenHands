@@ -297,12 +297,12 @@ describe("Sidebar", () => {
     sidebarConversationListMockState.renderNestedEscapeMenu = false;
   });
 
-  it("shows the product identity in the expanded rail", () => {
+  it("shows only the hands logo in the expanded rail header", () => {
     renderSidebar("/conversations");
 
     const desktopSidebar = getDesktopSidebar(false);
-    expect(within(desktopSidebar).getByText("OpenHands")).toBeVisible();
-    expect(within(desktopSidebar).getByText("Agent Canvas")).toBeVisible();
+    expect(within(desktopSidebar).queryByText("OpenHands")).toBeNull();
+    expect(within(desktopSidebar).queryByText("Agent Canvas")).toBeNull();
     expect(
       within(desktopSidebar).getByTestId("sidebar-conversations-link"),
     ).toHaveClass("border", "bg-canvas-base");

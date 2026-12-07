@@ -428,3 +428,87 @@ describe("chat input callback freshness", () => {
     expect(latest.element.textContent).toBe("");
   });
 });
+
+describe("chat input list continuation", () => {
+  const renderWithContent = (html: string) => {
+    const element = document.createElement("div");
+    element.contentEditable = "true";
+    element.innerHTML = html;
+    document.body.appendChild(element);
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    const execCommand = vi.fn();
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: execCommand,
+    });
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64)",
+    );
+    const { result } = renderInputEvents({
+      inputRef: { current: element },
+    });
+    return { result, execCommand };
+  };
+
+  it("adds the next numbered item on Enter instead of sending", () => {
+    const { result, execCommand } = renderWithContent("Plan:<br>1. first");
+    const event = createKeyboardEvent();
+    const submit = vi.fn();
+
+    act(() => result.current.handleKeyDown(event, false, submit));
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(execCommand.mock.calls).toEqual([
+      ["insertLineBreak"],
+      ["insertText", false, "2. "],
+    ]);
+  });
+
+  it("adds the next bullet on Shift+Enter", () => {
+    const { result, execCommand } = renderWithContent("- first");
+
+    act(() =>
+      result.current.handleKeyDown(
+        createKeyboardEvent({ shiftKey: true }),
+        false,
+        vi.fn(),
+      ),
+    );
+
+    expect(execCommand.mock.calls).toEqual([
+      ["insertLineBreak"],
+      ["insertText", false, "- "],
+    ]);
+  });
+
+  it("ends the list on Enter in an empty item", () => {
+    const { result, execCommand } = renderWithContent("1. first<br>2. ");
+    const event = createKeyboardEvent();
+    const submit = vi.fn();
+
+    act(() => result.current.handleKeyDown(event, false, submit));
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(execCommand.mock.calls).toEqual([
+      ["delete"],
+      ["delete"],
+      ["delete"],
+    ]);
+  });
+
+  it("still sends a message that is not a list", () => {
+    const { result, execCommand } = renderWithContent("hello");
+    const submit = vi.fn();
+
+    act(() => result.current.handleKeyDown(createKeyboardEvent(), false, submit));
+
+    expect(submit).toHaveBeenCalledOnce();
+    expect(execCommand).not.toHaveBeenCalled();
+  });
+});
