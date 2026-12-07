@@ -1,9 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ContextRail,
-  PlanRailContent,
+  GlobalInstructionsContent,
+  McpGatewayList,
+  PlanChecklist,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
 
@@ -60,41 +62,128 @@ describe("ContextRail", () => {
   });
 });
 
-describe("PlanRailContent", () => {
-  it("keeps live progress visible next to the durable handoff", () => {
+describe("PlanChecklist", () => {
+  it("shows the session plan with done, current and planned steps", () => {
     render(
-      <PlanRailContent
-        livePlan="# Live plan\n\nRunning the full test suite"
-        handoffText="# Handoff\n\nNext: verify Mono"
-        handoffPath=".agent/tasks/fix/handoff.md"
-        running
-        updatedAt={Date.now() - 8_000}
+      <PlanChecklist
+        entries={[
+          {
+            content: "Find the data source",
+            status: "completed",
+            priority: "high",
+          },
+          { content: "Wire the list", status: "in_progress", priority: "high" },
+          { content: "Open PR", status: "pending", priority: "low" },
+        ]}
       />,
     );
 
-    expect(screen.getByTestId("plan-live-content")).toHaveTextContent(
-      "Running the full test suite",
+    expect(screen.getByTestId("plan-progress")).toHaveTextContent(
+      "CONVERSATION$PLAN_PROGRESS",
     );
-    expect(screen.getByTestId("plan-handoff-content")).toHaveTextContent(
-      "Next: verify Mono",
+    const items = screen.getAllByTestId(/plan-entry-/);
+    expect(items.map((item) => item.dataset.status)).toEqual([
+      "completed",
+      "in_progress",
+      "pending",
+    ]);
+    expect(within(items[0]).getByText("Find the data source")).toHaveClass(
+      "line-through",
     );
-    expect(screen.getByTestId("plan-freshness")).toBeVisible();
+    expect(within(items[1]).getByText("Wire the list")).toHaveClass(
+      "font-semibold",
+    );
   });
 
-  it("shows the handoff alone when no live planning stream exists", () => {
+  it("is empty until the agent makes a plan", () => {
+    render(<PlanChecklist entries={[]} />);
+
+    expect(screen.getByText("CONVERSATION$PLAN_EMPTY")).toBeVisible();
+    expect(screen.queryAllByTestId(/plan-entry-/)).toHaveLength(0);
+  });
+});
+
+describe("McpGatewayList", () => {
+  const servers = [
+    { name: "webwiki", status: "connected" as const },
+    { name: "knowledge-base", status: "expired" as const },
+    { name: "site-watch", status: "login_required" as const },
+    { name: "cian", status: "local" as const },
+  ];
+
+  it("shows each server with its status and a reconnect action", async () => {
+    const user = userEvent.setup();
+    const onReconnect = vi.fn();
+    const onCheckAll = vi.fn();
     render(
-      <PlanRailContent
-        livePlan={null}
-        handoffText="# Handoff\n\nCurrent state"
-        handoffPath=".agent/tasks/fix/handoff.md"
-        running={false}
-        updatedAt={Date.now()}
+      <McpGatewayList
+        servers={servers}
+        isLoading={false}
+        reconnecting={null}
+        onReconnect={onReconnect}
+        onCheckAll={onCheckAll}
       />,
     );
 
-    expect(screen.queryByTestId("plan-live-content")).not.toBeInTheDocument();
-    expect(screen.getByTestId("plan-handoff-content")).toHaveTextContent(
-      "Current state",
+    const row = screen.getByTestId("mcp-server-site-watch");
+    expect(row).toHaveAttribute("data-status", "login_required");
+    expect(row).toHaveTextContent("CONVERSATION$MCP_STATUS_LOGIN_REQUIRED");
+    await user.click(
+      within(row).getByRole("button", { name: /CONVERSATION\$MCP_RECONNECT/ }),
     );
+    expect(onReconnect).toHaveBeenCalledWith("site-watch");
+
+    expect(
+      within(screen.getByTestId("mcp-server-cian")).queryByRole("button"),
+    ).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
+    );
+    expect(onCheckAll).toHaveBeenCalledOnce();
+  });
+
+  it("says when no servers are configured", () => {
+    render(
+      <McpGatewayList
+        servers={[]}
+        isLoading={false}
+        reconnecting={null}
+        onReconnect={vi.fn()}
+        onCheckAll={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("COMMON$NO_RESULTS")).toBeVisible();
+  });
+});
+
+describe("GlobalInstructionsContent", () => {
+  it("shows the agent's global rules file with its path", () => {
+    render(
+      <GlobalInstructionsContent
+        path="~/.claude/CLAUDE.md"
+        text={"# Global conventions\n\nTalk in Russian."}
+      />,
+    );
+
+    expect(screen.getByText("~/.claude/CLAUDE.md")).toBeVisible();
+    expect(screen.getByText(/Talk in Russian/)).toBeVisible();
+  });
+
+  it("names the missing file", () => {
+    render(<GlobalInstructionsContent path="~/.codex/AGENTS.md" text={null} />);
+
+    expect(
+      screen.getByText("CONVERSATION$GLOBAL_INSTRUCTIONS_MISSING"),
+    ).toBeVisible();
+  });
+
+  it("explains agents without a global rules file", () => {
+    render(<GlobalInstructionsContent path={null} text={null} />);
+
+    expect(
+      screen.getByText("CONVERSATION$GLOBAL_INSTRUCTIONS_UNSUPPORTED"),
+    ).toBeVisible();
   });
 });

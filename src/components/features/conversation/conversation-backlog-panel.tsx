@@ -72,8 +72,10 @@ interface ConversationBacklogPanelProps {
   backlog: ReturnType<typeof useBacklog>;
   draft: string;
   onDraftChange: (draft: string) => void;
-  onClose: () => void;
+  /** Absent when the panel is inline (context rail) and cannot be closed. */
+  onClose?: () => void;
   onOpenDetails: (id: string) => void;
+  variant?: "popover" | "inline";
 }
 
 export function ConversationBacklogPanel({
@@ -83,6 +85,7 @@ export function ConversationBacklogPanel({
   onDraftChange,
   onClose,
   onOpenDetails,
+  variant = "popover",
 }: ConversationBacklogPanelProps) {
   const { t } = useTranslation("openhands");
   const { query, add, remove } = backlog;
@@ -169,7 +172,7 @@ export function ConversationBacklogPanel({
               className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
               onClick={() => {
                 insertIntoInput(item);
-                onClose();
+                onClose?.();
               }}
               data-testid={`backlog-insert-${item.id}`}
             >
@@ -372,9 +375,13 @@ export function ConversationBacklogPanel({
 
   return (
     <div
-      role="dialog"
+      role={variant === "popover" ? "dialog" : undefined}
       aria-label={t(I18nKey.CONVERSATION$BACKLOG)}
-      className="absolute right-0 top-full z-50 mt-2 flex max-h-[min(620px,calc(100vh-120px))] w-110 max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-border-subtle bg-base-secondary shadow-lg"
+      className={cn(
+        "flex flex-col",
+        variant === "popover" &&
+          "absolute right-0 top-full z-50 mt-2 max-h-[min(620px,calc(100vh-120px))] w-110 max-w-[calc(100vw-1rem)] rounded-lg border border-border-subtle bg-base-secondary shadow-lg",
+      )}
       data-testid="conversation-backlog-panel"
     >
       <header className="flex items-start justify-between gap-2 border-b border-border-subtle px-4 py-3">
@@ -389,14 +396,16 @@ export function ConversationBacklogPanel({
             {`${workingDir.replace(/[/\\]+$/, "")}/${BACKLOG_FILE_PATH}`}
           </p>
         </div>
-        <button
-          type="button"
-          className="rounded p-1 text-muted hover:bg-contrast/10"
-          aria-label={t(I18nKey.BUTTON$CLOSE)}
-          onClick={onClose}
-        >
-          <X className="size-4" aria-hidden />
-        </button>
+        {onClose ? (
+          <button
+            type="button"
+            className="rounded p-1 text-muted hover:bg-contrast/10"
+            aria-label={t(I18nKey.BUTTON$CLOSE)}
+            onClick={onClose}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        ) : null}
       </header>
       <form
         onSubmit={handleAdd}

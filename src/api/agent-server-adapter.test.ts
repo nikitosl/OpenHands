@@ -63,15 +63,15 @@ describe("buildStartConversationRequest", () => {
     expect(payload.prompt).toContain("Do not copy or truncate");
   });
 
-  it("keeps an untitled ACP session neutral when no title model can run", () => {
+  it("asks for an ACP title without a title model (the agent's own CLI makes it)", () => {
     const payload = buildStartConversationRequest({
       settings: makeSettings({ agent_kind: "acp" }),
       agentProfileId: "profile-acp",
       agentProfileKind: "acp",
     });
 
-    expect(payload.autotitle).toBe(false);
-    expect(payload.prompt).toBeUndefined();
+    expect(payload.autotitle).toBe(true);
+    expect(payload.prompt).toBe(CONVERSATION_TITLE_PROMPT);
   });
 
   it("generates an ACP title when a dedicated title model is available", () => {

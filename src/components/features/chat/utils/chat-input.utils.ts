@@ -225,8 +225,7 @@ export const replaceTextContent = (
 };
 
 export type ListContinuation =
-  | { action: "continue"; marker: string }
-  | { action: "end"; length: number };
+  { action: "continue"; marker: string } | { action: "end"; length: number };
 
 const LIST_ITEM_PATTERN = /^(\s*)(?:(\d+)([.)])|([-*•]))\s(.*)$/;
 

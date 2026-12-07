@@ -8,6 +8,7 @@ import type {
 import {
   ACPElicitationRequestEvent,
   ACPElicitationResponseEvent,
+  ACPPlanEvent,
   ACPToolCallEvent,
   ActionEvent,
   MessageEvent,
@@ -43,6 +44,7 @@ export type OpenHandsEvent =
   | SystemPromptEvent
   // ACP sub-agent tool call events
   | ACPToolCallEvent
+  | ACPPlanEvent
   | ACPElicitationRequestEvent
   | ACPElicitationResponseEvent
   // Hook events

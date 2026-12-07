@@ -1,6 +1,7 @@
 // Export all event types
 export * from "./acp-elicitation-event";
 export * from "./acp-tool-call-event";
+export * from "./acp-plan-event";
 export * from "./action-event";
 export * from "./condensation-event";
 export * from "./conversation-state-event";

@@ -506,7 +506,9 @@ describe("chat input list continuation", () => {
     const { result, execCommand } = renderWithContent("hello");
     const submit = vi.fn();
 
-    act(() => result.current.handleKeyDown(createKeyboardEvent(), false, submit));
+    act(() =>
+      result.current.handleKeyDown(createKeyboardEvent(), false, submit),
+    );
 
     expect(submit).toHaveBeenCalledOnce();
     expect(execCommand).not.toHaveBeenCalled();

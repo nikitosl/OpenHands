@@ -1314,14 +1314,10 @@ export function buildStartConversationRequest(
       getConversationConfirmationPolicy(conversationSettings),
     max_iterations: resolveMaxIterations(conversationSettings.max_iterations),
     stuck_detection: true,
-    // ACP agents own their model outside the server's LLM abstraction. Unless
-    // a dedicated title profile exists, enabling autotitle can only fall back
-    // to slicing the user's prompt, which looks generated but is not.
-    autotitle:
-      options.agentProfileKind !== "acp" || Boolean(options.titleLlmProfile),
-    ...(options.agentProfileKind !== "acp" || options.titleLlmProfile
-      ? { prompt: CONVERSATION_TITLE_PROMPT }
-      : {}),
+    // ACP agents without a title profile get their title from a one-shot
+    // call of the agent's own CLI on the agent server.
+    autotitle: true,
+    prompt: CONVERSATION_TITLE_PROMPT,
     ...(options.titleLlmProfile
       ? { title_llm_profile: options.titleLlmProfile }
       : {}),
