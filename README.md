@@ -67,6 +67,11 @@ action.
   `.agent/backlog.json` in the selected working directory. Canvas preserves
   fields it does not recognize and re-reads the file before every write, so the
   agent, the user, and source control can safely share it.
+- **Context tab.** Plan, Backlog, Run & safety, MCP servers, instructions,
+  and subscription limits live on one **Context** tab next to **Files** and
+  **Terminal**. Click it to open the panel and click it again to close it, as
+  with any other tab. The header has no separate buttons to hide the
+  conversation list or the Context panel.
 - **Subscription limits.** The context popover under the chat input shows the
   Claude and Codex subscription windows: how much is used and when each resets.
 - **Agent questions in a form card.** Claude Code's `AskUserQuestion` and
@@ -145,6 +150,10 @@ still contain them; the tests named here fail when one is lost.
 | `src/hooks/query/query-keys.ts` | `BACKLOG_QUERY_KEYS` |
 | `src/components/features/conversation/conversation-name-with-status.tsx` | `ConversationBacklogToggle` in the header |
 | `src/components/features/conversation-panel/conversation-panel.tsx` | Archive without the confirmation modal |
+| `src/stores/conversation-store.ts`, `src/utils/conversation-local-storage.ts`, `src/components/features/conversation/conversation-tabs/conversation-tab-ids.ts` | `context` tab id |
+| `src/components/features/conversation/conversation-tabs/conversation-tabs.tsx`, `conversation-tabs-context-menu.tsx`, `conversation-tab-content/conversation-tab-content.tsx` | **Context** tab in the strip, the ⋮ menu, and the panel |
+| `src/components/features/conversation/conversation-main/conversation-main.tsx` | No separate Context column |
+| `src/components/features/conversation/right-panel-toggle.tsx` | Renders only at phone width |
 | `src/components/features/chat/components/context-window-meter.tsx` | `SubscriptionLimitsSection` in the popover |
 | `src/api/conversation-service/agent-server-conversation-service.api.ts` | `respondToElicitation` |
 | `src/components/conversation-events/chat/messages.tsx` | `ElicitationCard` with its response event |
@@ -153,7 +162,8 @@ still contain them; the tests named here fail when one is lost.
 
 Tests that guard them: `__tests__/components/features/conversation/conversation-name-with-status.test.tsx`,
 `__tests__/components/features/conversation-panel/conversation-panel-actions.test.tsx`,
-`__tests__/components/features/chat/components/context-window-meter.test.tsx`, and
+`__tests__/components/features/chat/components/context-window-meter.test.tsx`,
+`__tests__/components/features/conversation/conversation-tabs.test.tsx`, and
 `__tests__/components/conversation-events/chat/elicitation-card.test.tsx`.
 
 For upstream installation methods and the rest of the Agent Canvas

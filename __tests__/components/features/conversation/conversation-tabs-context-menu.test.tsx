@@ -182,6 +182,7 @@ describe("ConversationTabsContextMenu", () => {
       "COMMON$BROWSER",
       // Local planning is now supported, so the Planner tab is a default tab.
       "COMMON$PLANNER",
+      "CONVERSATION$CONTEXT",
     ];
     for (const tab of expectedTabs) {
       expect(screen.getByText(tab)).toBeInTheDocument();

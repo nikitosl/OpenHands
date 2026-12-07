@@ -16,13 +16,12 @@ interface RightPanelToggleProps {
 }
 
 /**
- * Toggle button for showing/hiding the right panel.
+ * Phone-width button that opens the workspace panel as its own page.
  *
- * Placed in the chat header so users can always restore the panel,
- * even when it's hidden. The open/closed state lives in the in-memory
- * Zustand store; each toggle is also mirrored into the conversation's
- * localStorage blob (`rightPanelShown`) so other drawer surfaces can
- * coordinate with it.
+ * On desktop the panel opens from the tab strip (Files, Terminal, Context,
+ * ...), so the button renders nothing there. Opening is mirrored into the
+ * conversation's localStorage blob (`rightPanelShown`) so other drawer
+ * surfaces can coordinate with it.
  */
 export function RightPanelToggle({ className }: RightPanelToggleProps) {
   const { t } = useTranslation("openhands");
@@ -30,44 +29,26 @@ export function RightPanelToggle({ className }: RightPanelToggleProps) {
   const isArchivedConversation = useIsArchivedConversation();
   const navigate = useNavigate();
   const { conversationId } = useConversationId();
-  const {
-    isContextPanelShown,
-    setIsContextPanelShown,
-    setHasRightPanelToggled,
-    setIsRightPanelShown,
-    setSelectedTab,
-  } = useConversationStore();
+  const { setHasRightPanelToggled, setIsRightPanelShown, setSelectedTab } =
+    useConversationStore();
+
+  if (!isMobile) return null;
 
   const handleToggle = () => {
-    if (isArchivedConversation) {
-      return;
+    if (isArchivedConversation || !conversationId) return;
+    setHasRightPanelToggled(true);
+    setIsRightPanelShown(true);
+    setConversationState(conversationId, { rightPanelShown: true });
+    const { selectedTab } = useConversationStore.getState();
+    if (!selectedTab) {
+      setSelectedTab("files");
     }
-
-    if (isMobile) {
-      if (!conversationId) return;
-      setHasRightPanelToggled(true);
-      setIsRightPanelShown(true);
-      setConversationState(conversationId, { rightPanelShown: true });
-      const { selectedTab } = useConversationStore.getState();
-      if (!selectedTab) {
-        setSelectedTab("files");
-      }
-      navigate(`/conversations/${conversationId}/panel`);
-      return;
-    }
-
-    setIsContextPanelShown(!isContextPanelShown);
+    navigate(`/conversations/${conversationId}/panel`);
   };
 
   const tooltipText = isArchivedConversation
     ? t(I18nKey.CONVERSATION$UNAVAILABLE_FOR_ARCHIVES)
-    : isMobile
-      ? t(I18nKey.COMMON$SHOW_PANEL)
-      : isContextPanelShown
-        ? t(I18nKey.COMMON$HIDE_PANEL)
-        : t(I18nKey.COMMON$SHOW_PANEL);
-
-  const ariaPressed = isMobile ? false : isContextPanelShown;
+    : t(I18nKey.COMMON$SHOW_PANEL);
 
   return (
     <ChatActionTooltip tooltip={tooltipText} ariaLabel={tooltipText}>
@@ -83,7 +64,7 @@ export function RightPanelToggle({ className }: RightPanelToggleProps) {
           className,
         )}
         aria-label={tooltipText}
-        aria-pressed={ariaPressed}
+        aria-pressed={false}
         aria-disabled={isArchivedConversation}
         data-testid="right-panel-toggle"
       >

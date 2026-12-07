@@ -12,6 +12,7 @@ import {
   Gauge,
   Globe,
   ListTodo,
+  LayoutList,
   SquareChevronRight,
 } from "lucide-react";
 import { LuFileDiff } from "react-icons/lu";
@@ -152,6 +153,15 @@ export function ConversationTabs({
       tooltipAriaLabel: t(CONVERSATION_TAB_LABEL_KEYS.usage),
       label: t(CONVERSATION_TAB_LABEL_KEYS.usage),
     },
+    {
+      tabValue: "context",
+      isActive: isTabActive("context"),
+      icon: LayoutList,
+      onClick: () => selectTab("context"),
+      tooltipContent: t(CONVERSATION_TAB_LABEL_KEYS.context),
+      tooltipAriaLabel: t(CONVERSATION_TAB_LABEL_KEYS.context),
+      label: t(CONVERSATION_TAB_LABEL_KEYS.context),
+    },
   ];
 
   if (projectId) {
@@ -191,7 +201,10 @@ export function ConversationTabs({
   const headerTabs =
     variant === "compact"
       ? visibleTabs.filter(
-          (tab) => tab.tabValue === "files" || tab.tabValue === "terminal",
+          (tab) =>
+            tab.tabValue === "files" ||
+            tab.tabValue === "terminal" ||
+            tab.tabValue === "context",
         )
       : visibleTabs;
 

@@ -20,6 +20,11 @@ const TaskListTab = lazy(() => import("#/routes/task-list-tab"));
 const UsageTab = lazy(() => import("#/routes/usage-tab"));
 const ProjectTab = lazy(() => import("#/routes/project-tab"));
 const Terminal = lazy(() => import("#/components/features/terminal/terminal"));
+const ContextTab = lazy(() =>
+  import("#/components/features/conversation/conversation-context-rail").then(
+    (module) => ({ default: module.ConversationContextRail }),
+  ),
+);
 
 const TAB_CONFIG = {
   tasklist: { component: TaskListTab },
@@ -30,6 +35,7 @@ const TAB_CONFIG = {
   planner: { component: PlannerTab },
   usage: { component: UsageTab },
   project: { component: ProjectTab },
+  context: { component: ContextTab },
 };
 
 export function ConversationTabContent() {

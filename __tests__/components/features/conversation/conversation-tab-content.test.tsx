@@ -56,6 +56,10 @@ vi.mock("#/components/features/terminal/terminal", () => ({
   ),
 }));
 
+vi.mock("#/components/features/conversation/conversation-context-rail", () => ({
+  ConversationContextRail: () => <div data-testid="context-tab-content" />,
+}));
+
 // Mock ConversationLoading component
 vi.mock("#/components/features/conversation/conversation-loading", () => ({
   ConversationLoading: () => (
@@ -189,6 +193,16 @@ describe("ConversationTabContent", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId("planner-tab-content")).toBeInTheDocument();
+      });
+    });
+
+    it("should render the Context blocks when the Context tab is selected", async () => {
+      setSelectedTab("context");
+
+      render(<ConversationTabContent />, { wrapper: createWrapper() });
+
+      await waitFor(() => {
+        expect(screen.getByTestId("context-tab-content")).toBeInTheDocument();
       });
     });
   });

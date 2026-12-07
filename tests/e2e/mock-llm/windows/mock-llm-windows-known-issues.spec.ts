@@ -140,12 +140,13 @@ async function openConversationPanel(page: Page, conversationId: string) {
   });
   await dismissAnalyticsModal(page);
   await waitForTestId(page, "chat-interface", 30_000);
-  const toggle = page.getByTestId("right-panel-toggle");
-  await expect(toggle).toBeVisible({ timeout: 10_000 });
-  await toggle.click();
-  await expect(page.getByTestId("conversation-tab-files")).toBeVisible({
-    timeout: 10_000,
-  });
+  const filesTab = page.getByTestId("conversation-tab-files");
+  await expect(filesTab).toBeVisible({ timeout: 10_000 });
+  await filesTab.click();
+  await expect(page.getByTestId("conversation-right-panel")).toHaveClass(
+    /translate-x-0/,
+    { timeout: 10_000 },
+  );
 }
 
 test.describe("Windows known issues", () => {

@@ -16,7 +16,6 @@ import DebugStackframeDot from "#/icons/debug-stackframe-dot.svg?react";
 import { ServerStatusContextMenu } from "../controls/server-status-context-menu";
 import { ConversationName } from "./conversation-name";
 import { RightPanelToggle } from "./right-panel-toggle";
-import { LeftPanelToggle } from "./left-panel-toggle";
 import {
   canStopRuntime,
   isExecutionErrored,
@@ -162,7 +161,6 @@ export function ConversationNameWithStatus() {
         <ConversationName />
       </div>
       <div className="mr-2 flex shrink-0 items-center gap-1">
-        <LeftPanelToggle />
         <RightPanelToggle />
       </div>
     </div>

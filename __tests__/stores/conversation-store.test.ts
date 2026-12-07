@@ -40,7 +40,6 @@ describe("conversation store", () => {
   it("starts with the complete transient state reset", () => {
     expect(useConversationStore.getState()).toMatchObject({
       isRightPanelShown: false,
-      isContextPanelShown: true,
       selectedTab: "files",
       images: [],
       files: [],
@@ -144,7 +143,6 @@ describe("conversation store", () => {
   it("updates the panel, tab, loading, and suggestion flags", () => {
     const store = useConversationStore.getState();
     store.setIsRightPanelShown(true);
-    store.setIsContextPanelShown(false);
     store.setSelectedTab("terminal");
     store.setShouldShownAgentLoading(true);
     store.setShouldHideSuggestions(true);
@@ -152,7 +150,6 @@ describe("conversation store", () => {
 
     expect(useConversationStore.getState()).toMatchObject({
       isRightPanelShown: true,
-      isContextPanelShown: false,
       selectedTab: "terminal",
       shouldShownAgentLoading: true,
       shouldHideSuggestions: true,

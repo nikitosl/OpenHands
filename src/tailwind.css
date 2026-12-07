@@ -958,10 +958,6 @@ code .token {
   width: 520px;
 }
 
-@utility conversation-context-width {
-  width: 520px;
-}
-
 /* Match wide-table fades to the Files rich-preview surface. */
 @utility file-preview-markdown {
   --oh-scroll-fade-from: var(--oh-surface);
