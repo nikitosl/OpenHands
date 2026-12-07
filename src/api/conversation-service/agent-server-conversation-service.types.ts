@@ -266,6 +266,11 @@ export interface AppConversation {
    * conversations from the list server-side).
    */
   parent_conversation_id?: string | null;
+  /**
+   * An ACP agent's question waits for the person's answer while the
+   * execution status stays ``running`` (forked agent-server). Absent elsewhere.
+   */
+  waiting_for_answer?: boolean;
 }
 
 export interface AppConversationPage {

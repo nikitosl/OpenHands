@@ -11,6 +11,7 @@ interface ConversationCardHeaderProps {
   titleMode: "view" | "edit";
   onTitleSave: (title: string) => void;
   executionStatus?: ExecutionStatus | null;
+  waitingForAnswer?: boolean;
   isStarting?: boolean;
   sandboxStatus?: SandboxStatus | null;
   /**
@@ -31,6 +32,7 @@ export function ConversationCardHeader({
   titleMode,
   onTitleSave,
   executionStatus,
+  waitingForAnswer,
   isStarting,
   sandboxStatus,
   isArchived,
@@ -62,6 +64,7 @@ export function ConversationCardHeader({
         <ConversationAttentionDot
           conversationId={conversationId}
           executionStatus={executionStatus}
+          waitingForAnswer={waitingForAnswer}
           updatedAt={lastUpdatedAt}
           isActive={isActive}
         />

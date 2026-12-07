@@ -57,6 +57,7 @@ interface ConversationCardProps {
   timestampLabel?: string;
   createdAt?: string;
   executionStatus?: ExecutionStatus | null;
+  waitingForAnswer?: boolean;
   isStarting?: boolean;
   sandboxStatus?: SandboxStatus | null;
   conversationId?: string;
@@ -108,6 +109,7 @@ export function ConversationCard({
   createdAt,
   conversationId,
   executionStatus,
+  waitingForAnswer,
   isStarting,
   sandboxStatus,
   contextMenuOpen = false,
@@ -321,6 +323,7 @@ export function ConversationCard({
             titleMode={titleMode}
             onTitleSave={onTitleSave}
             executionStatus={executionStatus}
+            waitingForAnswer={waitingForAnswer}
             isStarting={isStarting}
             sandboxStatus={sandboxStatus}
             isArchived={effectiveArchived}

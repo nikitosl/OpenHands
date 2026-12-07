@@ -14,9 +14,13 @@ export const CONVERSATION_ATTENTION_LABEL_KEYS: Record<
 };
 
 export function getConversationAttentionStatus(
-  conversation: Pick<AppConversation, "id" | "execution_status" | "updated_at">,
+  conversation: Pick<
+    AppConversation,
+    "id" | "execution_status" | "updated_at" | "waiting_for_answer"
+  >,
   seenUpdates: Readonly<Record<string, string>>,
 ): ConversationAttentionStatus | null {
+  if (conversation.waiting_for_answer) return "attention";
   switch (conversation.execution_status) {
     case ExecutionStatus.IDLE:
     case ExecutionStatus.WAITING_FOR_CONFIRMATION:

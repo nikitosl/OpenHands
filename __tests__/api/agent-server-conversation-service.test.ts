@@ -527,6 +527,27 @@ describe("AgentServerConversationService", () => {
       expect(result?.sub_conversation_ids).toEqual(["planner"]);
     });
 
+    it.each([
+      [true, true],
+      [false, false],
+      ["yes", false],
+      [undefined, false],
+    ])(
+      "reads waiting_for_answer=%s from the server as %s",
+      async (waitingForAnswer, expected) => {
+        mockHttpGet.mockResolvedValue({
+          data: [
+            makeDirectConversation({ waiting_for_answer: waitingForAnswer }),
+          ],
+        });
+        const [result] =
+          await AgentServerConversationService.batchGetAppConversations([
+            "conv-1",
+          ]);
+        expect(result?.waiting_for_answer).toBe(expected);
+      },
+    );
+
     it.each([false, true])(
       "returns no planner without server children or a stored hint, parent exists=%s",
       async (parentExists) => {
