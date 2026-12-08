@@ -97,7 +97,7 @@ export function ToolsContextMenu({
     >
       {/* Switch agent profile — only while starting a new conversation; the
           profile is locked once the conversation starts (OSS-5735). Selecting
-          a profile activates it (home) or recreates the blank conversation
+          a profile activates it (home) or replaces the blank conversation
           with it (see ChatInputProfileMenuContent). No archived gating: this
           never renders in a started (archivable) conversation. */}
       {showAgentProfileSwitch && (
