@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useBashCommandRunner } from "#/hooks/use-bash-command-runner";
 import {
+  keepLastKnownLimits,
   parseSubscriptionLimits,
   type ProviderLimits,
   SUBSCRIPTION_LIMITS_COMMAND,
@@ -18,13 +19,21 @@ import {
  * conversation only scopes the command transport, whose endpoint requires a
  * cwd inside the conversation workspace. A failed command shows both
  * providers unavailable.
+ *
+ * The Claude usage endpoint refuses (429, Retry-After: 300) after a few quick
+ * calls, so all chats share one query that re-checks every five minutes, and a
+ * transient refusal keeps the last known numbers.
  */
+const QUERY_KEY = ["subscription-limits"];
+const REFRESH_MS = 5 * 60_000;
+
 export const useSubscriptionLimits = () => {
   const { data: conversation } = useActiveConversation();
   const { backend } = useActiveBackend();
   const conversationId = conversation?.id;
   const workingDir = conversation?.workspace?.working_dir?.trim();
   const enabled = backend.kind === "local" && !!conversationId && !!workingDir;
+  const queryClient = useQueryClient();
 
   const runCommand = useBashCommandRunner(
     conversation?.conversation_url,
@@ -35,9 +44,12 @@ export const useSubscriptionLimits = () => {
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
 
+  // Per user: workingDir only scopes the command transport.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const query = useQuery<ProviderLimits[]>({
-    queryKey: ["subscription-limits", workingDir],
+    queryKey: QUERY_KEY,
     queryFn: async () => {
+      let stdout = "";
       try {
         const result = await runCommandRef.current(
           SUBSCRIPTION_LIMITS_COMMAND,
@@ -45,14 +57,19 @@ export const useSubscriptionLimits = () => {
           workingDir!,
           30,
         );
-        return parseSubscriptionLimits(result.stdout);
+        stdout = result.stdout;
       } catch {
-        return parseSubscriptionLimits("");
+        // Both providers show unavailable.
       }
+      return keepLastKnownLimits(
+        parseSubscriptionLimits(stdout),
+        queryClient.getQueryData<ProviderLimits[]>(QUERY_KEY),
+      );
     },
     enabled,
     retry: false,
-    staleTime: 60_000,
+    staleTime: REFRESH_MS,
+    refetchInterval: REFRESH_MS,
     gcTime: 1000 * 60 * 5,
     meta: { disableToast: true },
   });

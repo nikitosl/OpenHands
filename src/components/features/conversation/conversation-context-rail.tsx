@@ -32,6 +32,19 @@ import { useEventStore } from "#/stores/use-event-store";
 import type { ACPPlanEntry } from "#/types/agent-server/core/events/acp-plan-event";
 import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
 import { getSessionPlan } from "#/utils/session-plan";
+import type { ProviderLimits } from "#/utils/subscription-limits";
+import {
+  formatCompactTokenCount,
+  getContextWindowUsagePercentage,
+} from "#/utils/format-token-count";
+import {
+  type ContextWindowUsage,
+  useContextWindowUsage,
+} from "#/hooks/use-context-window-usage";
+import {
+  ProviderLimitsBlock,
+  UsageBar,
+} from "#/components/features/chat/components/subscription-limits-section";
 import { cn } from "#/utils/utils";
 import { BACKLOG_SMALL_BUTTON_CLASSNAME } from "./conversation-backlog-panel";
 import { ConversationBacklogRail } from "./conversation-backlog-rail";
@@ -282,6 +295,50 @@ interface McpGatewayListProps {
   onCheckAll: () => void;
 }
 
+export function SubscriptionLimitsList({
+  providers,
+  contextUsage,
+  now,
+}: {
+  providers: ProviderLimits[];
+  contextUsage: ContextWindowUsage | null;
+  now: number;
+}) {
+  const { t } = useTranslation("openhands");
+  const contextPercent = contextUsage
+    ? getContextWindowUsagePercentage(
+        contextUsage.perTurnToken,
+        contextUsage.contextWindow,
+      )
+    : 0;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {contextUsage && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-foreground">
+            {t(I18nKey.CONVERSATION$CONTEXT_WINDOW)}
+          </span>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="text-foreground">
+                {`${formatCompactTokenCount(contextUsage.perTurnToken)} / ${formatCompactTokenCount(contextUsage.contextWindow)}`}
+              </span>
+              <span className="shrink-0 text-xs text-muted">
+                {Math.round(contextPercent)}%
+              </span>
+            </div>
+            <UsageBar percent={contextPercent} testId="context-fill-bar-fill" />
+          </div>
+        </div>
+      )}
+      {providers.map((provider) => (
+        <ProviderLimitsBlock key={provider.id} provider={provider} now={now} />
+      ))}
+    </div>
+  );
+}
+
 export function McpGatewayList({
   servers,
   isLoading,
@@ -397,6 +454,7 @@ export function ConversationContextRail() {
         null;
   const backlog = useBacklog(workingDir, { poll: true });
   const limits = useSubscriptionLimits();
+  const contextUsage = useContextWindowUsage();
   const mcp = useMcpGateway();
   const globalInstructions = useGlobalInstructions();
 
@@ -407,12 +465,22 @@ export function ConversationContextRail() {
   const mcpConnected = mcp.servers.filter(
     (server) => server.status === "connected" || server.status === "expired",
   ).length;
-  const highestLimit = limits.data
-    ?.flatMap((provider) => provider.windows)
-    .reduce<number | null>(
-      (highest, window) => Math.max(highest ?? 0, window.usedPercent),
-      null,
-    );
+  const highestLimit = [
+    ...(limits.data?.flatMap((provider) => provider.windows) ?? []).map(
+      (window) => window.usedPercent,
+    ),
+    ...(contextUsage
+      ? [
+          getContextWindowUsagePercentage(
+            contextUsage.perTurnToken,
+            contextUsage.contextWindow,
+          ),
+        ]
+      : []),
+  ].reduce<number | null>(
+    (highest, percent) => Math.max(highest ?? 0, percent),
+    null,
+  );
 
   const blocks = useMemo<ContextRailBlock[]>(
     () => [
@@ -494,20 +562,11 @@ export function ConversationContextRail() {
             ? t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)
             : `${Math.round(highestLimit)}%`,
         content: limits.data ? (
-          <ul className="space-y-3">
-            {limits.data.map((provider) => (
-              <li key={provider.id} className="text-xs">
-                <div className="mb-1 flex justify-between gap-2 font-medium">
-                  <span>{provider.id}</span>
-                  <span>
-                    {provider.windows.length
-                      ? `${Math.round(Math.max(...provider.windows.map((window) => window.usedPercent)))}%`
-                      : t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <SubscriptionLimitsList
+            providers={limits.data}
+            contextUsage={contextUsage}
+            now={limits.fetchedAt}
+          />
         ) : (
           <p className="text-xs text-muted">
             {t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
@@ -519,8 +578,10 @@ export function ConversationContextRail() {
       backlog,
       globalInstructions.path,
       globalInstructions.text,
+      contextUsage,
       highestLimit,
       limits.data,
+      limits.fetchedAt,
       mcp,
       mcpConnected,
       openBacklog,

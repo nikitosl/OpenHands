@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   formatPlanName,
   formatResetTime,
+  getLimitErrorKey,
+  keepLastKnownLimits,
   parseSubscriptionLimits,
+  SUBSCRIPTION_LIMITS_COMMAND,
+  type ProviderLimits,
 } from "#/utils/subscription-limits";
+import { I18nKey } from "#/i18n/declaration";
 
 describe("parseSubscriptionLimits", () => {
   it("reads provider windows from the script output", () => {
@@ -81,6 +86,72 @@ describe("parseSubscriptionLimits", () => {
       error: "unavailable",
       windows: [],
     });
+  });
+});
+
+describe("SUBSCRIPTION_LIMITS_COMMAND", () => {
+  // The Claude usage endpoint answers 429 with Retry-After: 300 after a few
+  // quick calls; the UI must tell that apart from a broken sign-in.
+  it("reports a 429 answer as rate_limited", () => {
+    expect(SUBSCRIPTION_LIMITS_COMMAND).toContain(
+      'response.status === 429) throw new LimitError("rate_limited")',
+    );
+  });
+});
+
+describe("keepLastKnownLimits", () => {
+  const known: ProviderLimits = {
+    id: "claude",
+    plan: "team",
+    error: null,
+    windows: [{ kind: "five_hour", usedPercent: 2, resetsAt: 1 }],
+  };
+  const codex: ProviderLimits = {
+    id: "codex",
+    plan: null,
+    error: null,
+    windows: [{ kind: "weekly", usedPercent: 17, resetsAt: 2 }],
+  };
+
+  it.each(["rate_limited", "network", "http_error"])(
+    "keeps the last known windows after a %s re-check",
+    (error) => {
+      const next: ProviderLimits[] = [
+        { id: "claude", plan: null, error, windows: [] },
+        codex,
+      ];
+
+      expect(keepLastKnownLimits(next, [known, codex])).toEqual([known, codex]);
+    },
+  );
+
+  it("shows errors that need the user, and errors with nothing known", () => {
+    const expired: ProviderLimits = {
+      id: "claude",
+      plan: null,
+      error: "expired",
+      windows: [],
+    };
+    const limited: ProviderLimits = { ...expired, error: "rate_limited" };
+
+    expect(keepLastKnownLimits([expired, codex], [known, codex])[0]).toEqual(
+      expired,
+    );
+    expect(keepLastKnownLimits([limited, codex], undefined)[0]).toEqual(
+      limited,
+    );
+  });
+});
+
+describe("getLimitErrorKey", () => {
+  it.each([
+    ["not_signed_in", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_SIGN_IN],
+    ["expired", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED],
+    ["rate_limited", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RATE_LIMITED],
+    ["network", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE],
+    ["unavailable", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE],
+  ])("maps %s to its message", (error, key) => {
+    expect(getLimitErrorKey(error)).toBe(key);
   });
 });
 
