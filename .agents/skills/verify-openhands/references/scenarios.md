@@ -135,8 +135,7 @@ share. Where a family's behavior can depend on one, it gets a bullet, or a
 - A **taken port**, a service that **dies** after start (`service stop`), a
   session key that **rotates** (`restart --rotate-key`).
 - **Docker**: state that must survive the container being recreated, not
-  only restarted. **Windows** and the **desktop app**: paths, modifier keys,
-  window chrome.
+  only restarted. **Windows**: paths, modifier keys.
 - **Cloud and Enterprise backends**: a paused sandbox, a sandbox that takes
   seconds to start, a member who is not an admin, an instance that switched a
   feature off. This is the largest group of reports and the one a local run
