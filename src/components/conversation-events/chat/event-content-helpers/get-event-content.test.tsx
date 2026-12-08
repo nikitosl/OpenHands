@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   getActionContent: vi.fn(),
   getObservationContent: vi.fn(),
   getACPToolCallContent: vi.fn(),
+  getACPToolCallImageUrls: vi.fn(),
   getACPToolCallTitleKey: vi.fn(),
   stripRedundantTitlePrefix: vi.fn(),
   resolveVisualizerBody: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("./get-observation-content", () => ({
 
 vi.mock("./get-acp-tool-call-content", () => ({
   getACPToolCallContent: mocks.getACPToolCallContent,
+  getACPToolCallImageUrls: mocks.getACPToolCallImageUrls,
   getACPToolCallTitleKey: mocks.getACPToolCallTitleKey,
   stripRedundantTitlePrefix: mocks.stripRedundantTitlePrefix,
 }));
@@ -179,6 +181,7 @@ beforeEach(() => {
   mocks.translate.mockImplementation((key) => `translated:${key}`);
   mocks.getActionContent.mockReturnValue("action details");
   mocks.getObservationContent.mockReturnValue("observation details");
+  mocks.getACPToolCallImageUrls.mockReturnValue([]);
   mocks.resolveVisualizerBody.mockReturnValue(null);
 });
 
@@ -284,6 +287,7 @@ describe("getEventContent detail routing", () => {
     expect(mocks.getACPToolCallTitleKey).toHaveBeenCalledWith(event);
     expect(mocks.stripRedundantTitlePrefix).toHaveBeenCalledWith(event);
     expect(mocks.getACPToolCallContent).toHaveBeenCalledWith(event);
+    expect(mocks.getACPToolCallImageUrls).toHaveBeenCalledWith(event);
   });
 });
 

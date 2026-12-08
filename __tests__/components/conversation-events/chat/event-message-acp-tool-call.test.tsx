@@ -181,6 +181,49 @@ describe("EventMessage - ACPToolCallEvent dispatch", () => {
     expect(container).not.toHaveTextContent("no need to Read it back");
   });
 
+  it("shows an image returned by a Codex tool alongside its text output", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <EventMessage
+        event={makeEvent({
+          title: "Image generation",
+          tool_kind: "other",
+          raw_input: null,
+          raw_output: null,
+          content: [
+            {
+              type: "content",
+              content: {
+                type: "text",
+                text: "Generated image",
+              },
+            },
+            {
+              type: "content",
+              content: {
+                type: "image",
+                data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+                mime_type: "image/png",
+                uri: "/workspace/generated.png",
+              },
+            },
+          ],
+        })}
+        isLastMessage={false}
+        isInLast10Actions={false}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "BUTTON$EXPAND" }));
+
+    expect(screen.getByText(/Generated image/)).toBeInTheDocument();
+    expect(screen.getByTestId("image-preview")).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "src",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+    );
+  });
+
   it("dismisses the timestamp when details are expanded with a pointer", async () => {
     const user = userEvent.setup();
     renderWithProviders(
