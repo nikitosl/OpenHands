@@ -40,7 +40,7 @@ describe("conversation store", () => {
   it("starts with the complete transient state reset", () => {
     expect(useConversationStore.getState()).toMatchObject({
       isRightPanelShown: false,
-      selectedTab: "files",
+      selectedTab: "context",
       images: [],
       files: [],
       imagesMarkedUploadAsFile: [],

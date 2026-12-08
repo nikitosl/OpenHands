@@ -27,6 +27,14 @@ describe("ConversationMobilePanelPage", () => {
     expect(useConversationStore.getState().isRightPanelShown).toBe(true);
   });
 
+  it("opens on Context when no tab is selected", () => {
+    useConversationStore.setState({ selectedTab: null });
+
+    render(<ConversationMobilePanelPage onNavigateBack={vi.fn()} />);
+
+    expect(useConversationStore.getState().selectedTab).toBe("context");
+  });
+
   it("calls onNavigateBack when the back button is clicked", () => {
     const onNavigateBack = vi.fn();
     render(<ConversationMobilePanelPage onNavigateBack={onNavigateBack} />);

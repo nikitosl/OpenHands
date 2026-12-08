@@ -46,11 +46,11 @@ export function ConversationTabContent() {
   // The Project tab exists only while the conversation is in a project.
   const projectId = useConversationProjectId();
   const selectedTab =
-    storedTab === "project" && !projectId ? "files" : storedTab;
+    storedTab === "project" && !projectId ? "context" : storedTab;
 
   const activeTab = useMemo(
     () =>
-      TAB_CONFIG[selectedTab as keyof typeof TAB_CONFIG] ?? TAB_CONFIG.files,
+      TAB_CONFIG[selectedTab as keyof typeof TAB_CONFIG] ?? TAB_CONFIG.context,
     [selectedTab],
   );
 
@@ -59,11 +59,11 @@ export function ConversationTabContent() {
   const tabWrapperKey =
     selectedTab === "terminal"
       ? `${selectedTab}-${conversationId}`
-      : (selectedTab ?? "files");
+      : (selectedTab ?? "context");
 
   return (
     <TabContainer
-      label={t(CONVERSATION_TAB_LABEL_KEYS[selectedTab ?? "files"])}
+      label={t(CONVERSATION_TAB_LABEL_KEYS[selectedTab ?? "context"])}
     >
       <TabContentArea>
         <ConversationTabContentCrossfade

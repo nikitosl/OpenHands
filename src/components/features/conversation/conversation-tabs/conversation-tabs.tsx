@@ -82,9 +82,9 @@ export function ConversationTabs({
   useEffect(() => {
     const handlePanelVisibilityChange = () => {
       if (isRightPanelShown) {
-        // If no tab is selected, default to files tab
+        // If no tab is selected, default to context tab
         if (!selectedTab) {
-          onTabChange("files");
+          onTabChange("context");
         }
       }
     };
@@ -198,13 +198,12 @@ export function ConversationTabs({
     if (!persistedState.unpinnedTabs.includes(tab.tabValue)) return true;
     return selectedTab === tab.tabValue;
   });
+  // The compact header leads with Context, then Files; every other tab,
+  // Terminal included, opens from the ellipsis menu.
   const headerTabs =
     variant === "compact"
-      ? visibleTabs.filter(
-          (tab) =>
-            tab.tabValue === "files" ||
-            tab.tabValue === "terminal" ||
-            tab.tabValue === "context",
+      ? (["context", "files"] as const).flatMap((tabValue) =>
+          visibleTabs.filter((tab) => tab.tabValue === tabValue),
         )
       : visibleTabs;
 
