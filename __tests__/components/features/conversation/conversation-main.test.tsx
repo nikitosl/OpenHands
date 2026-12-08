@@ -339,7 +339,7 @@ describe("ConversationMain - Layout Transition Stability", () => {
     expect(screen.getByTestId("chat-interface")).toBeInTheDocument();
   });
 
-  it("uses fixed desktop panel widths without a resize handle", () => {
+  it("reserves space for the fixed desktop panel so the chat stays centered", () => {
     mockIsRightPanelShown = true;
 
     const { container } = renderConversationMain();
@@ -349,6 +349,9 @@ describe("ConversationMain - Layout Transition Stability", () => {
     );
     expect(screen.getByTestId("conversation-right-panel")).toHaveClass(
       "conversation-tools-width",
+    );
+    expect(screen.getByTestId("conversation-right-panel")).not.toHaveClass(
+      "absolute",
     );
     expect(container.querySelector(".cursor-ew-resize")).toBeNull();
   });

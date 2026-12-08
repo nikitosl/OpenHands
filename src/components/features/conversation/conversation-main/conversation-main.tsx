@@ -407,14 +407,13 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
           </div>
         ) : null}
 
-        {/* Workspace tools: fixed desktop drawer overlays the chat. */}
+        {/* Workspace tools: fixed desktop column reserves its own layout space. */}
         {!isMobile && (
           <div
             data-testid="conversation-right-panel"
             className={cn(
               "transition-all duration-300 ease-in-out overflow-hidden",
               getDesktopTabPanelClass(isRightPanelShown),
-              !isAutomationSetupMode && "absolute inset-y-0 right-0 z-20",
               isRightPanelShown &&
                 !isAutomationSetupMode &&
                 "conversation-tools-width shrink-0",
