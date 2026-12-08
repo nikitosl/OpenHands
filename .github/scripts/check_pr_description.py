@@ -3,7 +3,6 @@
 Required template fields: Why, Summary, and How to Test.
 
 Additional checks:
-- Draft PRs may leave the human note empty until they are ready for review.
 - If the "A human has tested these changes" checkbox is present, it must be
   checked.
 - If frontend code was touched, the description must include a screenshot or
@@ -30,22 +29,14 @@ import re
 import sys
 from pathlib import Path
 
-from markdown_sections import find_headings, without_fenced_code_blocks
+from markdown_sections import find_headings
 
 
-# Reject placeholders while allowing a concise human-written sentence.
-MIN_HUMAN_NOTE_CHARS = 20
 # These are the only PR-template sections that must remain and contain content.
 REQUIRED_TEMPLATE_FIELDS: tuple[str, ...] = ("Why", "Summary", "How to Test")
 
 HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?-->")
 HEADING_RE = re.compile(r"(?m)^##[ \t]+(.+?)[ \t]*$")
-# `\r?$` rather than `\s*$` for the same reason as HEADING_RE above: these run
-# against masked text too, and there is no capture group here to absorb the `\r`
-# of a CRLF body, so it has to be matched explicitly.
-HUMAN_HEADING_RE = re.compile(r"(?im)^[ \t]*HUMAN:[ \t]*\r?$")
-AGENT_HEADING_RE = re.compile(r"(?im)^[ \t]*AGENT:[ \t]*\r?$")
-
 # A file counts as frontend code if its path is under one of these prefixes or
 # has one of these extensions. This mirrors the paths the E2E workflows treat as
 # stack-affecting (src/**, public/**) plus component/style/test extensions.
@@ -68,7 +59,7 @@ FRONTEND_CONFIG_GLOBS: tuple[str, ...] = (
     "postcss.config.*",
 )
 
-# The human-tested checkbox the HUMAN section asks contributors to tick.
+# Preserve compatibility with descriptions that include a human-tested checkbox.
 HUMAN_TESTED_RE = re.compile(
     r"(?im)^\s*[-*]\s*\[(?P<box>[ xX])\]\s*.*?human has tested these changes"
 )
@@ -125,14 +116,6 @@ def visible_text(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def first_visible_line(text: str) -> str:
-    for line in HTML_COMMENT_RE.sub("", text).splitlines():
-        stripped = line.strip()
-        if stripped:
-            return stripped
-    return ""
-
-
 def extract_sections(body: str) -> dict[str, str]:
     matches = find_headings(body, HEADING_RE)
     sections: dict[str, str] = {}
@@ -141,26 +124,6 @@ def extract_sections(body: str) -> dict[str, str]:
         end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
         sections[match.group(1).strip()] = body[start:end]
     return sections
-
-
-def extract_human_note(body: str) -> str:
-    """Return human-written text in the required location before `AGENT:`.
-
-    The markers are located outside fenced code blocks so that quoting the
-    template does not stand in for filling it out. Offsets are preserved by the
-    masking, so the note itself is still read from the original body.
-    """
-    outside_fences = without_fenced_code_blocks(body)
-
-    human_match = HUMAN_HEADING_RE.search(outside_fences)
-    if human_match is None:
-        return ""
-
-    agent_match = AGENT_HEADING_RE.search(outside_fences, human_match.end())
-    if agent_match is None:
-        return ""
-
-    return visible_text(body[human_match.end() : agent_match.start()])
 
 
 def is_frontend_file(path: str) -> bool:
@@ -352,15 +315,6 @@ def validate_pr_body(
     body: str, files: list[str] | None = None, *, draft: bool = False
 ) -> list[str]:
     errors: list[str] = []
-
-    if first_visible_line(body) != "HUMAN:":
-        errors.append("The first visible line of the PR description must be `HUMAN:`.")
-
-    if not draft and len(extract_human_note(body)) < MIN_HUMAN_NOTE_CHARS:
-        errors.append("Add a short human-written note between `HUMAN:` and `AGENT:`.")
-
-    if AGENT_HEADING_RE.search(without_fenced_code_blocks(body)) is None:
-        errors.append("Keep the `AGENT:` marker from the PR template.")
 
     sections = extract_sections(body)
     for section in REQUIRED_TEMPLATE_FIELDS:

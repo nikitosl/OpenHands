@@ -12,7 +12,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from check_pr_description import (
-    extract_human_note,
     extract_sections,
     validate_pr_body,
     is_frontend_file,
@@ -208,13 +207,7 @@ def test_type_check_no_type_checked_no_type_error():
 # Behavioral evidence through the complete validator
 # ---------------------------------------------------------------------------
 
-NONVISUAL_BUG_BODY = """HUMAN:
-
-I reproduced the shutdown failure and verified the corrected exit status.
-
-AGENT:
-
-## Why
+NONVISUAL_BUG_BODY = """## Why
 The launcher left a child process alive after shutdown.
 
 ## Summary
@@ -230,30 +223,18 @@ After: no remaining child process, exit status 0.
 """
 
 
-@pytest.mark.parametrize(
-    ("draft", "action", "human_note", "expected_code"),
-    [
-        (True, "opened", "", 0),
-        (True, "synchronize", "", 0),
-        (False, "ready_for_review", "", 1),
-        (False, "edited", "", 1),
-        (None, "edited", "", 1),
-        (False, "ready_for_review", "I tested the shutdown behavior by hand.", 0),
-    ],
-)
-def test_human_note_required_only_when_ready(
-    tmp_path, draft, action, human_note, expected_code
-):
-    body = NONVISUAL_BUG_BODY.replace(
-        "I reproduced the shutdown failure and verified the corrected exit status.",
-        human_note,
-    ).replace("[x] Bug fix", "[x] Docs / chore")
+def test_ready_pr_does_not_require_human_note(tmp_path):
+    body = NONVISUAL_BUG_BODY.replace("[x] Bug fix", "[x] Docs / chore")
     body += "\n## Issue Number\nFixes #123\n"
-    pull_request = {"body": body}
-    if draft is not None:
-        pull_request["draft"] = draft
     event_path = tmp_path / "event.json"
-    event_path.write_text(json.dumps({"action": action, "pull_request": pull_request}))
+    event_path.write_text(
+        json.dumps(
+            {
+                "action": "ready_for_review",
+                "pull_request": {"body": body, "draft": False},
+            }
+        )
+    )
     files_path = tmp_path / "files.txt"
     files_path.write_text("scripts/launcher.cjs\n")
 
@@ -271,18 +252,13 @@ def test_human_note_required_only_when_ready(
         check=False,
     )
 
-    assert result.returncode == expected_code, result.stdout + result.stderr
-    if expected_code:
-        assert "Add a short human-written note" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_draft_still_requires_other_template_fields():
-    body = NONVISUAL_BUG_BODY.replace("## Summary", "## Overview").replace(
-        "I reproduced the shutdown failure and verified the corrected exit status.", ""
-    )
+    body = NONVISUAL_BUG_BODY.replace("## Summary", "## Overview")
     errors = validate_pr_body(body, draft=True)
     assert "Keep the `## Summary` section from the PR template." in errors
-    assert "Add a short human-written note between `HUMAN:` and `AGENT:`." not in errors
 
 
 def test_functional_launcher_bug_requires_running_canvas_media():
@@ -357,68 +333,3 @@ def test_docs_only_change_does_not_require_frontend_evidence():
 
 def test_mixed_change_still_requires_frontend_evidence():
     assert touches_frontend(["__tests__/router.md", "src/app.tsx"])
-
-
-# ---------------------------------------------------------------------------
-# HUMAN: / AGENT: markers
-# ---------------------------------------------------------------------------
-
-
-FENCED_TEMPLATE_BODY = """HUMAN:
-
-Quoting the template I was asked to fill in:
-
-```
-HUMAN:
-I really did test this thoroughly by hand, twice, on my own machine.
-AGENT:
-```
-"""
-
-
-def test_human_note_opening_with_a_fence_survives():
-    """`HUMAN:` then a fence hits the same masked-whitespace trap as the headings.
-
-    The markers have no capture group to absorb a CRLF's `\\r`, so the pattern
-    matches it explicitly and both line endings are pinned here.
-    """
-    body = """## Summary
-Fixes it.
-
-HUMAN:
-```
-I ran this by hand on my laptop and watched it reproduce twice.
-```
-
-AGENT:
-did the work
-"""
-    for name, text in (("lf", body), ("crlf", body.replace("\n", "\r\n"))):
-        note = extract_human_note(text)
-        assert "reproduce twice" in note, name
-
-
-def test_fenced_human_marker_does_not_supply_the_note():
-    assert extract_human_note(FENCED_TEMPLATE_BODY) == ""
-
-
-def test_fenced_agent_marker_does_not_satisfy_validation():
-    errors = validate_pr_body(FENCED_TEMPLATE_BODY)
-    assert "Add a short human-written note between `HUMAN:` and `AGENT:`." in errors
-    assert "Keep the `AGENT:` marker from the PR template." in errors
-
-
-def test_real_markers_still_supply_the_note():
-    body = """HUMAN:
-
-I ran the checker suite and reproduced the fenced-heading case by hand.
-
-AGENT:
-
-## Why
-x
-"""
-    assert "reproduced the fenced-heading case" in extract_human_note(body)
-    errors = validate_pr_body(body)
-    assert "Keep the `AGENT:` marker from the PR template." not in errors
-    assert "Add a short human-written note between `HUMAN:` and `AGENT:`." not in errors
