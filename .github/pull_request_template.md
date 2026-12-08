@@ -28,11 +28,9 @@ exactly what command you ran and include logs, screenshots, or reproduction note
 -
 
 ## Issue Number
-<!-- Required. The linked issue must carry the `ready-for-dev` label, which
-means it has clear acceptance criteria (and, for bugs, reproduction evidence).
-If no such issue exists yet, open one using the Bug or Feature Request template
-and wait for it to be labeled `ready-for-dev` before opening this PR. -->
-Fixes #
+<!-- Optional. Link an existing issue when one is relevant, for example:
+Fixes #123
+Do not create an issue only to satisfy this template. -->
 
 ## How to Test
 
