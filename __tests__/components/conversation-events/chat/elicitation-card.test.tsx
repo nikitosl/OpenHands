@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import { HttpError } from "@openhands/typescript-client";
@@ -128,6 +129,31 @@ it("answers a single question in one tap", async () => {
       action: "accept",
       content: { question_0: "SQLite" },
     }),
+  );
+});
+
+it("stops showing the session as waiting for an answer once answered", async () => {
+  const queryClient = new QueryClient();
+  const listKey = ["user", "conversations", 20, "local", null];
+  queryClient.setQueryData(listKey, {
+    pages: [{ items: [{ id: conversationId, waiting_for_answer: true }] }],
+    pageParams: [undefined],
+  });
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(
+    <QueryClientProvider client={queryClient}>
+      <Transcript />
+    </QueryClientProvider>,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: /SQLite/ }));
+
+  await waitFor(() =>
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer?: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(false),
   );
 });
 

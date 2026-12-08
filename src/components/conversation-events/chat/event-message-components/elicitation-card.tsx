@@ -1,8 +1,10 @@
 import React from "react";
 import { HttpError } from "@openhands/typescript-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
+import { patchConversationInCache } from "#/hooks/mutation/conversation-mutation-utils";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { I18nKey } from "#/i18n/declaration";
@@ -71,6 +73,7 @@ export const ElicitationCard = React.memo(function ElicitationCard({
   const { t } = useTranslation("openhands");
   const { conversationId } = useOptionalConversationId();
   const { data: conversation } = useActiveConversation();
+  const queryClient = useQueryClient();
   const fields = React.useMemo(
     () => parseElicitationForm(request.requested_schema),
     [request.requested_schema],
@@ -130,6 +133,12 @@ export const ElicitationCard = React.memo(function ElicitationCard({
           : undefined,
       );
       setSaved(answer);
+      // The sidebar polls slowly; stop showing the session as waiting for an
+      // answer now, then let the list confirm it with the server.
+      patchConversationInCache(queryClient, conversationId, {
+        waiting_for_answer: false,
+      });
+      queryClient.invalidateQueries({ queryKey: ["user", "conversations"] });
     } catch (error) {
       setErrorKey(
         error instanceof HttpError && error.status === 400
