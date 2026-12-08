@@ -88,10 +88,16 @@ describe("browser download behavior", () => {
     const anchor = document.createElement("a");
     const originalCreateElement = document.createElement.bind(document);
     const click = vi.spyOn(anchor, "click").mockImplementation(() => {});
-    vi.spyOn(document, "createElement").mockImplementation(
-      (tagName, options) =>
-        tagName === "a" ? anchor : originalCreateElement(tagName, options),
-    );
+    vi.spyOn(document, "createElement").mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions,
+    ) =>
+      tagName === "a"
+        ? anchor
+        : originalCreateElement(
+            tagName,
+            options,
+          )) as typeof document.createElement);
     const createObjectURL = vi.fn().mockReturnValue("blob:report");
     const revokeObjectURL = vi.fn();
     const originalWindow = window;

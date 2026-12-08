@@ -161,14 +161,15 @@ describe("PathComponent", () => {
 
   it("falls back to the original path and logs decoding errors", () => {
     const createElement = document.createElement.bind(document);
-    vi.spyOn(document, "createElement").mockImplementation(
-      (tagName, options) => {
-        if (tagName === "textarea") {
-          throw new Error("decode failed");
-        }
-        return createElement(tagName, options);
-      },
-    );
+    vi.spyOn(document, "createElement").mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions,
+    ) => {
+      if (tagName === "textarea") {
+        throw new Error("decode failed");
+      }
+      return createElement(tagName, options);
+    }) as typeof document.createElement);
     const errorSpy = vi
       .spyOn(EventLogger, "error")
       .mockImplementation(() => {});
