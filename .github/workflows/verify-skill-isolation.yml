@@ -30,7 +30,7 @@ permissions:
 jobs:
     verify-skill-isolation:
         name: Verify skill isolation
-        runs-on: ubuntu-latest
+        runs-on: macos-latest
         timeout-minutes: 5
         steps:
             # Use only trusted base-branch code and GitHub metadata. Never check out
