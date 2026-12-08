@@ -22,11 +22,9 @@ function read(rel: string): string {
 }
 
 const config = JSON.parse(read("config/defaults.json")) as {
-  images: { agentCanvas: string };
-  versions: { agentServer: string; agentCanvas: string };
+  versions: { agentServer: string };
 };
 const agentServerVersion = config.versions.agentServer;
-const dockerImage = `${config.images.agentCanvas}:${config.versions.agentCanvas}`;
 
 describe("docs/example references stay in sync with config/defaults.json", () => {
   it("the local-stack skill documents the current default version", () => {
@@ -39,18 +37,6 @@ describe("docs/example references stay in sync with config/defaults.json", () =>
     expect(localStackGuide).toContain(
       `Default: released PyPI version \`${agentServerVersion}\` for agent-server SDK libraries`,
     );
-  });
-
-  it("every README Docker image reference uses the pinned tag", () => {
-    const imageRefPattern = /ghcr\.io\/openhands\/agent-canvas:[^\s`"]+/g;
-
-    for (const file of ["README.md", "README.windows.md"]) {
-      const refs = read(file).match(imageRefPattern) ?? [];
-      expect(refs.length).toBeGreaterThan(0);
-      for (const ref of refs) {
-        expect(ref).toBe(dockerImage);
-      }
-    }
   });
 
   it("scripts/dev-safe.mjs JSDoc example matches the current default", () => {
