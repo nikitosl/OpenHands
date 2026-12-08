@@ -70,7 +70,7 @@ describe("conversation localStorage utilities", () => {
       const state = getConversationState("task-uuid-123");
 
       expect(state.conversationMode).toBe("code");
-      expect(state.selectedTab).toBe("files");
+      expect(state.selectedTab).toBe("context");
       expect(
         localStorage.getItem(
           `${LOCAL_STORAGE_KEYS.CONVERSATION_STATE}-task-uuid-123`,
@@ -185,7 +185,7 @@ describe("conversation localStorage utilities", () => {
       const state = getConversationState(conversationId);
 
       expect(state.subConversationTaskId).toBeNull();
-      expect(state.selectedTab).toBe("files");
+      expect(state.selectedTab).toBe("context");
       expect(state.unpinnedTabs).toEqual([]);
       expect(state.unpinnedOverviewSections).toEqual([]);
       expect(state.unpinnedOverviewGitParts).toEqual([]);
@@ -251,7 +251,7 @@ describe("conversation localStorage utilities", () => {
       const state = getConversationState(conversationId);
 
       expect(state.subConversationTaskId).toBe("task-123");
-      expect(state.selectedTab).toBe("files");
+      expect(state.selectedTab).toBe("context");
       expect(state.unpinnedTabs).toEqual([]);
     });
 
@@ -270,7 +270,7 @@ describe("conversation localStorage utilities", () => {
 
       const state = getConversationState(conversationId);
 
-      expect(state.selectedTab).toBe("files");
+      expect(state.selectedTab).toBe("context");
     });
 
     it("migrates a stored Diffs (changes) tab selection to Commits", () => {

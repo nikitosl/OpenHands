@@ -139,7 +139,7 @@ export const useConversationStore = create<ConversationStore>()(
       isRightPanelShown: false,
       isOverviewPanelShown: false,
       isOverviewPanelPeeked: false,
-      selectedTab: "files" as ConversationTab,
+      selectedTab: "context" as ConversationTab,
       commitsAutoExpandSection: null,
       images: [],
       files: [],

@@ -61,7 +61,7 @@ export interface ConversationState {
 }
 
 const DEFAULT_CONVERSATION_STATE: ConversationState = {
-  selectedTab: "files",
+  selectedTab: "context",
   unpinnedTabs: [],
   unpinnedOverviewSections: [...DEFAULT_UNPINNED_OVERVIEW_SECTIONS],
   unpinnedOverviewGitParts: [...DEFAULT_UNPINNED_OVERVIEW_GIT_PARTS],

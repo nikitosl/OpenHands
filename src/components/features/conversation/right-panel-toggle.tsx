@@ -41,7 +41,7 @@ export function RightPanelToggle({ className }: RightPanelToggleProps) {
     setConversationState(conversationId, { rightPanelShown: true });
     const { selectedTab } = useConversationStore.getState();
     if (!selectedTab) {
-      setSelectedTab("files");
+      setSelectedTab("context");
     }
     navigate(`/conversations/${conversationId}/panel`);
   };

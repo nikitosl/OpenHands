@@ -127,13 +127,13 @@ describe("ConversationTabContent", () => {
       expect(panel).not.toHaveAttribute("aria-labelledby");
     });
 
-    it("should render files tab when selectedTab is null", async () => {
+    it("should render context tab when selectedTab is null", async () => {
       setSelectedTab(null);
 
       render(<ConversationTabContent />, { wrapper: createWrapper() });
 
       await waitFor(() => {
-        expect(screen.getByTestId("files-tab-content")).toBeInTheDocument();
+        expect(screen.getByTestId("context-tab-content")).toBeInTheDocument();
       });
     });
   });
@@ -153,13 +153,13 @@ describe("ConversationTabContent", () => {
       ).toBeInTheDocument();
     });
 
-    it("falls back to Files once the conversation is in no project", async () => {
+    it("falls back to Context once the conversation is in no project", async () => {
       setSelectedTab("project");
 
       render(<ConversationTabContent />, { wrapper: createWrapper() });
 
       expect(
-        await screen.findByTestId("files-tab-content"),
+        await screen.findByTestId("context-tab-content"),
       ).toBeInTheDocument();
       expect(screen.queryByTestId("project-tab-content")).toBeNull();
     });

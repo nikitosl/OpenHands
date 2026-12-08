@@ -520,7 +520,7 @@ describe("ConversationTabs localStorage behavior", () => {
       ).toBeDisabled();
     });
 
-    it("keeps only Files, Terminal, and Context in the compact header", () => {
+    it("keeps only Context, then Files, in the compact header", () => {
       setActiveTabState("planner");
       useConversationStore.setState({
         planContent: "# Plan content",
@@ -530,13 +530,14 @@ describe("ConversationTabs localStorage behavior", () => {
         wrapper: createWrapper(REAL_CONVERSATION_ID),
       });
 
-      expect(screen.getByTestId("conversation-tab-files")).toBeInTheDocument();
       expect(
-        screen.getByTestId("conversation-tab-terminal"),
-      ).toBeInTheDocument();
+        screen
+          .getAllByRole("tab")
+          .map((tab) => tab.getAttribute("data-testid")),
+      ).toEqual(["conversation-tab-context", "conversation-tab-files"]);
       expect(
-        screen.getByTestId("conversation-tab-context"),
-      ).toBeInTheDocument();
+        screen.queryByTestId("conversation-tab-terminal"),
+      ).not.toBeInTheDocument();
       expect(
         screen.queryByTestId("conversation-tab-planner"),
       ).not.toBeInTheDocument();
