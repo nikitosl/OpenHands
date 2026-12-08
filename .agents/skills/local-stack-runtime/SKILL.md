@@ -14,7 +14,7 @@ Maintain the shared configuration and launch plumbing across Vite/static develop
 3. Preserve coordinated process-tree shutdown and fail fast on missing prerequisites.
 4. Keep Agent Server and automation versions compatible and authentication keys correctly scoped.
 5. Update documentation and version-drift tests when changing pins or launch commands.
-6. Validate each affected launch mode rather than assuming Vite, static, npm, Docker, and Electron behave identically.
+6. Validate each affected launch mode rather than assuming Vite, static, and npm behave identically.
 
 ## Reference
 

@@ -166,9 +166,7 @@ container** — Canvas drives it the same way, but since a fresh container has n
 host login, you supply credentials through the UI and Canvas sends them inline
 on the conversation start request.
 
-A ready-to-run setup lives in
-[`examples/acp-docker/`](../examples/acp-docker/) (`docker compose up`, then
-point Canvas at it). In short:
+In short:
 
 ```bash
 # 1. Agent Server in a container (CORS allows localhost, so the browser talks

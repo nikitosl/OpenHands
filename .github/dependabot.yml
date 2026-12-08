@@ -48,7 +48,6 @@ updates:
         patterns:
           - "react-router"
           - "@react-router/*"
-          - "@vercel/react-router"
           - "isbot"
       testing:
         patterns:
