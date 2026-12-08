@@ -45,8 +45,8 @@ candidate. Sources, roughly in order of yield:
    with `browser key down <Key> [--repeat N]` and `browser key up <Key>`
    (`browser press` sends one keydown and keyup).
 6. **Backends and modes**: local vs Cloud backend, public vs local auth, ACP
-   agents, partial stacks (`agent-canvas --help`), Electron, Docker, and the
-   embeddable library (`src/index.ts` / `build:lib`).
+   agents, partial stacks (`agent-canvas --help`), and the embeddable
+   library (`src/index.ts` / `build:lib`).
 7. **Docs and tests**: `README.md`, `docs/*.md` describe
    intended behavior. The Playwright suites under `tests/e2e/` (mock-LLM, live,
    bind-policy, live-acp) assert behaviors a user sees too: read them for

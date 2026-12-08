@@ -138,13 +138,13 @@ const NON_USER_FACING = [
   // The MSW mock API and dev-only helpers never reach a launched stack.
   /^src\/mocks\//,
   /^src\/dev\//,
-  // Build, i18n and pin-bump CI tooling under scripts/; the launchers there are F26's.
+  // Build, i18n and SDK-pin CI tooling under scripts/; the launchers there are F26's.
   /^scripts\/[^/]+\.cjs$/,
-  /^scripts\/(stryker-diff|generate-icons|brand-dev-electron|check-sdk-version-sync|bump-pins)\.mjs$/,
+  /^scripts\/check-sdk-version-sync\.mjs$/,
   /\.test\.[cm]?[jt]sx?$/,
   // Lint, unit-test and Playwright configuration: CI tooling, not the build.
   /^eslint\.config\.[cm]?js$/,
-  /^(vitest\.setup|stryker\.config)\.[cm]?[jt]s$/,
+  /^vitest\.setup\.[cm]?[jt]s$/,
   /^playwright(\.[a-z0-9-]+)?\.config\.ts$/,
   /^(README|CHANGELOG|AGENTS|MAINTAINERS)[^/]*\.md$/,
   /^\.[^/]+$/,
