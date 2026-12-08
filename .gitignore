@@ -18,12 +18,10 @@ __pycache__
 /test-results/
 /test-results-live/
 /test-results-mock-llm/
-/test-results-windows-install/
 /.mock-llm-markers/
 /playwright-report/
 /playwright-report-live/
 /playwright-report-mock-llm/
-/playwright-report-windows-install/
 /blob-report/
 /playwright/.cache/
 /.stryker-tmp/

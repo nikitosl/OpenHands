@@ -58,13 +58,9 @@ describe("agent-canvas CLI", () => {
     try {
       // The occupied port prevents any service from starting. Stub only uvx
       // discovery so this CLI diagnostic test also runs without Python tools.
-      if (process.platform === "win32") {
-        writeFileSync(resolve(state, "uvx.cmd"), "@exit /b 0\r\n");
-      } else {
-        writeFileSync(resolve(state, "uvx"), "#!/bin/sh\nexit 0\n", {
-          mode: 0o700,
-        });
-      }
+      writeFileSync(resolve(state, "uvx"), "#!/bin/sh\nexit 0\n", {
+        mode: 0o700,
+      });
       const child = spawn(
         process.execPath,
         ["bin/agent-canvas.mjs", "--backend-only", "--port", String(port)],
@@ -108,7 +104,6 @@ describe("agent-canvas CLI", () => {
     const tempRoot = mkdtempSync(resolve(tmpdir(), "agent-canvas-bin-"));
     const stubBinDir = mkdtempSync(resolve(tmpdir(), "agent-canvas-stub-bin-"));
     const badSdkDir = mkdtempSync(resolve(tmpdir(), "agent-canvas-bad-sdk-"));
-    const isWindows = process.platform === "win32";
 
     try {
       mkdirSync(resolve(tempRoot, "bin"));
@@ -119,21 +114,17 @@ describe("agent-canvas CLI", () => {
       symlinkSync(
         resolve(repoRoot, "scripts"),
         resolve(tempRoot, "scripts"),
-        isWindows ? "junction" : "dir",
+        "dir",
       );
       symlinkSync(
         resolve(repoRoot, "config"),
         resolve(tempRoot, "config"),
-        isWindows ? "junction" : "dir",
+        "dir",
       );
 
-      if (isWindows) {
-        writeFileSync(resolve(stubBinDir, "uvx.cmd"), "@exit /b 0\r\n");
-      } else {
-        const uvxPath = resolve(stubBinDir, "uvx");
-        writeFileSync(uvxPath, "#!/bin/sh\nexit 0\n");
-        chmodSync(uvxPath, 0o755);
-      }
+      const uvxPath = resolve(stubBinDir, "uvx");
+      writeFileSync(uvxPath, "#!/bin/sh\nexit 0\n");
+      chmodSync(uvxPath, 0o755);
 
       const child = spawn(
         process.execPath,
@@ -148,13 +139,6 @@ describe("agent-canvas CLI", () => {
             OH_CANVAS_SAFE_BACKEND_PORT: "19910",
             OH_CANVAS_SAFE_AUTOMATION_PORT: "19911",
             OH_CANVAS_SAFE_VITE_PORT: "19913",
-            ...(isWindows
-              ? {
-                  PATHEXT: process.env.PATHEXT ?? ".CMD;.EXE;.BAT;.COM",
-                  SystemRoot: process.env.SystemRoot ?? "",
-                  USERPROFILE: process.env.USERPROFILE ?? "",
-                }
-              : {}),
           },
           stdio: ["ignore", "pipe", "pipe"],
         },

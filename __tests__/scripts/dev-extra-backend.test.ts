@@ -98,7 +98,7 @@ describe("buildExtraBackendConfig", () => {
 });
 
 describe("dev-extra-backend CLI shutdown", () => {
-  it.skipIf(process.platform === "win32")(
+  it(
     "cleans up the detached agent-server when the launcher receives SIGHUP",
     async () => {
       // The agent-server is spawned detached (getProcessTreeSpawnOptions), so
