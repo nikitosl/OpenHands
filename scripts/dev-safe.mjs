@@ -389,7 +389,7 @@ export function formatMissingUvxGuidance(cwd = process.cwd()) {
     '   export PATH="$HOME/.local/bin:$PATH"',
     "   command -v uvx",
     "",
-    "Need Windows or another install method? https://docs.astral.sh/uv/getting-started/installation/",
+    "Need another install method? https://docs.astral.sh/uv/getting-started/installation/",
     `See the local Quickstart for details: ${readmePath}`,
     "",
     "Other options:",
@@ -398,24 +398,10 @@ export function formatMissingUvxGuidance(cwd = process.cwd()) {
   ].join("\n");
 }
 
-function npmBinCandidates(binName, platform = process.platform) {
-  const candidates = [binName];
-  if (platform === "win32") {
-    candidates.push(`${binName}.cmd`, `${binName}.ps1`);
-  }
-  return candidates;
-}
-
-export function getMissingFrontendDependencyBins(
-  cwd = process.cwd(),
-  platform = process.platform,
-) {
+export function getMissingFrontendDependencyBins(cwd = process.cwd()) {
   const binDir = path.join(cwd, "node_modules", ".bin");
   return FRONTEND_REQUIRED_BINS.filter(
-    (binName) =>
-      !npmBinCandidates(binName, platform).some((candidate) =>
-        existsSync(path.join(binDir, candidate)),
-      ),
+    (binName) => !existsSync(path.join(binDir, binName)),
   );
 }
 
@@ -436,11 +422,8 @@ export function formatMissingFrontendDependenciesGuidance(
   ].join("\n");
 }
 
-export function validateFrontendDependencies(
-  cwd = process.cwd(),
-  platform = process.platform,
-) {
-  const missingBins = getMissingFrontendDependencyBins(cwd, platform);
+export function validateFrontendDependencies(cwd = process.cwd()) {
+  const missingBins = getMissingFrontendDependencyBins(cwd);
   if (missingBins.length > 0) {
     throw new Error(
       formatMissingFrontendDependenciesGuidance(missingBins, cwd),
@@ -1084,24 +1067,9 @@ export { buildRuntimeServicesInfo };
 
 export function buildNpmScriptCommand(
   scriptName,
-  platform = process.platform,
   env = process.env,
   nodeExecPath = process.execPath,
 ) {
-  // On Windows, always use cmd.exe regardless of whether npm_execpath is set.
-  // npm_execpath points to a path like
-  // "C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js" which contains
-  // spaces. When that path is passed as an argument with shell:true in
-  // spawnService, cmd.exe splits on the space and tries to run "C:\Program"
-  // as a command, producing "not recognized as an internal or external command".
-  // Using "npm" via cmd.exe avoids the problem entirely.
-  if (platform === "win32") {
-    return {
-      command: env.ComSpec || "cmd.exe",
-      args: ["/d", "/s", "/c", "npm", "run", scriptName],
-    };
-  }
-
   if (env.npm_execpath) {
     return {
       command: env.npm_node_execpath || nodeExecPath,

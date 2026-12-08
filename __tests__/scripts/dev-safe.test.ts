@@ -411,7 +411,7 @@ describe("frontend dependency preflight", () => {
   it("reports required npm binaries when node_modules has not been installed", () => {
     const root = makeTempRoot();
 
-    expect(getMissingFrontendDependencyBins(root, "linux")).toEqual([
+    expect(getMissingFrontendDependencyBins(root)).toEqual([
       "cross-env",
       "react-router",
     ]);
@@ -422,16 +422,8 @@ describe("frontend dependency preflight", () => {
     writeBin(root, "cross-env");
     writeBin(root, "react-router");
 
-    expect(getMissingFrontendDependencyBins(root, "linux")).toEqual([]);
-    expect(() => validateFrontendDependencies(root, "linux")).not.toThrow();
-  });
-
-  it("accepts Windows command shims", () => {
-    const root = makeTempRoot();
-    writeBin(root, "cross-env.cmd");
-    writeBin(root, "react-router.cmd");
-
-    expect(getMissingFrontendDependencyBins(root, "win32")).toEqual([]);
+    expect(getMissingFrontendDependencyBins(root)).toEqual([]);
+    expect(() => validateFrontendDependencies(root)).not.toThrow();
   });
 
   it("formats an actionable npm ci message", () => {
@@ -1070,35 +1062,9 @@ describe("getOrCreatePersistedSessionApiKey", () => {
 });
 
 describe("buildNpmScriptCommand", () => {
-  it("runs npm through cmd.exe on Windows even when npm_execpath is set", () => {
-    // npm_execpath points to a path with spaces like
-    // "C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js".
-    // spawnService uses shell:true on Windows, so passing that path as an
-    // argument causes cmd.exe to split on the space and fail with
-    // "'C:\Program' is not recognized as an internal or external command".
-    // The win32 branch must fire BEFORE the npm_execpath branch.
+  it("reuses npm's own CLI path when available", () => {
     const command = buildNpmScriptCommand(
       "dev:frontend",
-      "win32",
-      {
-        ComSpec: "C:\\Windows\\System32\\cmd.exe",
-        npm_execpath:
-          "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
-        npm_node_execpath: "C:\\Program Files\\nodejs\\node.exe",
-      },
-      "C:\\Program Files\\nodejs\\node.exe",
-    );
-
-    expect(command).toEqual({
-      command: "C:\\Windows\\System32\\cmd.exe",
-      args: ["/d", "/s", "/c", "npm", "run", "dev:frontend"],
-    });
-  });
-
-  it("reuses npm's own CLI path when available on POSIX", () => {
-    const command = buildNpmScriptCommand(
-      "dev:frontend",
-      "linux",
       {
         npm_execpath: "/usr/lib/node_modules/npm/bin/npm-cli.js",
         npm_node_execpath: "/usr/bin/node",
@@ -1112,8 +1078,8 @@ describe("buildNpmScriptCommand", () => {
     });
   });
 
-  it("runs npm directly on POSIX platforms", () => {
-    const command = buildNpmScriptCommand("dev:frontend", "linux", {});
+  it("runs npm directly without npm_execpath", () => {
+    const command = buildNpmScriptCommand("dev:frontend", {});
 
     expect(command).toEqual({
       command: "npm",
@@ -1121,25 +1087,6 @@ describe("buildNpmScriptCommand", () => {
     });
   });
 
-  it("runs npm through cmd.exe on Windows", () => {
-    const command = buildNpmScriptCommand("dev:frontend", "win32", {
-      ComSpec: "C:\\Windows\\System32\\cmd.exe",
-    });
-
-    expect(command).toEqual({
-      command: "C:\\Windows\\System32\\cmd.exe",
-      args: ["/d", "/s", "/c", "npm", "run", "dev:frontend"],
-    });
-  });
-
-  it("falls back to cmd.exe when ComSpec is unavailable on Windows", () => {
-    const command = buildNpmScriptCommand("dev:frontend", "win32", {});
-
-    expect(command).toEqual({
-      command: "cmd.exe",
-      args: ["/d", "/s", "/c", "npm", "run", "dev:frontend"],
-    });
-  });
 });
 
 describe("dev-safe CLI startup", () => {
@@ -1193,7 +1140,7 @@ describe("dev-safe CLI startup", () => {
     expect(output).toContain("spawn uvx ENOENT");
   });
 
-  it.skipIf(process.platform === "win32")(
+  it(
     "cleans up the detached agent-server when the launcher receives SIGHUP",
     async () => {
       // Services are spawned detached (getProcessTreeSpawnOptions), so killing

@@ -88,7 +88,6 @@ import {
   createShutdownHookRegistry,
   getProcessTreeSpawnOptions,
   isProcessRunning,
-  resolveWindowsCommand,
   signalProcessTree,
 } from "./dev-process-utils.mjs";
 import { fileLog, stripAnsi } from "./logger.mjs";
@@ -618,10 +617,9 @@ async function buildConfig(args, env = process.env) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 function commandExists(cmd) {
-  const result =
-    process.platform === "win32"
-      ? spawnSync("where.exe", [cmd], { stdio: "pipe" })
-      : spawnSync("sh", ["-c", `command -v ${cmd}`], { stdio: "pipe" });
+  const result = spawnSync("sh", ["-c", `command -v ${cmd}`], {
+    stdio: "pipe",
+  });
 
   return result.status === 0;
 }
@@ -728,7 +726,7 @@ function registerShutdownHook(hook) {
 
 function spawnService(name, command, args, options = {}) {
   const proc = spawn(
-    resolveWindowsCommand(command),
+    command,
     args,
     getProcessTreeSpawnOptions({
       stdio: ["ignore", "pipe", "pipe"],
@@ -1037,24 +1035,21 @@ function readPinnedKvSecret(filePath) {
     throw new Error(`${filePath} is not a regular file`);
   }
   // O_NOFOLLOW and O_NONBLOCK close the gap between the lstat above and the
-  // open, where the platform has them (not on Windows): a path swapped for a
-  // symbolic link fails to open, and one swapped for a FIFO does not block.
+  // open: a path swapped for a symbolic link fails to open, and one swapped
+  // for a FIFO does not block.
   const fd = openSync(
     filePath,
-    fsConstants.O_RDONLY |
-      (fsConstants.O_NOFOLLOW ?? 0) |
-      (fsConstants.O_NONBLOCK ?? 0),
+    fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK,
   );
   try {
     const opened = fstatSync(fd);
     if (!opened.isFile()) {
       throw new Error(`${filePath} is not a regular file`);
     }
-    if (process.platform !== "win32" && opened.mode & 0o077) {
+    if (opened.mode & 0o077) {
       fchmodSync(fd, 0o600);
     }
-    // Read the same way as docker/entrypoint.sh: trailing line breaks are not
-    // part of the key, and a blank file counts as not pinned yet.
+    // Trailing line breaks are not part of the key, and a blank file counts as not pinned yet.
     return readFileSync(fd, "utf8").replace(/[\r\n]+$/, "");
   } finally {
     closeSync(fd);

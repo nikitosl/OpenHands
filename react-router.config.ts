@@ -1,6 +1,5 @@
 import type { Config } from "@react-router/dev/config";
 import { fileURLToPath } from "node:url";
-import { vercelPreset } from "@vercel/react-router/vite";
 
 const normalizeBasePath = (value?: string) => {
   const raw = value?.trim();
@@ -49,11 +48,6 @@ const moveBuildEntry = async (
 };
 
 const unpackClientDirectoryOnce = async () => {
-  if (process.env.VERCEL) {
-    // Vercel's React Router builder reads static assets from build/client.
-    return;
-  }
-
   const fs = await import("fs");
   const path = await import("path");
 
@@ -97,6 +91,5 @@ export default {
   appDirectory: "src",
   ...(basename ? { basename } : {}),
   buildEnd: unpackClientDirectory,
-  presets: [vercelPreset()],
   ssr: false,
 } satisfies Config;

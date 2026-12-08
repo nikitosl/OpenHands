@@ -38,14 +38,12 @@ function commandExists(command) {
 }
 
 function platformCommand(command) {
-  return process.platform === "win32" ? `${command}.cmd` : command;
+  return command;
 }
 
 function localPlaywrightExists() {
-  const executable =
-    process.platform === "win32" ? "playwright.cmd" : "playwright";
   return existsSync(
-    path.join(process.cwd(), "node_modules", ".bin", executable),
+    path.join(process.cwd(), "node_modules", ".bin", "playwright"),
   );
 }
 

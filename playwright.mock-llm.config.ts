@@ -50,7 +50,7 @@ process.env.MOCK_LLM_SESSION_API_KEY = sessionApiKey;
 const STATE_DIR = resolve(".tmp/mock-llm-state");
 
 // Automation DB lives at $parent_of_STATE_DIR/automation/automations.db,
-// mirroring docker/entrypoint.sh which uses $HOME/.openhands/automation/automations.db.
+// mirroring the launchers, which use $HOME/.openhands/automation/automations.db.
 // Both STATE_DIR and AUTOMATION_DB_DIR must be cleaned between runs to avoid stale data.
 const AUTOMATION_DB_DIR = join(dirname(STATE_DIR), "automation");
 

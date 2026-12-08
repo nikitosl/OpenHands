@@ -57,7 +57,6 @@ import {
 import {
   getProcessTreeSpawnOptions,
   isProcessRunning,
-  resolveWindowsCommand,
   signalProcessTree,
 } from "./dev-process-utils.mjs";
 import {
@@ -211,10 +210,9 @@ NOTES:
 // ═══════════════════════════════════════════════════════════════════════════
 
 function commandExists(cmd) {
-  const result =
-    process.platform === "win32"
-      ? spawnSync("where.exe", [cmd], { stdio: "pipe" })
-      : spawnSync("sh", ["-c", `command -v ${cmd}`], { stdio: "pipe" });
+  const result = spawnSync("sh", ["-c", `command -v ${cmd}`], {
+    stdio: "pipe",
+  });
 
   return result.status === 0;
 }
@@ -244,7 +242,7 @@ let shuttingDown = false;
 
 function spawnService(name, command, args, options = {}) {
   const proc = spawn(
-    resolveWindowsCommand(command),
+    command,
     args,
     getProcessTreeSpawnOptions({
       stdio: ["ignore", "pipe", "pipe"],

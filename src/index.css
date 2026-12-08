@@ -59,10 +59,6 @@
   padding-left: calc(env(safe-area-inset-left, 0px) + 0.625rem);
 }
 
-.app-shell-titlebar-inset {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 1.75rem);
-}
-
 body {
   margin: 0;
   background-color: var(--oh-color-base);

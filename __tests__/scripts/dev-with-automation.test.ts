@@ -437,13 +437,9 @@ describe("buildConfig", () => {
       }
     `;
     // Only command discovery is stubbed. No backend executes in this probe.
-    if (process.platform === "win32") {
-      writeFileSync(path.join(probeHome, "uvx.cmd"), "@exit /b 0\r\n");
-    } else {
-      writeFileSync(path.join(probeHome, "uvx"), "#!/bin/sh\nexit 0\n", {
-        mode: 0o700,
-      });
-    }
+    writeFileSync(path.join(probeHome, "uvx"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o700,
+    });
     // An ambient TMUX_TMPDIR (e.g. npm test run inside tmux) would mask the
     // default; only the case's own env may set it.
     const { TMUX_TMPDIR: _ambientTmuxTmpDir, ...parentEnv } = process.env;
@@ -1306,7 +1302,7 @@ describe("superviseService", () => {
 });
 
 describe("dev-with-automation CLI", () => {
-  it.skipIf(process.platform === "win32")(
+  it(
     "cleans up detached services when the launcher receives SIGHUP",
     async () => {
       const moduleUrl = pathToFileURL(
@@ -1518,7 +1514,7 @@ describe("dev-with-automation CLI", () => {
       socket.once("error", () => resolve(false));
     });
 
-  it.skipIf(process.platform === "win32")(
+  it(
     "stops the stack and exits 1 when the automation backend exits during startup",
     async () => {
       // Exits the way automation does when a database migration fails.
@@ -1548,7 +1544,7 @@ describe("dev-with-automation CLI", () => {
     30_000,
   );
 
-  it.skipIf(process.platform === "win32")(
+  it(
     "announces the stack without waiting for the automation backend",
     async () => {
       // Listening but not ready yet: the first two health probes get 503, so
@@ -1637,15 +1633,10 @@ describe("dev-with-automation CLI", () => {
     // runners that don't have uv installed. The prerequisite check must
     // succeed so the LOCAL_PATH validation guard (the actual subject of this
     // test, which runs immediately after) is exercised.
-    const isWindows = process.platform === "win32";
     const stubBinDir = mkdtempSync(path.join(tmpdir(), "stub-bin-"));
-    if (isWindows) {
-      writeFileSync(path.join(stubBinDir, "uvx.cmd"), "@exit /b 0\r\n");
-    } else {
-      writeFileSync(path.join(stubBinDir, "uvx"), "#!/bin/sh\nexit 0\n", {
-        mode: 0o755,
-      });
-    }
+    writeFileSync(path.join(stubBinDir, "uvx"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
 
     // Act: spawn `dev-with-automation.mjs` with that path set. Stubbed `uvx`
     // is prepended to PATH so the prerequisite check passes; the validation
@@ -1657,14 +1648,6 @@ describe("dev-with-automation CLI", () => {
         PATH: `${stubBinDir}${path.delimiter}${process.env.PATH ?? ""}`,
         HOME: process.env.HOME ?? "",
         OH_AGENT_SERVER_LOCAL_PATH: emptyDir,
-        // Windows needs these for `where.exe` to resolve the stub and npm
-        ...(isWindows
-          ? {
-              PATHEXT: process.env.PATHEXT ?? ".CMD;.EXE;.BAT;.COM",
-              SystemRoot: process.env.SystemRoot ?? "",
-              USERPROFILE: process.env.USERPROFILE ?? "",
-            }
-          : {}),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -109,31 +108,6 @@ describe("package library metadata", () => {
 
     expect(violations).toEqual([]);
     expect(EXACT_PIN_PATTERN.test("npm:typescript@^7.0.2")).toBe(false);
-  });
-
-  it("prints startup guidance only for global installs", () => {
-    const runPostinstall = (isGlobal: boolean) => {
-      const env = { ...process.env };
-      if (isGlobal) {
-        env.npm_config_global = "true";
-      } else {
-        delete env.npm_config_global;
-      }
-
-      return spawnSync(packageJson.scripts.postinstall, {
-        encoding: "utf8",
-        env,
-        shell: true,
-      });
-    };
-
-    const dependencyInstall = runPostinstall(false);
-    const globalInstall = runPostinstall(true);
-
-    expect(dependencyInstall.status).toBe(0);
-    expect(dependencyInstall.stdout).toBe("");
-    expect(globalInstall.status).toBe(0);
-    expect(globalInstall.stdout).toContain("To start Agent Canvas, run:");
   });
 
   it("ships runtime logger dependencies for the published CLI", () => {

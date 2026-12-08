@@ -6,10 +6,8 @@
  * the existing console output (which is unchanged).
  *
  * winston is loaded dynamically and treated as optional: when it isn't
- * resolvable — most importantly inside the packaged Electron desktop app,
- * whose `afterPack` hook strips `Resources/app/node_modules/` — `fileLog`
- * becomes a no-op and console logging continues to work unchanged. See
- * `.agents/skills/desktop-electron/references/guide.md` for strip-hook details.
+ * resolvable, `fileLog` becomes a no-op and console logging continues to work
+ * unchanged.
  */
 
 import { mkdirSync } from "node:fs";

@@ -912,11 +912,6 @@ code .token {
   word-break: break-word;
 }
 
-/* Window drag handle for the macOS desktop app's hidden title bar. */
-@utility app-region-drag {
-  -webkit-app-region: drag;
-}
-
 /* Reset each nested panel locally until its own measurement is available. */
 @utility add-backend-panel-height {
   --add-backend-panel-height: auto;
