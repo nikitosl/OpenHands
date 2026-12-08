@@ -13,6 +13,7 @@ import {
   ProfilesClient,
   VSCodeClient,
 } from "@openhands/typescript-client/clients";
+import { RemoteWorkspace } from "@openhands/typescript-client/workspace/remote-workspace";
 import { randomUUID } from "#/utils/random-uuid";
 import type { ReplySuggestion } from "#/types/agent-server/core/events/conversation-state-event";
 import type { ACPElicitationResponseEvent } from "#/types/agent-server/core/events/acp-elicitation-event";
@@ -731,9 +732,15 @@ class AgentServerConversationService {
     ) {
       throw new Error("Conversation sandbox is still starting.");
     }
-    return new ConversationClient(
-      getAgentServerClientOptions(runtime ?? {}),
-    ).respondToElicitation(conversationId, requestId, answer);
+    const clientOptions = { ...getAgentServerClientOptions(runtime ?? {}) };
+    // This endpoint is already conversation-scoped, so use the SDK's public
+    // unscoped transport rather than adding the runtime route prefix again.
+    delete clientOptions.conversationId;
+    const response = await new RemoteWorkspace(clientOptions).client.post(
+      `/api/conversations/${conversationId}/elicitations/${requestId}/respond`,
+      answer,
+    );
+    return response.data;
   }
 
   static async sendMessage(

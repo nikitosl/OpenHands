@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import { HttpError } from "@openhands/typescript-client";
-import { ConversationClient } from "@openhands/typescript-client/clients";
+import { HttpClient } from "@openhands/typescript-client/client/http-client";
 import { Messages } from "#/components/conversation-events/chat/messages";
 import { shouldRenderEvent } from "#/components/conversation-events/chat/event-content-helpers/should-render-event";
 import { useEventStore } from "#/stores/use-event-store";
@@ -103,8 +103,13 @@ let respond: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   useEventStore.getState().clearEventsForConversation("test-conversation-id");
   respond = vi
-    .spyOn(ConversationClient.prototype, "respondToElicitation")
-    .mockResolvedValue({ success: true });
+    .spyOn(HttpClient.prototype, "post")
+    .mockResolvedValue({
+      data: { success: true },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+    });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -125,10 +130,13 @@ it("answers a single question in one tap", async () => {
   await userEvent.click(screen.getByRole("button", { name: /SQLite/ }));
 
   await waitFor(() =>
-    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
-      action: "accept",
-      content: { question_0: "SQLite" },
-    }),
+    expect(respond).toHaveBeenCalledWith(
+      `/api/conversations/${conversationId}/elicitations/${requestId}/respond`,
+      {
+        action: "accept",
+        content: { question_0: "SQLite" },
+      },
+    ),
   );
 });
 
@@ -165,10 +173,13 @@ it("sends own words from the Other field", async () => {
   await userEvent.click(screen.getByRole("button", { name: "ASK_USER$SEND" }));
 
   await waitFor(() =>
-    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
-      action: "accept",
-      content: { question_0_custom: "Memcached" },
-    }),
+    expect(respond).toHaveBeenCalledWith(
+      `/api/conversations/${conversationId}/elicitations/${requestId}/respond`,
+      {
+        action: "accept",
+        content: { question_0_custom: "Memcached" },
+      },
+    ),
   );
 });
 
@@ -187,10 +198,13 @@ it("collects several questions, including a multi-select, before sending", async
   await userEvent.click(screen.getByRole("button", { name: "ASK_USER$SEND" }));
 
   await waitFor(() =>
-    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
-      action: "accept",
-      content: { question_0: "Redis", question_1: ["Tests", "Migrations"] },
-    }),
+    expect(respond).toHaveBeenCalledWith(
+      `/api/conversations/${conversationId}/elicitations/${requestId}/respond`,
+      {
+        action: "accept",
+        content: { question_0: "Redis", question_1: ["Tests", "Migrations"] },
+      },
+    ),
   );
 });
 
@@ -203,9 +217,10 @@ it("skips a question by declining it", async () => {
   );
 
   await waitFor(() =>
-    expect(respond).toHaveBeenCalledWith(conversationId, requestId, {
-      action: "decline",
-    }),
+    expect(respond).toHaveBeenCalledWith(
+      `/api/conversations/${conversationId}/elicitations/${requestId}/respond`,
+      { action: "decline" },
+    ),
   );
 });
 

@@ -5,7 +5,7 @@
  *
  * Verifies two things against versions.agentServer in config/defaults.json:
  *
- * 1. The local @openhands/typescript-client pin in package.json. Canvas renders
+ * 1. The exact @openhands/typescript-client registry pin in package.json. Canvas renders
  *    the ACP provider picker from that generated registry mirror but launches
  *    the adapter through the agent-server image, so a skew ships a picker
  *    offering models and launch commands agent-server does not implement.
@@ -230,23 +230,7 @@ function readClientPin() {
   const pkg = JSON.parse(
     readFileSync(join(projectRoot, "package.json"), "utf-8"),
   );
-  const reference = pkg.dependencies?.[CLIENT_PACKAGE_NAME] ?? null;
-  if (typeof reference !== "string" || !reference.startsWith("file:")) {
-    return reference;
-  }
-
-  // Fork development can link the generated client from the sibling SDK
-  // checkout. Compare that package's real version with agent-server instead
-  // of rejecting the non-semver `file:` transport string or silently passing.
-  const localPackagePath = join(projectRoot, reference.slice("file:".length));
-  try {
-    const localPackage = JSON.parse(
-      readFileSync(join(localPackagePath, "package.json"), "utf-8"),
-    );
-    return localPackage.version ?? null;
-  } catch {
-    return null;
-  }
+  return pkg.dependencies?.[CLIENT_PACKAGE_NAME] ?? null;
 }
 
 /**
