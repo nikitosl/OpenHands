@@ -19,7 +19,7 @@ from check_pr_description import (
     touches_frontend,
     extract_linked_issue_numbers,
     extract_pr_type,
-    validate_linked_issue_ready,
+    validate_linked_issue_labels,
     BUG_LABEL,
     ENHANCEMENT_LABEL,
 )
@@ -114,44 +114,36 @@ def test_fixes_anywhere_in_body():
 
 
 # ---------------------------------------------------------------------------
-# validate_linked_issue_ready — local mode (no API)
+# validate_linked_issue_labels — local mode (no API)
 # ---------------------------------------------------------------------------
 
 def test_local_mode_has_issue_ref_no_errors():
-    assert validate_linked_issue_ready("## Issue Number\n\nFixes #123\n") == []
+    assert validate_linked_issue_labels("## Issue Number\n\nFixes #123\n") == []
 
-def test_local_mode_no_issue_ref_errors():
-    errors = validate_linked_issue_ready("## Issue Number\n\nNo issue\n")
-    assert len(errors) == 1
-    assert "Link an issue" in errors[0]
+def test_local_mode_no_issue_ref_no_errors():
+    assert validate_linked_issue_labels("## Issue Number\n\nNo issue\n") == []
 
 
 # ---------------------------------------------------------------------------
-# validate_linked_issue_ready — API mode (mocked)
+# validate_linked_issue_labels — API mode (mocked)
 # ---------------------------------------------------------------------------
 
-def test_api_issue_has_ready_for_dev():
-    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement", "ready-for-dev"]):
-        errors = validate_linked_issue_ready("Fixes #123\n", "owner/repo", "fake-token")
+def test_api_linked_issue_needs_no_readiness_label():
+    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement"]):
+        errors = validate_linked_issue_labels("Fixes #123\n", "owner/repo", "fake-token")
     assert errors == []
 
-def test_api_issue_missing_ready_for_dev():
-    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement"]):
-        errors = validate_linked_issue_ready("Fixes #123\n", "owner/repo", "fake-token")
-    assert len(errors) == 1
-    assert "ready-for-dev" in errors[0]
-
-def test_api_one_of_multiple_has_ready_for_dev():
-    labels_map = {123: ["bug"], 456: ["enhancement", "ready-for-dev"]}
+def test_api_multiple_linked_issues_need_no_readiness_label():
+    labels_map = {123: ["bug"], 456: ["enhancement"]}
     def mock_labels(repo, number, token):
         return labels_map.get(number, [])
     with patch("check_pr_description.fetch_issue_labels", side_effect=mock_labels):
-        errors = validate_linked_issue_ready("Fixes #123 and Closes #456\n", "owner/repo", "fake-token")
+        errors = validate_linked_issue_labels("Fixes #123 and Closes #456\n", "owner/repo", "fake-token")
     assert errors == []
 
 def test_api_issue_404():
     with patch("check_pr_description.fetch_issue_labels", side_effect=urllib.error.HTTPError(None, 404, "Not Found", {}, None)):
-        errors = validate_linked_issue_ready("Fixes #999\n", "owner/repo", "fake-token")
+        errors = validate_linked_issue_labels("Fixes #999\n", "owner/repo", "fake-token")
     assert len(errors) == 1
     assert "could not" in errors[0]
 
@@ -183,32 +175,32 @@ def test_pr_type_no_section():
 
 def test_type_check_bug_pr_bug_issue_no_errors():
     body = "## Issue Number\n\nFixes #123\n\n## Type\n\n- [x] Bug fix\n- [ ] Feature\n"
-    with patch("check_pr_description.fetch_issue_labels", return_value=["bug", "ready-for-dev"]):
-        errors = validate_linked_issue_ready(body, "owner/repo", "fake-token")
+    with patch("check_pr_description.fetch_issue_labels", return_value=["bug"]):
+        errors = validate_linked_issue_labels(body, "owner/repo", "fake-token")
     assert errors == []
 
 def test_type_check_bug_pr_enhancement_issue_mismatch():
     body = "## Issue Number\n\nFixes #123\n\n## Type\n\n- [x] Bug fix\n- [ ] Feature\n"
-    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement", "ready-for-dev"]):
-        errors = validate_linked_issue_ready(body, "owner/repo", "fake-token")
+    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement"]):
+        errors = validate_linked_issue_labels(body, "owner/repo", "fake-token")
     assert any("bug" in e for e in errors)
 
 def test_type_check_feature_pr_enhancement_issue_no_errors():
     body = "## Issue Number\n\nFixes #123\n\n## Type\n\n- [ ] Bug fix\n- [x] Feature\n"
-    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement", "ready-for-dev"]):
-        errors = validate_linked_issue_ready(body, "owner/repo", "fake-token")
+    with patch("check_pr_description.fetch_issue_labels", return_value=["enhancement"]):
+        errors = validate_linked_issue_labels(body, "owner/repo", "fake-token")
     assert errors == []
 
 def test_type_check_feature_pr_bug_issue_mismatch():
     body = "## Issue Number\n\nFixes #123\n\n## Type\n\n- [ ] Bug fix\n- [x] Feature\n"
-    with patch("check_pr_description.fetch_issue_labels", return_value=["bug", "ready-for-dev"]):
-        errors = validate_linked_issue_ready(body, "owner/repo", "fake-token")
+    with patch("check_pr_description.fetch_issue_labels", return_value=["bug"]):
+        errors = validate_linked_issue_labels(body, "owner/repo", "fake-token")
     assert any("enhancement" in e for e in errors)
 
 def test_type_check_no_type_checked_no_type_error():
     body = "## Issue Number\n\nFixes #123\n"
-    with patch("check_pr_description.fetch_issue_labels", return_value=["ready-for-dev"]):
-        errors = validate_linked_issue_ready(body, "owner/repo", "fake-token")
+    with patch("check_pr_description.fetch_issue_labels", return_value=[]):
+        errors = validate_linked_issue_labels(body, "owner/repo", "fake-token")
     assert errors == []
 
 

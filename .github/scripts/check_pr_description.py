@@ -10,12 +10,11 @@ Additional checks:
   video.
 - Bug-fix and feature PRs require running-Canvas screenshots or video even
   outside frontend paths. Reviewers verify before/after behavior and authenticity.
-- The body must reference at least one issue (e.g. `Fixes #123`) and at least
-  one referenced issue must carry the `ready-for-dev` label. The API lookup is
-  only performed in CI (when GITHUB_EVENT_PATH and GITHUB_TOKEN are available).
-- The PR's Type checkbox must match the linked issue's labels: a "Bug fix" PR
-  should link an issue with the `bug` label; a "Feature" PR should link one
-  with the `enhancement` label.
+- Linking an issue is optional. When a PR links one, its Type checkbox must
+  match the issue's labels: a "Bug fix" PR should link an issue with the `bug`
+  label; a "Feature" PR should link one with the `enhancement` label. The API
+  lookup is only performed in CI (when GITHUB_EVENT_PATH and GITHUB_TOKEN are
+  available).
 
 Local usage example:
     python .github/scripts/check_pr_description.py --body-file /tmp/pr-body.md \
@@ -83,7 +82,6 @@ ISSUE_REF_RE = re.compile(
 )
 BARE_ISSUE_REF_RE = re.compile(r"(?<!\w)#(\d+)")
 
-READY_FOR_DEV_LABEL = "ready-for-dev"
 BUG_LABEL = "bug"
 ENHANCEMENT_LABEL = "enhancement"
 
@@ -294,30 +292,22 @@ def fetch_issue_labels(repo: str, issue_number: int, token: str) -> list[str]:
     return [label["name"] for label in data if isinstance(label, dict)]
 
 
-def validate_linked_issue_ready(
+def validate_linked_issue_labels(
     body: str, repo: str | None = None, token: str | None = None
 ) -> list[str]:
-    """Require a linked issue carrying the `ready-for-dev` label.
+    """Validate labels for any issues the PR optionally links.
 
-    Also cross-checks the PR's Type checkbox against the linked issue's labels:
+    Cross-checks the PR's Type checkbox against the linked issue's labels:
     a "Bug fix" PR must link an issue with the `bug` label, and a "Feature" PR
     must link one with the `enhancement` label.
 
     When `repo` and `token` are not provided (local `--body-file` mode), only
-    checks that the body references at least one issue — the API lookup is
-    skipped.
+    extracts issue references; the API lookup is skipped.
     """
     errors: list[str] = []
 
     numbers = extract_linked_issue_numbers(body)
-    if not numbers:
-        errors.append(
-            "Link an issue in the `## Issue Number` section (e.g. `Fixes #123`). "
-            "The issue must carry the `ready-for-dev` label."
-        )
-        return errors
-
-    if not repo or not token:
+    if not numbers or not repo or not token:
         return errors
 
     import urllib.error
@@ -325,7 +315,6 @@ def validate_linked_issue_ready(
     pr_type = extract_pr_type(body)
 
     checked: list[int] = []
-    found_ready = False
     found_type_match = False
 
     for number in numbers:
@@ -337,25 +326,15 @@ def validate_linked_issue_ready(
             raise
         checked.append(number)
 
-        if READY_FOR_DEV_LABEL in labels:
-            found_ready = True
-
         if pr_type and pr_type in [label.lower() for label in labels]:
             found_type_match = True
 
-    if not found_ready:
-        if checked:
-            ref = ", ".join(f"#{n}" for n in checked)
-            errors.append(
-                f"None of the linked issues ({ref}) carry the `ready-for-dev` label. "
-                "The issue must meet the type-specific readiness criteria before a PR "
-                "can be opened against it."
-            )
-        else:
-            errors.append(
-                f"Referenced issue(s) {', '.join(f'#{n}' for n in numbers)} could not "
-                "be found in this repository. Link an issue in this repo."
-            )
+    if not checked:
+        errors.append(
+            f"Referenced issue(s) {', '.join(f'#{n}' for n in numbers)} could not "
+            "be found in this repository. Remove the reference or link an issue in "
+            "this repo."
+        )
 
     if pr_type and not found_type_match and checked:
         type_name = "bug" if pr_type == BUG_LABEL else "enhancement"
@@ -507,7 +486,7 @@ def main() -> int:
         payload = json.loads(args.event_path.read_text())
         repo = payload.get("repository", {}).get("full_name")
 
-    errors.extend(validate_linked_issue_ready(body, repo, token))
+    errors.extend(validate_linked_issue_labels(body, repo, token))
 
     for error in errors:
         print(f"::error::{error}")
