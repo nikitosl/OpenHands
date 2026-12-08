@@ -144,6 +144,8 @@ still contain them; the tests named here fail when one is lost.
 | File | Fork change |
 | --- | --- |
 | `README.md` | This fork section |
+| `AGENTS.md`, `.agents/skills/` | `Fork workflow` section; no `HUMAN:` PR note, code-review, release, PR design doc, desktop or telemetry instructions |
+| `.github/` | Only the `verify-skill-isolation*` workflows and `dependabot.yml` remain; the PR template and every other upstream workflow are deleted |
 | `package.json`, `package-lock.json` | `@openhands/typescript-client` from `../software-agent-sdk` |
 | `scripts/check-translation-completeness.cjs` | Allows `CONVERSATION$BACKLOG_STAGE_MR` (`MR` is the same in every language) |
 | `src/i18n/translation.json` | `CONVERSATION$BACKLOG*`, `CONVERSATION$SUBSCRIPTION_LIMITS*`, and `ELICITATION$*` keys |
