@@ -41,17 +41,16 @@ export const useMcpGateway = () => {
   const query = useQuery<McpGatewayServer[]>({
     queryKey: ["mcp-gateway", workingDir],
     queryFn: async () => {
-      try {
-        // Guaranteed non-empty by the `enabled` guard above.
-        const result = await runCommandRef.current(
-          MCP_GATEWAY_STATUS_COMMAND,
-          workingDir!,
-          30,
-        );
-        return parseMcpGatewayStatus(result.stdout);
-      } catch {
-        return [];
+      // Guaranteed non-empty by the `enabled` guard above.
+      const result = await runCommandRef.current(
+        MCP_GATEWAY_STATUS_COMMAND,
+        workingDir!,
+        30,
+      );
+      if (result.exit_code !== 0) {
+        throw new Error("MCP gateway check failed");
       }
+      return parseMcpGatewayStatus(result.stdout);
     },
     enabled,
     retry: false,
@@ -90,6 +89,7 @@ export const useMcpGateway = () => {
   return {
     servers: query.data ?? [],
     isLoading: query.isFetching,
+    error: query.isError,
     reconnecting,
     reconnect,
     checkAll: () => query.refetch(),
