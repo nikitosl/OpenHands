@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
 
 // Type definitions for the module exports
 type NormalizeVersion = (version: string | null) => string | null;
@@ -203,8 +204,16 @@ describe("check-sdk-version-sync helpers", () => {
   });
 
   describe("readClientPin", () => {
-    it("resolves the exact client version this repo actually ships, including a local workspace link", () => {
-      expect(readClientPin()).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    it("uses an exact registry pin that a fresh CI checkout can install", () => {
+      const packageJson = JSON.parse(
+        readFileSync("package.json", "utf-8"),
+      ) as { dependencies: Record<string, string> };
+
+      expect(packageJson.dependencies[CLIENT_PACKAGE_NAME]).toBe("1.66.0");
+    });
+
+    it("returns the exact client version this repo ships", () => {
+      expect(readClientPin()).toBe("1.66.0");
     });
   });
 });
