@@ -54,14 +54,10 @@ Detailed contributor knowledge is split into skills so it loads only for relevan
 
 | Skill | Use for |
 |---|---|
-| [`telemetry-analytics`](.agents/skills/telemetry-analytics/SKILL.md) | PostHog, telemetry consent/identity, typed tracking events, Cloud funnel observability, and onboarding instrumentation. |
 | [`e2e-testing`](.agents/skills/e2e-testing/SKILL.md) | Live or mock-LLM Playwright suites, Docker E2E, E2E CI/reporting, artifacts, and failure diagnosis. |
 | [`frontend-api-contracts`](.agents/skills/frontend-api-contracts/SKILL.md) | `src/api`, typed Agent Server calls, Cloud/runtime transport, compatibility, backends, settings, secrets, auth, and conversation contracts. |
 | [`local-stack-runtime`](.agents/skills/local-stack-runtime/SKILL.md) | Dev launchers, runtime-services metadata, ingress, automation startup, process shutdown, centralized versions, and Docker. |
-| [`desktop-electron`](.agents/skills/desktop-electron/SKILL.md) | Electron startup, branding, packaging, bundled Node/uv, universal macOS builds, and desktop CI. |
 | [`frontend-development`](.agents/skills/frontend-development/SKILL.md) | React/UI work, i18n, named identifiers, MSW mock mode, lazy loading, bundle performance, and feature-specific UI invariants. |
-| [`pr-design-doc`](.agents/skills/pr-design-doc/SKILL.md) | Writing the PR design document stored in the PR body. |
-| [`release`](.agents/skills/release.md) | Cutting and verifying an `@openhands/agent-canvas` release. |
 | [`verify-openhands`](.agents/skills/verify-openhands/SKILL.md) | Driving the real app like a user with `control-openhands` and checking behavior against the existing feature map. |
 
 The detailed rules live in each skill's `references/guide.md`; do not copy them back into this file. Update the owning contributor skill when its invariant changes, except for the independent verification skills described below.
@@ -85,10 +81,6 @@ Create TDD tests for behavioral changes. Keep tests focused on user behavior and
 - Use the minimum number of cases that fully cover the intended behavior and edge cases.
 
 Use the `e2e-testing` skill for suite selection and E2E-specific requirements.
-
-## Releases
-
-- Follow `.agents/skills/release.md` for release automation. Never hand-edit a release-please branch.
 
 ## DigitalOcean Managed Agents
 
@@ -123,11 +115,3 @@ silently ignored `--min-release-age`. For manual npm dependency resolution, run
 `npm install --min-release-age=7` (days), or verify registry timestamps before
 committing the result. The option requires npm >= 11.10. `npm ci` replays the
 lock and is not proof that newly locked versions meet the age rule.
-
-## Release E2E isolation
-
-When reproducing release E2E locally, unset `OH_AGENT_SERVER_LOCAL_PATH` and
-`OH_AUTOMATION_LOCAL_PATH` (and git-ref overrides) to test `config/defaults.json`
-versions rather than developer checkouts. Confirm the package versions in the
-runtime log. On a running Canvas host, use isolated backend/automation/ingress
-ports and a dedicated state directory; never stop the host stack to free ports.

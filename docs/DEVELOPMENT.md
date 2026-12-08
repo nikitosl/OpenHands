@@ -36,7 +36,7 @@ This repository contains the Agent Canvas frontend and local-stack orchestration
 - [`software-agent-sdk/clients/typescript`](https://github.com/OpenHands/software-agent-sdk/tree/main/clients/typescript) owns browser-compatible typed access to that Agent Server API. Add client methods there rather than reimplementing API calls in Canvas.
 - [`OpenHands/extensions`](https://github.com/OpenHands/extensions) owns reusable skills, plugins, automations, and integrations; [`OpenHands/automation`](https://github.com/OpenHands/automation) owns automation definitions, scheduling, webhooks, run history, and dispatching; Agent Server/SDK code executes the dispatched conversations.
 
-When a feature crosses repositories, implement the backend contract in the SDK first, expose it through `typescript-client`, and consume it in Canvas. Coordinate automation lifecycle changes in `automation`. Version pins, local-stack overrides, and PR ordering are in [Cross-repository version compatibility](#cross-repository-version-compatibility). See the repository [contributor notes](../AGENTS.md) and follow the [custom code-review guide](../.agents/skills/custom-codereview-guide.md) for every pull request.
+When a feature crosses repositories, implement the backend contract in the SDK first, expose it through `typescript-client`, and consume it in Canvas. Coordinate automation lifecycle changes in `automation`. Version pins, local-stack overrides, and PR ordering are in [Cross-repository version compatibility](#cross-repository-version-compatibility). See the repository [contributor notes](../AGENTS.md).
 
 For a static frontend build (better for slow networks, remote access, tunnels):
 
@@ -229,8 +229,7 @@ REST deprecation and the removal runway are owned by
 skip the client release step or consume an unpublished client SHA.
 
 Event wire types follow the same order: SDK Pydantic model, then TypeScript
-client, then Canvas consumption of the client type. See the
-[custom code-review guide](../.agents/skills/custom-codereview-guide.md).
+client, then Canvas consumption of the client type.
 
 ### Other useful overrides
 
@@ -411,9 +410,6 @@ behavior or API shape, compatibility and risk, and code references. The page add
 
 Skip this for trivial PRs (a typo, a one-line guard, a dependency bump) — there, a design doc
 is just noise. htmlpreview only works for public repos and self-contained pages.
-
-The [`pr-design-doc`](../.agents/skills/pr-design-doc/SKILL.md) skill can generate the page
-for you.
 
 ## CSS isolation and host-app customization
 
