@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import {
   InlineMockupPreview,
+  MOCKUP_ESCAPE_MESSAGE,
   extractMockupPaths,
 } from "#/components/features/chat/inline-mockup-preview";
 
@@ -139,7 +140,7 @@ describe("InlineMockupPreview", () => {
     const dialog = screen.getByTestId("inline-mockup-expanded");
     const expandedFrame = within(dialog).getByTestId("inline-mockup-frame");
     expect(expandedFrame).toHaveAttribute("sandbox", "allow-scripts");
-    expect(expandedFrame).toHaveAttribute("srcdoc", MOCKUP_HTML);
+    expect(expandedFrame.getAttribute("srcdoc")).toContain(MOCKUP_HTML);
 
     await user.click(within(dialog).getByTestId("inline-mockup-collapse"));
     expect(
@@ -158,6 +159,54 @@ describe("InlineMockupPreview", () => {
     expect(
       screen.queryByTestId("inline-mockup-expanded"),
     ).not.toBeInTheDocument();
+  });
+  it("collapses on Escape pressed inside the expanded mockup", async () => {
+    const user = userEvent.setup();
+    useWorkspaceFileContentMock.mockReturnValue(loaded());
+
+    render(<InlineMockupPreview path={MOCKUP} />);
+    await user.click(screen.getByTestId("inline-mockup-expand"));
+    const dialog = screen.getByTestId("inline-mockup-expanded");
+    const expandedFrame = within(dialog).getByTestId(
+      "inline-mockup-frame",
+    ) as HTMLIFrameElement;
+    // The sandboxed frame swallows key presses, so the mockup itself reports
+    // Escape to the canvas.
+    expect(expandedFrame.getAttribute("srcdoc")).toContain(
+      MOCKUP_ESCAPE_MESSAGE,
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: MOCKUP_ESCAPE_MESSAGE,
+          source: expandedFrame.contentWindow,
+        }),
+      );
+    });
+
+    expect(
+      screen.queryByTestId("inline-mockup-expanded"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("ignores Escape messages from other frames", async () => {
+    const user = userEvent.setup();
+    useWorkspaceFileContentMock.mockReturnValue(loaded());
+
+    render(<InlineMockupPreview path={MOCKUP} />);
+    await user.click(screen.getByTestId("inline-mockup-expand"));
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: MOCKUP_ESCAPE_MESSAGE,
+          source: window,
+        }),
+      );
+    });
+
+    expect(screen.getByTestId("inline-mockup-expanded")).toBeInTheDocument();
   });
 });
 

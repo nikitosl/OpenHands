@@ -27,6 +27,13 @@ export function extractMockupPaths(message: string): string[] {
   return paths;
 }
 
+/** What an expanded mockup posts to the canvas when Escape is pressed in it. */
+export const MOCKUP_ESCAPE_MESSAGE = "openhands-mockup-escape";
+
+// Key presses inside the sandboxed frame never reach the canvas, so the
+// expanded copy reports Escape itself; the dialog then collapses as usual.
+const ESCAPE_BRIDGE = `<script>addEventListener("keydown",function(e){if(e.key==="Escape")parent.postMessage(${JSON.stringify(MOCKUP_ESCAPE_MESSAGE)},"*")})</script>`;
+
 const iconButtonClass =
   "flex items-center justify-center w-6.5 h-6.5 rounded-file-action hover:bg-interactive-hover cursor-pointer text-contrast";
 
@@ -42,6 +49,22 @@ function MockupCard({
   const { t } = useTranslation("openhands");
   const { data, isLoading, isError } = useWorkspaceFileContent(path);
   const html = data?.kind === "text" ? data.text : null;
+  const frameRef = React.useRef<HTMLIFrameElement>(null);
+
+  React.useEffect(() => {
+    if (!expanded) return undefined;
+    const handleMessage = (event: MessageEvent) => {
+      if (
+        event.data === MOCKUP_ESCAPE_MESSAGE &&
+        event.source !== null &&
+        event.source === frameRef.current?.contentWindow
+      ) {
+        onToggleExpanded();
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [expanded, onToggleExpanded]);
   // Cloud backends return a `data:` URL, which browsers refuse to open as a
   // top-level page.
   const newWindowUrl =
@@ -55,8 +78,9 @@ function MockupCard({
     // don't load, so mockups must be self-contained.
     body = (
       <iframe
+        ref={frameRef}
         title={path}
-        srcDoc={html}
+        srcDoc={expanded ? html + ESCAPE_BRIDGE : html}
         sandbox="allow-scripts"
         data-testid="inline-mockup-frame"
         className="h-full w-full border-0 bg-white"
