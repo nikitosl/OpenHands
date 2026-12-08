@@ -21,6 +21,7 @@ import { getActionContent } from "./get-action-content";
 import { getObservationContent } from "./get-observation-content";
 import {
   getACPToolCallContent,
+  getACPToolCallImageUrls,
   getACPToolCallTitleKey,
   stripRedundantTitlePrefix,
 } from "./get-acp-tool-call-content";
@@ -30,6 +31,8 @@ import { SkillReadyEvent, isSkillReadyEvent } from "./create-skill-ready-event";
 import { resolveVisualizerBody } from "../../../features/chat/tool-visualizers/dispatcher";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
+import { ImageCarousel } from "#/components/features/images/image-carousel";
+import { MarkdownRenderer } from "#/components/features/markdown/markdown-renderer";
 import {
   getActionEventTitleDescriptor,
   getActionSummaryTitle,
@@ -374,7 +377,16 @@ export const getEventContent = (
       // as ``"Reading Read /path"``). See ``stripRedundantTitlePrefix``.
       title: stripRedundantTitlePrefix(event),
     });
-    details = getACPToolCallContent(event);
+    const content = getACPToolCallContent(event);
+    const imageUrls = getACPToolCallImageUrls(event);
+    details = imageUrls.length ? (
+      <div className="flex flex-col gap-2">
+        <MarkdownRenderer>{content}</MarkdownRenderer>
+        <ImageCarousel size="small" images={imageUrls} />
+      </div>
+    ) : (
+      content
+    );
   } else if (
     // Lenient fallback for action-like events that fail the strict isActionEvent() guard
     // (e.g., missing tool_name or tool_call_id). Extract a title from the action kind

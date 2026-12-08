@@ -92,6 +92,41 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null;
 
+const IMAGE_MIME_TYPE_RE = /^image\/[a-z0-9.+-]+$/i;
+const BROWSER_IMAGE_URI_RE = /^(?:blob:|https?:\/\/|data:image\/)/i;
+
+/**
+ * Extract browser-loadable images from ACP display content. Codex image tools
+ * persist base64 bytes alongside a local filesystem URI; prefer those bytes
+ * because the browser cannot load an agent-side absolute path.
+ */
+export const getACPToolCallImageUrls = (event: ACPToolCallEvent): string[] => {
+  const imageUrls: string[] = [];
+  for (const block of event.content ?? []) {
+    if (block.type !== "content") continue;
+    const inner = asRecord(block.content);
+    if (inner?.type !== "image") continue;
+
+    const data = inner.data;
+    const mimeType = inner.mime_type ?? inner.mimeType;
+    if (
+      typeof data === "string" &&
+      data.length > 0 &&
+      typeof mimeType === "string" &&
+      IMAGE_MIME_TYPE_RE.test(mimeType)
+    ) {
+      imageUrls.push(`data:${mimeType};base64,${data}`);
+      continue;
+    }
+
+    const uri = inner.uri;
+    if (typeof uri === "string" && BROWSER_IMAGE_URI_RE.test(uri)) {
+      imageUrls.push(uri);
+    }
+  }
+  return imageUrls;
+};
+
 type ACPDisplayBlock =
   | { type: "text"; text: string; language: string }
   | { type: "diff"; path: string; oldText: string | null; newText: string };
@@ -115,8 +150,8 @@ const toTextBlock = (text: string): ACPDisplayBlock | null => {
  * Normalize ``event.content`` — the client-facing view of an ACP tool call —
  * into the blocks the card can display. The SDK persists blocks as snake_case
  * (``old_text``) while the ACP wire uses camelCase (``oldText``); both are
- * accepted. ``terminal`` blocks and non-text media carry nothing renderable
- * here and are skipped.
+ * accepted. ``terminal`` blocks are skipped; image media is extracted by
+ * ``getACPToolCallImageUrls`` and composed with this text in the event card.
  */
 const getACPDisplayBlocks = (event: ACPToolCallEvent): ACPDisplayBlock[] => {
   const blocks: ACPDisplayBlock[] = [];

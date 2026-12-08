@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getACPToolCallContent,
+  getACPToolCallImageUrls,
   getACPToolCallTitleKey,
   stripRedundantTitlePrefix,
 } from "#/components/conversation-events/chat/event-content-helpers/get-acp-tool-call-content";
@@ -335,6 +336,59 @@ describe("getACPToolCallContent — ACP content blocks", () => {
     );
 
     expect(content).toContain("Output:\n```\ntotal 0\n```");
+  });
+});
+
+describe("getACPToolCallImageUrls", () => {
+  it("prefers persisted image data over a local filesystem URI", () => {
+    expect(
+      getACPToolCallImageUrls(
+        makeEvent({
+          content: [
+            {
+              type: "content",
+              content: {
+                type: "image",
+                data: "cG5nLWJ5dGVz",
+                mime_type: "image/png",
+                uri: "/workspace/generated.png",
+              },
+            },
+          ],
+        }),
+      ),
+    ).toEqual(["data:image/png;base64,cG5nLWJ5dGVz"]);
+  });
+
+  it("uses browser-loadable image URIs and ignores malformed media", () => {
+    expect(
+      getACPToolCallImageUrls(
+        makeEvent({
+          content: [
+            {
+              type: "content",
+              content: {
+                type: "image",
+                uri: "https://example.com/generated.png",
+              },
+            },
+            {
+              type: "content",
+              content: {
+                type: "image",
+                data: "not-an-image",
+                mime_type: "text/html",
+                uri: "/workspace/not-an-image",
+              },
+            },
+            {
+              type: "content",
+              content: { type: "text", text: "still visible" },
+            },
+          ],
+        }),
+      ),
+    ).toEqual(["https://example.com/generated.png"]);
   });
 });
 
