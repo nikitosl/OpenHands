@@ -23,6 +23,7 @@ import { ModelMessages } from "./model-messages";
 import { useModelStore } from "#/stores/model-store";
 import { useGoalStore } from "#/stores/goal-store";
 import { InteractiveChatBox } from "./interactive-chat-box";
+import { ReplySuggestions } from "./reply-suggestions";
 import { AgentState } from "#/types/agent-state";
 import { useFilteredEvents } from "#/hooks/use-filtered-events";
 import { useScrollToBottom } from "#/hooks/use-scroll-to-bottom";
@@ -786,6 +787,16 @@ export function ChatInterface({
         minimal={isMinimalComposer}
       >
         <QueuedMessagesShelf />
+        {conversationId &&
+          !isMinimalComposer &&
+          curAgentState !== AgentState.RUNNING && (
+            <ReplySuggestions
+              conversationId={conversationId}
+              fallback={activeConversation?.reply_suggestions}
+              onSend={(text) => handleSendMessage(text, [], [])}
+              onInsert={(text) => setMessageToSend(text)}
+            />
+          )}
         <InteractiveChatBox
           onSubmit={(content, images, files) => {
             if (isComposerDocked) onDockedComposerSubmit?.();

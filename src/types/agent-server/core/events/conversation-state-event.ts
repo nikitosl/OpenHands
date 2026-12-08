@@ -111,12 +111,18 @@ interface ConversationStateUpdateEventBase extends BaseEvent {
    * Unique key for this state update event.
    * Can be "full_state" for full state snapshots or field names for partial updates.
    */
-  key: "full_state" | "execution_status" | "stats" | "goal"; // Extend with other keys as needed
+  key:
+    "full_state" | "execution_status" | "stats" | "goal" | "reply_suggestions"; // Extend with other keys as needed
 
   /**
    * Conversation state updates
    */
-  value: ConversationState | ExecutionStatus | ConversationStats | GoalStatus;
+  value:
+    | ConversationState
+    | ExecutionStatus
+    | ConversationStats
+    | GoalStatus
+    | ReplySuggestion[];
 }
 
 // Narrowed interfaces for full state update event
@@ -143,12 +149,29 @@ export interface ConversationStateUpdateEventGoal extends ConversationStateUpdat
   value: GoalStatus;
 }
 
+/**
+ * A reply the person can send with one click after the agent's turn ended
+ * with a question (forked agent-server). ``send: false`` puts the text into
+ * the composer for the person to finish instead of sending it.
+ */
+export interface ReplySuggestion {
+  text: string;
+  send: boolean;
+}
+
+// Narrowed interface for reply suggestions update event
+export interface ConversationStateUpdateEventReplySuggestions extends ConversationStateUpdateEventBase {
+  key: "reply_suggestions";
+  value: ReplySuggestion[];
+}
+
 // Conversation state update event - contains conversation state updates
 export type ConversationStateUpdateEvent =
   | ConversationStateUpdateEventFullState
   | ConversationStateUpdateEventAgentStatus
   | ConversationStateUpdateEventStats
-  | ConversationStateUpdateEventGoal;
+  | ConversationStateUpdateEventGoal
+  | ConversationStateUpdateEventReplySuggestions;
 
 // Server error event - contains error information
 export interface ServerErrorEvent extends BaseEvent {

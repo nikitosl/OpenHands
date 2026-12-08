@@ -23,6 +23,7 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useBrowserStore } from "#/stores/browser-store";
 import { useGoalStore } from "#/stores/goal-store";
+import { useReplySuggestionsStore } from "#/stores/reply-suggestions-store";
 import {
   isAgentServerEvent,
   isAgentErrorEvent,
@@ -33,6 +34,7 @@ import {
   isAgentStatusConversationStateUpdateEvent,
   isStatsConversationStateUpdateEvent,
   isGoalConversationStateUpdateEvent,
+  isReplySuggestionsConversationStateUpdateEvent,
   isDisplayableErrorEvent,
   isPlanningFileEditorObservationEvent,
   isBrowserObservationEvent,
@@ -933,6 +935,20 @@ export function ConversationWebSocketProvider({
             // and stats branches above), not a merge artifact.
             if (isGoalConversationStateUpdateEvent(event) && conversationId) {
               useGoalStore.getState().setStatus(conversationId, event.value);
+            }
+            if (
+              isReplySuggestionsConversationStateUpdateEvent(event) &&
+              conversationId
+            ) {
+              useReplySuggestionsStore
+                .getState()
+                .setSuggestions(conversationId, event.value);
+              // The sidebar dot reads waiting_for_answer from the list.
+              if (!isReplay) {
+                queryClient.invalidateQueries({
+                  queryKey: ["user", "conversations"],
+                });
+              }
             }
           }
 
