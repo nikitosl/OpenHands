@@ -4,6 +4,11 @@
 
 - This repository is the OpenHands Agent Canvas React/TypeScript frontend.
 
+## Fork workflow
+
+- This checkout is the fork `nikitosl/OpenHands`; `OpenHands/OpenHands` is its upstream. Branch every change from `main` and merge it through a pull request into `main`.
+- Bring upstream changes in only with `${AGENTIC_HARNESS_DIR:-$HOME/Documents/programs/agentic-harness}/scripts/sync-openhands-upstream.sh`, which merges `upstream/main` into a `sync/upstream-<date>` branch. Resolve conflicts so that every fork change survives (the README lists its touch points), run the full checks, and merge through a pull request.
+
 ## i18n workflow
 - After editing `src/i18n/translation.json`, run `npm run make-i18n` to
   regenerate `src/i18n/declaration.ts` (gitignored, auto-generated) and
