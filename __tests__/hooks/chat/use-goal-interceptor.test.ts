@@ -23,6 +23,10 @@ vi.mock("#/utils/custom-toast-handlers", () => ({
   displayErrorToast: (message: string) => mockToast(message),
 }));
 
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
 const CONV = "conv-1";
 
 describe("useGoalInterceptor", () => {
@@ -76,13 +80,17 @@ describe("useGoalInterceptor", () => {
     });
   });
 
-  it("does nothing for a bare /goal with no objective", () => {
-    const onSubmit = vi.fn();
-    const { result } = renderHook(() => useGoalInterceptor(CONV, onSubmit));
-    act(() => result.current("/goal"));
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(mockStartGoal).not.toHaveBeenCalled();
-  });
+  it.each(["/goal", "/goal --max 5"])(
+    "asks for an objective and starts nothing for %j",
+    (message) => {
+      const onSubmit = vi.fn();
+      const { result } = renderHook(() => useGoalInterceptor(CONV, onSubmit));
+      act(() => result.current(message));
+      expect(mockToast).toHaveBeenCalledWith("GOAL$OBJECTIVE_REQUIRED");
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(mockStartGoal).not.toHaveBeenCalled();
+    },
+  );
 
   it("falls through when conversationId is null", () => {
     const onSubmit = vi.fn();
