@@ -350,33 +350,6 @@ No test file changes are needed either way: the pilot suites are unmodified and
 pass in both environments. The expectations in `__tests__/vite-config.test.ts`
 describe the split, so remove them in the same commit as a full revert.
 
-### Mutation testing
-
-Stryker checks whether the Vitest suite detects deliberate changes to the
-first-party TypeScript source under `src/`. The default configuration excludes
-tests, declarations, generated files, fixtures, mocks, and development seeds.
-
-```sh
-# Full mutation run (expensive for the whole frontend)
-npm run test:mutation
-
-# Reuse results from the previous run
-npm run test:mutation:incremental
-
-# Mutate only production files changed from the local main branch
-npm run test:mutation:diff
-
-# Compare with another base ref, such as the latest remote main
-npm run test:mutation:diff -- origin/main
-```
-
-The HTML report is written to `reports/mutation.html`. Mutation scores are
-report-only initially; establish a stable baseline before adding a failing
-threshold.
-
-Stryker does not cover the small Python surface in this repository; mutating it
-would need a Python test harness and Python-specific mutation tool.
-
 ## Design doc for non-trivial PRs
 
 For a non-trivial PR — a new or changed public API, a new subsystem, a behavior change in

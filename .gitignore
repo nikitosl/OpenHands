@@ -24,8 +24,6 @@ __pycache__
 /playwright-report-mock-llm/
 /blob-report/
 /playwright/.cache/
-/.stryker-tmp/
-/reports/
 .react-router/
 ralph/
 .vercel
