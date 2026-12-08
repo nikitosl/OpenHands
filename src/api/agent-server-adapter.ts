@@ -16,6 +16,7 @@ import { ServerClient } from "@openhands/typescript-client/clients";
 import { SKILLS_CATALOG } from "@openhands/extensions/skills";
 import { DEFAULT_SETTINGS } from "#/services/settings";
 import { ExecutionStatus } from "#/types/agent-server/core";
+import type { ReplySuggestion } from "#/types/agent-server/core/events/conversation-state-event";
 import {
   AgentKind,
   Settings,
@@ -186,6 +187,8 @@ export interface DirectConversationInfo {
   parent_conversation_id?: string | null;
   /** An ACP agent's question waits for the person's answer (forked SDK). */
   waiting_for_answer?: boolean;
+  /** Replies offered after the agent's turn ended with a question (forked SDK). */
+  reply_suggestions?: ReplySuggestion[];
 }
 
 export const CONVERSATION_TITLE_PROMPT = `Summarize the user's task as a concise, descriptive conversation title in the same language as the user. Use one to three words. Capture the task's meaning. Do not copy or truncate the opening words. Return only the title.\n\n{conversation_content}`;
@@ -530,7 +533,11 @@ export function toAppConversation(
     public: false,
     sub_conversation_ids: info.sub_conversation_ids ?? [],
     parent_conversation_id: info.parent_conversation_id ?? null,
-    waiting_for_answer: info.waiting_for_answer === true,
+    reply_suggestions: info.reply_suggestions ?? [],
+    // Offered replies mean the agent asked in plain text and waits as well.
+    waiting_for_answer:
+      info.waiting_for_answer === true ||
+      (info.reply_suggestions?.length ?? 0) > 0,
   };
 }
 

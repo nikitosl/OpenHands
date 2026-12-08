@@ -1,3 +1,4 @@
+import type { ReplySuggestion } from "#/types/agent-server/core/events/conversation-state-event";
 import { ConversationTrigger } from "../open-hands.types";
 import type { ClientToolSpec } from "../canvas-ui-client-tool";
 import { Provider } from "#/types/settings";
@@ -271,6 +272,11 @@ export interface AppConversation {
    * execution status stays ``running`` (forked agent-server). Absent elsewhere.
    */
   waiting_for_answer?: boolean;
+  /**
+   * Replies offered after the agent's turn ended with a question; the person's
+   * next message clears them (forked agent-server). Absent elsewhere.
+   */
+  reply_suggestions?: ReplySuggestion[];
 }
 
 export interface AppConversationPage {

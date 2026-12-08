@@ -548,6 +548,39 @@ describe("AgentServerConversationService", () => {
       },
     );
 
+    it("reads reply suggestions and treats them as waiting for an answer", async () => {
+      const replies = [
+        { text: "Согласовано", send: true },
+        { text: "Есть правки: ", send: false },
+      ];
+      mockHttpGet.mockResolvedValue({
+        data: [makeDirectConversation({ reply_suggestions: replies })],
+      });
+      const [result] =
+        await AgentServerConversationService.batchGetAppConversations([
+          "conv-1",
+        ]);
+      expect(result?.reply_suggestions).toEqual(replies);
+      expect(result?.waiting_for_answer).toBe(true);
+    });
+
+    it.each([undefined, [], "nope", [{ text: 1 }]])(
+      "reads reply_suggestions=%j as none",
+      async (replySuggestions) => {
+        mockHttpGet.mockResolvedValue({
+          data: [
+            makeDirectConversation({ reply_suggestions: replySuggestions }),
+          ],
+        });
+        const [result] =
+          await AgentServerConversationService.batchGetAppConversations([
+            "conv-1",
+          ]);
+        expect(result?.reply_suggestions).toEqual([]);
+        expect(result?.waiting_for_answer).toBe(false);
+      },
+    );
+
     it.each([false, true])(
       "returns no planner without server children or a stored hint, parent exists=%s",
       async (parentExists) => {

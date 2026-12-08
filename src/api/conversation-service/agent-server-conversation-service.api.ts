@@ -14,6 +14,7 @@ import {
   VSCodeClient,
 } from "@openhands/typescript-client/clients";
 import { randomUUID } from "#/utils/random-uuid";
+import type { ReplySuggestion } from "#/types/agent-server/core/events/conversation-state-event";
 import type { ACPElicitationResponseEvent } from "#/types/agent-server/core/events/acp-elicitation-event";
 import { isOpenHandsProviderModel } from "#/utils/format-model-name";
 import { AgentKind, Provider } from "#/types/settings";
@@ -274,6 +275,15 @@ function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function normalizeReplySuggestions(value: unknown): ReplySuggestion[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) =>
+    isRecord(entry) && typeof entry.text === "string"
+      ? [{ text: entry.text, send: entry.send !== false }]
+      : [],
+  );
+}
+
 function normalizeAcpEfforts(value: unknown): ACPEffortOption[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) =>
@@ -529,6 +539,7 @@ function requireDirectConversationInfo(item: unknown): DirectConversationInfo {
     ),
     parent_conversation_id: stringOrNull(item.parent_conversation_id),
     waiting_for_answer: item.waiting_for_answer === true,
+    reply_suggestions: normalizeReplySuggestions(item.reply_suggestions),
     // SDK-runtime ACP model fields (populated when the agent-server supports
     // ``ConversationInfo.current_model_*``). Consumed by the conversation
     // adapter to drive the per-card chip's model text. Older agent-servers
