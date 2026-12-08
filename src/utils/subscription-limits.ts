@@ -1,3 +1,5 @@
+import { I18nKey } from "#/i18n/declaration";
+
 export type ProviderId = "claude" | "codex";
 export type LimitWindowKind = "five_hour" | "weekly_all_models" | "weekly";
 
@@ -81,6 +83,7 @@ async function getJson(url, headers) {
     throw new LimitError("network");
   }
   if (response.status === 401 || response.status === 403) throw new LimitError("expired");
+  if (response.status === 429) throw new LimitError("rate_limited");
   if (!response.ok) throw new LimitError("http_error");
   return response.json();
 }
@@ -179,6 +182,39 @@ export function parseSubscriptionLimits(stdout: string): ProviderLimits[] {
     };
   });
 }
+
+// Failures that pass by themselves; the last known numbers stay meaningful.
+const TRANSIENT_ERRORS = ["rate_limited", "network", "http_error"];
+
+/** Keep a provider's previous windows when its re-check failed transiently. */
+export function keepLastKnownLimits(
+  next: ProviderLimits[],
+  previous: ProviderLimits[] | undefined,
+): ProviderLimits[] {
+  return next.map((provider) => {
+    const known = previous?.find((item) => item.id === provider.id);
+    return provider.error &&
+      TRANSIENT_ERRORS.includes(provider.error) &&
+      known?.windows.length
+      ? known
+      : provider;
+  });
+}
+
+const ERROR_KEY: Record<string, I18nKey> = {
+  not_signed_in: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_SIGN_IN,
+  expired: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED,
+  rate_limited: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RATE_LIMITED,
+};
+
+/** The app whose sign-in the limits come from, for error messages. */
+export const PROVIDER_APP: Record<ProviderId, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+};
+
+export const getLimitErrorKey = (error: string): I18nKey =>
+  ERROR_KEY[error] ?? I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE;
 
 export function formatPlanName(raw: string | null): string | null {
   const words = raw?.toLowerCase().split(/[_\s-]+/) ?? [];

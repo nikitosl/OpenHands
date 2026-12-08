@@ -7,6 +7,8 @@ import { cn } from "#/utils/utils";
 import {
   formatPlanName,
   formatResetTime,
+  getLimitErrorKey,
+  PROVIDER_APP,
   type LimitWindow,
   type LimitWindowKind,
   type ProviderLimits,
@@ -22,7 +24,7 @@ const WINDOW_LABEL: Record<LimitWindowKind, I18nKey> = {
 };
 
 const TONE_BAR_CLASS = {
-  neutral: "bg-info",
+  neutral: "bg-status-success",
   warning: "bg-feedback-warning",
   danger: "bg-status-error",
 } as const;
@@ -32,6 +34,32 @@ const TONE_LABEL_CLASS = {
   warning: "text-feedback-warning",
   danger: "text-feedback-error",
 } as const;
+
+/** Usage bar that turns from green to yellow to red as it fills. */
+export function UsageBar({
+  percent,
+  testId,
+}: {
+  percent: number;
+  testId: string;
+}) {
+  return (
+    <div className="relative h-1.5 w-full rounded-full border border-context-window-track bg-tertiary">
+      <span
+        data-testid={testId}
+        className={cn(
+          "absolute inset-y-0 left-0 w-(--limit-fill-width) rounded-full",
+          TONE_BAR_CLASS[getContextFillTone(percent)],
+        )}
+        style={
+          {
+            "--limit-fill-width": `${Math.min(100, Math.max(0, percent))}%`,
+          } as React.CSSProperties
+        }
+      />
+    </div>
+  );
+}
 
 function LimitRow({
   window: limit,
@@ -58,25 +86,15 @@ function LimitRow({
           · {Math.round(limit.usedPercent)}%
         </span>
       </div>
-      <div className="relative h-1.5 w-full rounded-full border border-context-window-track bg-tertiary">
-        <span
-          data-testid="subscription-limit-bar-fill"
-          className={cn(
-            "absolute inset-y-0 left-0 w-(--limit-fill-width) rounded-full",
-            TONE_BAR_CLASS[tone],
-          )}
-          style={
-            {
-              "--limit-fill-width": `${Math.min(100, Math.max(0, limit.usedPercent))}%`,
-            } as React.CSSProperties
-          }
-        />
-      </div>
+      <UsageBar
+        percent={limit.usedPercent}
+        testId="subscription-limit-bar-fill"
+      />
     </div>
   );
 }
 
-function ProviderLimitsBlock({
+export function ProviderLimitsBlock({
   provider,
   now,
 }: {
@@ -94,11 +112,9 @@ function ProviderLimitsBlock({
       </span>
       {provider.error && (
         <span className="text-xs text-muted">
-          {provider.error === "not_signed_in"
-            ? t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_SIGN_IN, {
-                provider: name,
-              })
-            : t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
+          {t(getLimitErrorKey(provider.error), {
+            provider: PROVIDER_APP[provider.id],
+          })}
         </span>
       )}
       {provider.windows.map((limit) => (

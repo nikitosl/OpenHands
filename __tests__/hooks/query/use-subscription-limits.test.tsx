@@ -1,5 +1,5 @@
 import React from "react";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +27,30 @@ function wrapper({ children }: { children: React.ReactNode }) {
   });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
+
+function sharedWrapper() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return {
+    client,
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  };
+}
+
+const output = (providers: unknown[]) => ({
+  exit_code: 0,
+  stdout: JSON.stringify({ providers }),
+  stderr: "",
+});
+
+const CLAUDE_OK = {
+  id: "claude",
+  plan: "team",
+  windows: [{ kind: "five_hour", usedPercent: 2, resetsAt: 1 }],
+};
 
 const backend = (kind: "local" | "cloud") => ({ backend: { kind } });
 
@@ -77,5 +101,68 @@ describe("useSubscriptionLimits", () => {
 
     expect(result.current.enabled).toBe(false);
     expect(runCommandMock).not.toHaveBeenCalled();
+  });
+
+  // Limits are per user, and the Claude usage endpoint refuses after a few
+  // quick calls, so chats in different workspaces must share one request.
+  it("shares one request between chats in different workspaces", async () => {
+    const { wrapper: shared } = sharedWrapper();
+    const first = renderHook(() => useSubscriptionLimits(), {
+      wrapper: shared,
+    });
+    await waitFor(() => expect(first.result.current.data).toBeDefined());
+
+    useActiveConversationMock.mockReturnValue({
+      data: { id: "conv-2", workspace: { working_dir: "/workspace/other" } },
+    });
+    const second = renderHook(() => useSubscriptionLimits(), {
+      wrapper: shared,
+    });
+
+    expect(second.result.current.data).toBeDefined();
+    expect(runCommandMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last known numbers when a re-check is rate limited", async () => {
+    const { client, wrapper: shared } = sharedWrapper();
+    runCommandMock.mockResolvedValueOnce(output([CLAUDE_OK]));
+    const { result } = renderHook(() => useSubscriptionLimits(), {
+      wrapper: shared,
+    });
+    await waitFor(() =>
+      expect(result.current.data?.[0].windows).toHaveLength(1),
+    );
+
+    runCommandMock.mockResolvedValueOnce(
+      output([{ id: "claude", error: "rate_limited" }]),
+    );
+    await act(() =>
+      client.refetchQueries({ queryKey: ["subscription-limits"] }),
+    );
+
+    expect(runCommandMock).toHaveBeenCalledTimes(2);
+    const [query] = client
+      .getQueryCache()
+      .findAll({ queryKey: ["subscription-limits"] });
+    expect((query.state.data as typeof result.current.data)?.[0]).toMatchObject(
+      {
+        error: null,
+        windows: CLAUDE_OK.windows,
+      },
+    );
+  });
+
+  it("re-checks the limits by itself every five minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderHook(() => useSubscriptionLimits(), { wrapper });
+      await waitFor(() => expect(runCommandMock).toHaveBeenCalledTimes(1));
+
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+
+      expect(runCommandMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -83,7 +83,7 @@ describe("SubscriptionLimitsSection", () => {
     ).toBeInTheDocument();
 
     const bars = screen.getAllByTestId("subscription-limit-bar-fill");
-    expect(bars[0]).toHaveClass("bg-info");
+    expect(bars[0]).toHaveClass("bg-status-success");
     expect(bars[1]).toHaveClass("bg-status-error");
     expect(
       screen.getAllByTestId("subscription-limit-value")[1],
@@ -104,10 +104,25 @@ describe("SubscriptionLimitsSection", () => {
     ).toBeInTheDocument();
   });
 
+  it("tells an expired sign-in and a rate limit apart", () => {
+    queryState.data = [
+      { id: "claude", plan: null, error: "expired", windows: [] },
+      { id: "codex", plan: null, error: "rate_limited", windows: [] },
+    ];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_RATE_LIMITED"),
+    ).toBeInTheDocument();
+  });
+
   it("shows a generic message for other errors", () => {
     queryState.data = [
       { id: "claude", plan: null, error: "network", windows: [] },
-      { id: "codex", plan: null, error: "expired", windows: [] },
+      { id: "codex", plan: null, error: "unavailable", windows: [] },
     ];
     renderWithProviders(<SubscriptionLimitsSection />);
 

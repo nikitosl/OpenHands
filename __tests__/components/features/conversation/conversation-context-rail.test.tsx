@@ -6,6 +6,7 @@ import {
   GlobalInstructionsContent,
   McpGatewayList,
   PlanChecklist,
+  SubscriptionLimitsList,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
 
@@ -184,6 +185,83 @@ describe("GlobalInstructionsContent", () => {
 
     expect(
       screen.getByText("CONVERSATION$GLOBAL_INSTRUCTIONS_UNSUPPORTED"),
+    ).toBeVisible();
+  });
+});
+
+describe("SubscriptionLimitsList", () => {
+  const now = Date.now();
+
+  it("shows the context fill and every limit window with its own bar", () => {
+    render(
+      <SubscriptionLimitsList
+        now={now}
+        contextUsage={{ perTurnToken: 84_000, contextWindow: 200_000 }}
+        providers={[
+          {
+            id: "claude",
+            plan: "team",
+            error: null,
+            windows: [
+              { kind: "five_hour", usedPercent: 2, resetsAt: now + 3_600_000 },
+              {
+                kind: "weekly_all_models",
+                usedPercent: 95,
+                resetsAt: now + 86_400_000,
+              },
+            ],
+          },
+          {
+            id: "codex",
+            plan: null,
+            error: null,
+            windows: [
+              { kind: "weekly", usedPercent: 75, resetsAt: now + 1000 },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("CONVERSATION$CONTEXT_WINDOW")).toBeVisible();
+    expect(screen.getByText("84k / 200k")).toBeVisible();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_FIVE_HOUR"),
+    ).toBeVisible();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY_ALL_MODELS"),
+    ).toBeVisible();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY"),
+    ).toBeVisible();
+
+    const bars = screen.getAllByTestId(/-bar-fill$/);
+    expect(bars.map((bar) => bar.className)).toEqual([
+      expect.stringContaining("bg-status-success"),
+      expect.stringContaining("bg-status-success"),
+      expect.stringContaining("bg-status-error"),
+      expect.stringContaining("bg-feedback-warning"),
+    ]);
+  });
+
+  it("explains why a provider has no numbers", () => {
+    render(
+      <SubscriptionLimitsList
+        now={now}
+        contextUsage={null}
+        providers={[
+          { id: "claude", plan: null, error: "rate_limited", windows: [] },
+          { id: "codex", plan: null, error: "expired", windows: [] },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText("CONVERSATION$CONTEXT_WINDOW")).toBeNull();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_RATE_LIMITED"),
+    ).toBeVisible();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED"),
     ).toBeVisible();
   });
 });
