@@ -14,10 +14,11 @@ const STATUSES: McpGatewayStatus[] = [
   "local",
 ];
 
-// Shared by both scripts: the MCP servers the agents use come from the
-// harness-generated `~/.claude.json`. Remote servers sit behind mcp-remote,
-// whose OAuth tokens live in `~/.mcp-auth/mcp-remote-v1/<md5(url)>_tokens.json`
-// and are shared by every agent on the machine.
+// Shared by both scripts: the cross-agent MCP gateway is declared in the
+// harness's common Rulesync manifests. Tool-specific sections are deliberately
+// ignored. Remote servers sit behind mcp-remote, whose OAuth tokens live in
+// `~/.mcp-auth/mcp-remote-v1/<md5(url)>_tokens.json` and are shared by every
+// agent on the machine.
 const SERVER_HELPERS = String.raw`
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -31,7 +32,13 @@ const readJson = (path) => {
     return null;
   }
 };
-const servers = readJson(join(homedir(), ".claude.json"))?.mcpServers ?? {};
+const harnessRoot = process.env.AGENTIC_HARNESS_DIR ||
+  join(homedir(), "Documents", "programs", "agentic-harness");
+const sharedServers = readJson(join(harnessRoot, ".rulesync", "mcp.json"))
+  ?.mcpServers ?? {};
+const localServers = readJson(join(harnessRoot, ".rulesync-local", "mcp.json"))
+  ?.mcpServers ?? {};
+const servers = { ...sharedServers, ...localServers };
 const remoteOf = (server) => {
   const args = Array.isArray(server?.args) ? server.args : [];
   const index = args.findIndex((arg) => /^mcp-remote(@|$)/.test(arg));

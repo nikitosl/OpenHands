@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ContextRail,
   GlobalInstructionsContent,
+  InstructionsContent,
   McpGatewayList,
   PlanChecklist,
+  PlanContent,
+  SubscriptionLimitsContent,
   SubscriptionLimitsList,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
@@ -59,7 +62,33 @@ describe("ContextRail", () => {
     expect(
       within(rail).getAllByTestId(/context-rail-block-/)[0],
     ).toHaveAttribute("data-block-id", "backlog");
-    expect(screen.queryByTestId("context-rail-drag-grip")).toBeNull();
+    expect(screen.getAllByTestId("context-rail-drag-grip")).toHaveLength(2);
+  });
+
+  it("keeps the user's order across conversations and appends new blocks", async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    const first = render(<ContextRail label="Context" blocks={blocks} />);
+
+    screen.getByText("Backlog").closest("summary")?.focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    first.unmount();
+
+    render(
+      <ContextRail
+        label="Context"
+        blocks={[
+          ...blocks,
+          { id: "limits", title: "Limits", content: <p>Limits content</p> },
+        ]}
+      />,
+    );
+
+    expect(
+      screen
+        .getAllByTestId(/context-rail-block-/)
+        .map((block) => block.dataset.blockId),
+    ).toEqual(["backlog", "plan", "limits"]);
   });
 });
 
@@ -104,6 +133,43 @@ describe("PlanChecklist", () => {
   });
 });
 
+describe("PlanContent", () => {
+  it("shows the durable plan and handoff when the agent sent no live plan", () => {
+    render(
+      <PlanContent
+        entries={[]}
+        planPath=".agent/tasks/context/plan.md"
+        planText="# Plan\n\n1. Repair MCP"
+        handoffPath=".agent/tasks/context/handoff.md"
+        handoffText="# Handoff\n\nNext: verify Context"
+      />,
+    );
+
+    expect(screen.getByText(".agent/tasks/context/plan.md")).toBeVisible();
+    expect(screen.getByText(/Repair MCP/)).toBeVisible();
+    expect(screen.getByText(".agent/tasks/context/handoff.md")).toBeVisible();
+    expect(screen.getByText(/Next: verify Context/)).toBeVisible();
+    expect(screen.queryByText("CONVERSATION$PLAN_EMPTY")).toBeNull();
+  });
+
+  it("prefers the live checklist over durable files", () => {
+    render(
+      <PlanContent
+        entries={[
+          { content: "Live step", status: "in_progress", priority: "high" },
+        ]}
+        planPath=".agent/tasks/context/plan.md"
+        planText="Old durable plan"
+        handoffPath={null}
+        handoffText={null}
+      />,
+    );
+
+    expect(screen.getByText("Live step")).toBeVisible();
+    expect(screen.queryByText("Old durable plan")).toBeNull();
+  });
+});
+
 describe("McpGatewayList", () => {
   const servers = [
     { name: "webwiki", status: "connected" as const },
@@ -123,6 +189,7 @@ describe("McpGatewayList", () => {
         reconnecting={null}
         onReconnect={onReconnect}
         onCheckAll={onCheckAll}
+        error={false}
       />,
     );
 
@@ -145,6 +212,25 @@ describe("McpGatewayList", () => {
   });
 
   it("says when no servers are configured", () => {
+    const onCheckAll = vi.fn();
+    render(
+      <McpGatewayList
+        servers={[]}
+        isLoading={false}
+        reconnecting={null}
+        onReconnect={vi.fn()}
+        onCheckAll={onCheckAll}
+        error={false}
+      />,
+    );
+
+    expect(screen.getByText("COMMON$NO_RESULTS")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
+    ).toBeVisible();
+  });
+
+  it("keeps refresh available when the gateway check fails", () => {
     render(
       <McpGatewayList
         servers={[]}
@@ -152,10 +238,14 @@ describe("McpGatewayList", () => {
         reconnecting={null}
         onReconnect={vi.fn()}
         onCheckAll={vi.fn()}
+        error
       />,
     );
 
-    expect(screen.getByText("COMMON$NO_RESULTS")).toBeVisible();
+    expect(screen.getByText("COMMON$FETCH_ERROR")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
+    ).toBeVisible();
   });
 });
 
@@ -189,13 +279,41 @@ describe("GlobalInstructionsContent", () => {
   });
 });
 
+describe("InstructionsContent", () => {
+  it("defaults to project-only additions and exposes both full files", async () => {
+    const user = userEvent.setup();
+    render(
+      <InstructionsContent
+        globalPath="~/.codex/AGENTS.md"
+        globalText="# Shared\n\nTalk in Russian."
+        projectPath="AGENTS.md"
+        projectText="# Shared\n\nTalk in Russian.\n\n# Project\n\nRun tests."
+      />,
+    );
+
+    expect(screen.getByText(/Run tests/)).toBeVisible();
+    expect(screen.queryByText(/Talk in Russian/)).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "CONVERSATION$PROJECT_INSTRUCTIONS" }),
+    );
+    expect(screen.getByText(/Talk in Russian/)).toBeVisible();
+    expect(screen.getByText("AGENTS.md")).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "CONVERSATION$GLOBAL_INSTRUCTIONS" }),
+    );
+    expect(screen.getByText("~/.codex/AGENTS.md")).toBeVisible();
+  });
+});
+
 describe("SubscriptionLimitsList", () => {
   const now = Date.now();
 
   it("shows the context fill and every limit window with its own bar", () => {
     render(
       <SubscriptionLimitsList
-        now={now}
+        now={Date.now()}
         contextUsage={{ perTurnToken: 84_000, contextWindow: 200_000 }}
         providers={[
           {
@@ -263,5 +381,23 @@ describe("SubscriptionLimitsList", () => {
     expect(
       screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED"),
     ).toBeVisible();
+  });
+});
+
+describe("SubscriptionLimitsContent", () => {
+  it("shows context usage even when subscription limits are unavailable", () => {
+    render(
+      <SubscriptionLimitsContent
+        providers={undefined}
+        contextUsage={{ perTurnToken: 50_000, contextWindow: 200_000 }}
+        now={Date.now()}
+      />,
+    );
+
+    expect(screen.getByText("50k / 200k")).toBeVisible();
+    expect(screen.getByText("25%")).toBeVisible();
+    expect(
+      screen.queryByText("CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE"),
+    ).toBeNull();
   });
 });

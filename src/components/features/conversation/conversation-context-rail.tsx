@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type CSSProperties,
@@ -14,7 +15,7 @@ import {
   CircleDot,
   CircleGauge,
   FileText,
-  Globe2,
+  GripVertical,
   ListTodo,
   Plug,
   RefreshCw,
@@ -27,11 +28,12 @@ import { useGlobalInstructions } from "#/hooks/query/use-global-instructions";
 import { useMcpGateway } from "#/hooks/query/use-mcp-gateway";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
 import { useWorkspaceFileContent } from "#/hooks/query/use-workspace-file-content";
+import { useWorkspaceFiles } from "#/hooks/query/use-workspace-files";
 import { I18nKey } from "#/i18n/declaration";
 import { useEventStore } from "#/stores/use-event-store";
 import type { ACPPlanEntry } from "#/types/agent-server/core/events/acp-plan-event";
 import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
-import { getSessionPlan } from "#/utils/session-plan";
+import { getSessionPlan, getTaskStatePaths } from "#/utils/session-plan";
 import type { ProviderLimits } from "#/utils/subscription-limits";
 import {
   formatCompactTokenCount,
@@ -63,6 +65,26 @@ interface ContextRailProps {
   blocks: ContextRailBlock[];
 }
 
+const CONTEXT_RAIL_ORDER_KEY = "openhands.context-rail-order.v1";
+
+function reconcileOrder(savedOrder: string[], blockIds: string[]): string[] {
+  const validIds = new Set(blockIds);
+  const existing = savedOrder.filter((id) => validIds.has(id));
+  const existingIds = new Set(existing);
+  return [...existing, ...blockIds.filter((id) => !existingIds.has(id))];
+}
+
+function readSavedOrder(blockIds: string[]): string[] {
+  try {
+    const value = JSON.parse(
+      localStorage.getItem(CONTEXT_RAIL_ORDER_KEY) ?? "[]",
+    );
+    return reconcileOrder(Array.isArray(value) ? value : [], blockIds);
+  } catch {
+    return blockIds;
+  }
+}
+
 function moveBlock(
   order: string[],
   blockId: string,
@@ -79,8 +101,16 @@ function moveBlock(
 export function ContextRail({ label, blocks }: ContextRailProps) {
   const { t } = useTranslation("openhands");
   const blockIds = useMemo(() => blocks.map((block) => block.id), [blocks]);
-  const [order, setOrder] = useState(blockIds);
+  const [order, setOrder] = useState(() => readSavedOrder(blockIds));
   const [draggedId, setDraggedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOrder((current) => reconcileOrder(current, blockIds));
+  }, [blockIds]);
+
+  useEffect(() => {
+    localStorage.setItem(CONTEXT_RAIL_ORDER_KEY, JSON.stringify(order));
+  }, [order]);
 
   const orderedBlocks = useMemo(() => {
     const byId = new Map(blocks.map((block) => [block.id, block]));
@@ -170,6 +200,11 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
                   {block.icon}
                 </span>
               ) : null}
+              <GripVertical
+                data-testid="context-rail-drag-grip"
+                className="size-3.5 shrink-0 text-muted"
+                aria-hidden
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">
                   {block.title}
@@ -271,6 +306,64 @@ export function PlanChecklist({ entries }: { entries: ACPPlanEntry[] }) {
   );
 }
 
+interface PlanContentProps {
+  entries: ACPPlanEntry[];
+  planPath: string | null;
+  planText: string | null | undefined;
+  handoffPath: string | null;
+  handoffText: string | null | undefined;
+}
+
+export function PlanContent({
+  entries,
+  planPath,
+  planText,
+  handoffPath,
+  handoffText,
+}: PlanContentProps) {
+  if (entries.length > 0) return <PlanChecklist entries={entries} />;
+  if (!planText?.trim() && !handoffText?.trim()) {
+    return <PlanChecklist entries={[]} />;
+  }
+
+  return (
+    <div className="space-y-3">
+      {planText?.trim() ? (
+        <section data-testid="durable-plan-content">
+          {planPath ? (
+            <p className="mb-2 break-all font-mono text-3xs text-muted">
+              {planPath}
+            </p>
+          ) : null}
+          <TextSource text={planText} />
+        </section>
+      ) : null}
+      {handoffText?.trim() ? (
+        <section
+          data-testid="durable-handoff-content"
+          className={cn(
+            planText?.trim() && "border-t border-border-subtle pt-3",
+          )}
+        >
+          {handoffPath ? (
+            <p className="mb-2 break-all font-mono text-3xs text-muted">
+              {handoffPath}
+            </p>
+          ) : null}
+          <TextSource text={handoffText} />
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function firstMeaningfulLine(text: string | null | undefined) {
+  return text
+    ?.split("\n")
+    .map((line) => line.replace(/^#+\s*/, "").trim())
+    .find(Boolean);
+}
+
 const MCP_STATUS_LABEL: Record<McpGatewayStatus, I18nKey> = {
   connected: I18nKey.CONVERSATION$MCP_STATUS_CONNECTED,
   expired: I18nKey.CONVERSATION$MCP_STATUS_EXPIRED,
@@ -290,6 +383,7 @@ const MCP_STATUS_DOT: Record<McpGatewayStatus, string> = {
 interface McpGatewayListProps {
   servers: McpGatewayServer[];
   isLoading: boolean;
+  error: boolean;
   reconnecting: string | null;
   onReconnect: (name: string) => void;
   onCheckAll: () => void;
@@ -339,61 +433,91 @@ export function SubscriptionLimitsList({
   );
 }
 
+export function SubscriptionLimitsContent({
+  providers,
+  contextUsage,
+  now,
+}: {
+  providers: ProviderLimits[] | undefined;
+  contextUsage: ContextWindowUsage | null;
+  now: number;
+}) {
+  const { t } = useTranslation("openhands");
+  if (!providers && !contextUsage) {
+    return (
+      <p className="text-xs text-muted">
+        {t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
+      </p>
+    );
+  }
+  return (
+    <SubscriptionLimitsList
+      providers={providers ?? []}
+      contextUsage={contextUsage}
+      now={now}
+    />
+  );
+}
+
 export function McpGatewayList({
   servers,
   isLoading,
+  error,
   reconnecting,
   onReconnect,
   onCheckAll,
 }: McpGatewayListProps) {
   const { t } = useTranslation("openhands");
-  if (servers.length === 0 && !isLoading) {
-    return <p className="text-xs text-muted">{t(I18nKey.COMMON$NO_RESULTS)}</p>;
-  }
   return (
     <div className="space-y-2">
-      <ul className="space-y-1.5">
-        {servers.map((server) => (
-          <li
-            key={server.name}
-            data-testid={`mcp-server-${server.name}`}
-            data-status={server.status}
-            className="flex items-center gap-2 text-xs"
-          >
-            <span
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                MCP_STATUS_DOT[server.status],
-              )}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium text-content">{server.name}</span>
-              <span className="text-muted">
-                {" · "}
-                {t(MCP_STATUS_LABEL[server.status])}
+      {servers.length === 0 && !isLoading ? (
+        <p className="text-xs text-muted">
+          {t(error ? I18nKey.COMMON$FETCH_ERROR : I18nKey.COMMON$NO_RESULTS)}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {servers.map((server) => (
+            <li
+              key={server.name}
+              data-testid={`mcp-server-${server.name}`}
+              data-status={server.status}
+              className="flex items-center gap-2 text-xs"
+            >
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  MCP_STATUS_DOT[server.status],
+                )}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium text-content">{server.name}</span>
+                <span className="text-muted">
+                  {" · "}
+                  {t(MCP_STATUS_LABEL[server.status])}
+                </span>
               </span>
-            </span>
-            {server.status !== "local" ? (
-              <button
-                type="button"
-                className={BACKLOG_SMALL_BUTTON_CLASSNAME}
-                disabled={reconnecting !== null}
-                onClick={() => onReconnect(server.name)}
-                aria-label={`${t(I18nKey.CONVERSATION$MCP_RECONNECT)} ${server.name}`}
-              >
-                <RefreshCw
-                  className={cn(
-                    "size-3",
-                    reconnecting === server.name && "animate-spin",
-                  )}
-                  aria-hidden
-                />
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+              {server.status !== "local" ? (
+                <button
+                  type="button"
+                  className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+                  disabled={reconnecting !== null}
+                  onClick={() => onReconnect(server.name)}
+                  aria-label={`${t(I18nKey.CONVERSATION$MCP_RECONNECT)} ${server.name}`}
+                >
+                  <RefreshCw
+                    className={cn(
+                      "size-3",
+                      reconnecting === server.name && "animate-spin",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
       <button
         type="button"
         className={BACKLOG_SMALL_BUTTON_CLASSNAME}
@@ -439,12 +563,86 @@ export function GlobalInstructionsContent({
   );
 }
 
+type InstructionsView = "changes" | "project" | "global";
+
+function projectInstructionAdditions(
+  globalText: string | null,
+  projectText: string | null,
+) {
+  const global = globalText?.trim() ?? "";
+  const project = projectText?.trim() ?? "";
+  if (!global || !project.startsWith(global)) return project;
+  return project.slice(global.length).trim();
+}
+
+export function InstructionsContent({
+  globalPath,
+  globalText,
+  projectPath,
+  projectText,
+}: {
+  globalPath: string | null;
+  globalText: string | null;
+  projectPath: string;
+  projectText: string | null;
+}) {
+  const { t } = useTranslation("openhands");
+  const [view, setView] = useState<InstructionsView>("changes");
+  const additions = projectInstructionAdditions(globalText, projectText);
+  const buttonClass = (buttonView: InstructionsView) =>
+    cn(
+      BACKLOG_SMALL_BUTTON_CLASSNAME,
+      view === buttonView && "bg-surface text-content",
+    );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1">
+        <button
+          type="button"
+          className={buttonClass("changes")}
+          onClick={() => setView("changes")}
+        >
+          {t(I18nKey.COMMON$CHANGES)}
+        </button>
+        <button
+          type="button"
+          className={buttonClass("project")}
+          onClick={() => setView("project")}
+        >
+          {t(I18nKey.CONVERSATION$PROJECT_INSTRUCTIONS)}
+        </button>
+        <button
+          type="button"
+          className={buttonClass("global")}
+          onClick={() => setView("global")}
+        >
+          {t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS)}
+        </button>
+      </div>
+      {view === "changes" ? <TextSource text={additions} /> : null}
+      {view === "project" ? (
+        <div className="space-y-2">
+          <p className="break-all font-mono text-3xs text-muted">
+            {projectPath}
+          </p>
+          <TextSource text={projectText} />
+        </div>
+      ) : null}
+      {view === "global" ? (
+        <GlobalInstructionsContent path={globalPath} text={globalText} />
+      ) : null}
+    </div>
+  );
+}
+
 export function ConversationContextRail() {
   const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const events = useEventStore((state) => state.events);
   const plan = useMemo(() => getSessionPlan(events), [events]);
+  const workspaceFiles = useWorkspaceFiles();
   const projectInstructions = useWorkspaceFileContent("AGENTS.md");
   const workingDir =
     backend.kind === "cloud"
@@ -453,6 +651,21 @@ export function ConversationContextRail() {
         conversation?.workspace?.working_dir?.trim() ||
         null;
   const backlog = useBacklog(workingDir, { poll: true });
+  const taskStatePaths = useMemo(
+    () =>
+      getTaskStatePaths(
+        backlog.query.data ?? [],
+        conversation?.id,
+        workspaceFiles.data ?? [],
+      ),
+    [backlog.query.data, conversation?.id, workspaceFiles.data],
+  );
+  const durablePlan = useWorkspaceFileContent(taskStatePaths.planPath, {
+    refetchInterval: taskStatePaths.planPath ? 5_000 : false,
+  });
+  const durableHandoff = useWorkspaceFileContent(taskStatePaths.handoffPath, {
+    refetchInterval: taskStatePaths.handoffPath ? 5_000 : false,
+  });
   const limits = useSubscriptionLimits();
   const contextUsage = useContextWindowUsage();
   const mcp = useMcpGateway();
@@ -490,7 +703,11 @@ export function ConversationContextRail() {
         title: t(I18nKey.COMMON$PLAN),
         summary:
           plan.length === 0
-            ? t(I18nKey.CONVERSATION$PLAN_EMPTY_SUMMARY)
+            ? (firstMeaningfulLine(durablePlan.data?.text) ??
+              firstMeaningfulLine(durableHandoff.data?.text) ??
+              taskStatePaths.planPath ??
+              taskStatePaths.handoffPath ??
+              t(I18nKey.CONVERSATION$PLAN_EMPTY_SUMMARY))
             : [
                 t(I18nKey.CONVERSATION$PLAN_PROGRESS, {
                   done: planDone,
@@ -500,7 +717,15 @@ export function ConversationContextRail() {
               ]
                 .filter(Boolean)
                 .join(" · "),
-        content: <PlanChecklist entries={plan} />,
+        content: (
+          <PlanContent
+            entries={plan}
+            planPath={taskStatePaths.planPath}
+            planText={durablePlan.data?.text}
+            handoffPath={taskStatePaths.handoffPath}
+            handoffText={durableHandoff.data?.text}
+          />
+        ),
         defaultOpen: true,
       },
       {
@@ -528,6 +753,7 @@ export function ConversationContextRail() {
           <McpGatewayList
             servers={mcp.servers}
             isLoading={mcp.isLoading}
+            error={mcp.error}
             reconnecting={mcp.reconnecting}
             onReconnect={mcp.reconnect}
             onCheckAll={mcp.checkAll}
@@ -535,23 +761,18 @@ export function ConversationContextRail() {
         ),
       },
       {
-        id: "global",
-        icon: <Globe2 aria-hidden />,
-        title: t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS),
-        summary: globalInstructions.path ?? undefined,
+        id: "instructions",
+        icon: <FileText aria-hidden />,
+        title: `${t(I18nKey.CONVERSATION$GLOBAL_INSTRUCTIONS)} + ${t(I18nKey.CONVERSATION$PROJECT_INSTRUCTIONS)}`,
+        summary: "AGENTS.md",
         content: (
-          <GlobalInstructionsContent
-            path={globalInstructions.path}
-            text={globalInstructions.text}
+          <InstructionsContent
+            globalPath={globalInstructions.path}
+            globalText={globalInstructions.text}
+            projectPath="AGENTS.md"
+            projectText={projectInstructions.data?.text ?? null}
           />
         ),
-      },
-      {
-        id: "local",
-        icon: <FileText aria-hidden />,
-        title: t(I18nKey.CONVERSATION$PROJECT_INSTRUCTIONS),
-        summary: "AGENTS.md",
-        content: <TextSource text={projectInstructions.data?.text} />,
       },
       {
         id: "limits",
@@ -561,21 +782,19 @@ export function ConversationContextRail() {
           highestLimit === null || highestLimit === undefined
             ? t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)
             : `${Math.round(highestLimit)}%`,
-        content: limits.data ? (
-          <SubscriptionLimitsList
+        content: (
+          <SubscriptionLimitsContent
             providers={limits.data}
             contextUsage={contextUsage}
             now={limits.fetchedAt}
           />
-        ) : (
-          <p className="text-xs text-muted">
-            {t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE)}
-          </p>
         ),
       },
     ],
     [
       backlog,
+      durableHandoff.data?.text,
+      durablePlan.data?.text,
       globalInstructions.path,
       globalInstructions.text,
       contextUsage,
@@ -590,6 +809,8 @@ export function ConversationContextRail() {
       planDone,
       projectInstructions.data?.text,
       t,
+      taskStatePaths.handoffPath,
+      taskStatePaths.planPath,
       workingDir,
     ],
   );
