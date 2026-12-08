@@ -2,11 +2,16 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { setStoredConversationMetadata } from "#/api/conversation-metadata-store";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 const useAgentProfilesMock = vi.fn();
 const useActiveConversationMock = vi.fn();
 const activateProfileMutate = vi.fn();
 const createConversationMutate = vi.fn();
+const deleteConversationMock = vi.spyOn(
+  AgentServerConversationService,
+  "deleteConversation",
+);
 
 vi.mock("#/hooks/query/use-agent-profiles", () => ({
   useAgentProfiles: () => useAgentProfilesMock(),
@@ -47,6 +52,7 @@ describe("ChatInputProfileMenuContent", () => {
     useActiveConversationMock.mockReset();
     activateProfileMutate.mockReset();
     createConversationMutate.mockReset();
+    deleteConversationMock.mockReset().mockResolvedValue(undefined);
     // selectProfile chains .then off mutateAsync — keep a resolved default.
     createConversationMutate.mockResolvedValue({ conversation_id: "conv-x" });
     onClose.mockReset();
@@ -128,7 +134,7 @@ describe("ChatInputProfileMenuContent", () => {
     expect(activateProfileMutate).not.toHaveBeenCalled();
   });
 
-  it("starts a replacement conversation with the selected profile and workspace", async () => {
+  it("replaces the blank conversation with the selected profile and workspace", async () => {
     const navigate = vi.fn();
     createConversationMutate.mockResolvedValue({ conversation_id: "conv-2" });
     useActiveConversationMock.mockReturnValue({
@@ -163,6 +169,8 @@ describe("ChatInputProfileMenuContent", () => {
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith("/conversations/conv-2"),
     );
+    expect(deleteConversationMock).toHaveBeenCalledOnce();
+    expect(deleteConversationMock.mock.calls[0]?.[0]).toBe("conv-workspace");
   });
 
   it("preserves repository and plugin context when changing a blank conversation profile", () => {
@@ -214,6 +222,30 @@ describe("ChatInputProfileMenuContent", () => {
         ],
       }),
     );
+  });
+
+  it("keeps the blank conversation when creating its replacement fails", async () => {
+    const navigate = vi.fn();
+    createConversationMutate.mockRejectedValue(new Error("create failed"));
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        id: "conv-1",
+        launched_agent_profile: {
+          agent_profile_id: "id-default",
+          revision: 1,
+        },
+      },
+      isLoading: false,
+    });
+
+    renderMenu({ conversationId: "conv-1", navigate });
+    fireEvent.click(
+      screen.getByTestId("chat-input-agent-profile-option-Codex"),
+    );
+
+    await waitFor(() => expect(createConversationMutate).toHaveBeenCalled());
+    expect(deleteConversationMock).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
 

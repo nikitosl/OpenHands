@@ -28,7 +28,7 @@ interface ChatInputProfileMenuContentProps {
  * The agent-profile list rendered inside the "+" tools menu's "Switch agent
  * profile" submenu, offered only while starting a new conversation (OSS-5735 —
  * the profile is locked once a conversation starts). Selecting a profile
- * activates it (home) or recreates the blank conversation with it (see
+ * activates it (home) or replaces the blank conversation with it (see
  * `useChatInputProfileState`). Also the menu of the
  * {@link ChatInputAgentProfilePicker} pill.
  */

@@ -14,6 +14,7 @@ import {
   useActivateAgentProfile,
   ACTIVATE_AGENT_PROFILE_MUTATION_KEY,
 } from "#/hooks/mutation/use-activate-agent-profile";
+import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 
 export interface ChatInputProfileState {
   profiles: AgentProfileSummary[];
@@ -32,6 +33,7 @@ export function useChatInputProfileState(): ChatInputProfileState {
   const { data: agentProfiles, isLoading: isLoadingProfiles } =
     useAgentProfiles();
   const createConversation = useCreateConversation();
+  const deleteConversation = useDeleteConversation();
   const activateProfile = useActivateAgentProfile();
   const activatingProfiles = useIsMutating({
     mutationKey: ACTIVATE_AGENT_PROFILE_MUTATION_KEY,
@@ -57,14 +59,12 @@ export function useChatInputProfileState(): ChatInputProfileState {
   const selectProfile = useCallback(
     (profile: AgentProfileSummary) => {
       if (isTaskRoute || !profile.id || profile.id === currentProfileId) return;
-      if (!isInConversation) {
+      if (!conversationId) {
         activateProfile.mutate(profile.id);
         return;
       }
 
-      const metadata = conversationId
-        ? getStoredConversationMetadata(conversationId)
-        : null;
+      const metadata = getStoredConversationMetadata(conversationId);
       const variables: CreateConversationVariables = {
         agentProfileId: profile.id,
         entryPoint: "blank_conversation_profile_picker",
@@ -94,7 +94,10 @@ export function useChatInputProfileState(): ChatInputProfileState {
       // already surfaced by the global mutation toast; swallow the rejection.
       createConversation
         .mutateAsync(variables)
-        .then((data) => navigate(`/conversations/${data.conversation_id}`))
+        .then(async (data) => {
+          navigate(`/conversations/${data.conversation_id}`);
+          await deleteConversation.mutateAsync({ conversationId });
+        })
         .catch(() => {});
     },
     [
@@ -103,7 +106,7 @@ export function useChatInputProfileState(): ChatInputProfileState {
       conversationId,
       createConversation,
       currentProfileId,
-      isInConversation,
+      deleteConversation,
       isTaskRoute,
       navigate,
     ],
