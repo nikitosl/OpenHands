@@ -19,6 +19,10 @@ import {
 } from "./user-message-body";
 import { copyToClipboard } from "#/utils/copy-to-clipboard";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import {
+  InlineMockupPreview,
+  extractMockupPaths,
+} from "./inline-mockup-preview";
 
 export type ChatMessagePendingStatus = "sending" | "error";
 
@@ -148,6 +152,11 @@ export function ChatMessage({
     return () => observer.disconnect();
   }, [message, canStopPendingMessage, useTruncatedUserBody]);
 
+  const mockupPaths = React.useMemo(
+    () => (type === "agent" && !isStreaming ? extractMockupPaths(message) : []),
+    [type, isStreaming, message],
+  );
+
   const messageContent = useTruncatedUserBody ? (
     <div ref={pendingMessageContentRef} className="min-w-0">
       <UserMessageBody
@@ -171,6 +180,9 @@ export function ChatMessage({
       >
         {message}
       </MarkdownRenderer>
+      {mockupPaths.map((path) => (
+        <InlineMockupPreview key={path} path={path} />
+      ))}
     </div>
   );
 
