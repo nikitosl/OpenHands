@@ -6,8 +6,9 @@
 
 ## Fork workflow
 
-- This checkout is the fork `nikitosl/OpenHands`; `OpenHands/OpenHands` is its upstream. Branch every change from `main` and merge it through a pull request into `main`.
-- Bring upstream changes in only with `${AGENTIC_HARNESS_DIR:-$HOME/Documents/programs/agentic-harness}/scripts/sync-openhands-upstream.sh`, which merges `upstream/main` into a `sync/upstream-<date>` branch. Resolve conflicts so that every fork change survives (the README lists its touch points), run the full checks, and merge through a pull request.
+- This checkout is the fork `nikitosl/OpenHands` of `OpenHands/OpenHands`. Branch every change from `main` and merge it through a pull request into `main`.
+- The fork no longer merges upstream. Port a specific upstream fix by hand when it is needed.
+- The app runs only as a local web app on macOS: there is no desktop (Electron) build, Docker image, Helm chart, npm publication, or Windows/Linux support.
 
 ## i18n workflow
 - After editing `src/i18n/translation.json`, run `npm run make-i18n` to
@@ -54,9 +55,9 @@ Detailed contributor knowledge is split into skills so it loads only for relevan
 
 | Skill | Use for |
 |---|---|
-| [`e2e-testing`](.agents/skills/e2e-testing/SKILL.md) | Live or mock-LLM Playwright suites, Docker E2E, E2E CI/reporting, artifacts, and failure diagnosis. |
+| [`e2e-testing`](.agents/skills/e2e-testing/SKILL.md) | Live or mock-LLM Playwright suites, E2E reporting, artifacts, and failure diagnosis. |
 | [`frontend-api-contracts`](.agents/skills/frontend-api-contracts/SKILL.md) | `src/api`, typed Agent Server calls, Cloud/runtime transport, compatibility, backends, settings, secrets, auth, and conversation contracts. |
-| [`local-stack-runtime`](.agents/skills/local-stack-runtime/SKILL.md) | Dev launchers, runtime-services metadata, ingress, automation startup, process shutdown, centralized versions, and Docker. |
+| [`local-stack-runtime`](.agents/skills/local-stack-runtime/SKILL.md) | Dev launchers, runtime-services metadata, ingress, automation startup, process shutdown, and centralized versions. |
 | [`frontend-development`](.agents/skills/frontend-development/SKILL.md) | React/UI work, i18n, named identifiers, MSW mock mode, lazy loading, bundle performance, and feature-specific UI invariants. |
 | [`verify-openhands`](.agents/skills/verify-openhands/SKILL.md) | Driving the real app like a user with `control-openhands` and checking behavior against the existing feature map. |
 
