@@ -27,7 +27,6 @@ import { StyledTooltip } from "#/components/shared/buttons/styled-tooltip";
 import { BackendSelector } from "#/components/features/backends/backend-selector";
 import { BackendStatusDot } from "#/components/features/backends/backend-status-dot";
 import { CommandMenuTrigger } from "#/components/features/command-menu/command-menu-trigger";
-import { AgentCanvasVersionTile } from "#/components/features/settings/agent-canvas-version-tile";
 import { SidebarConversationList } from "./sidebar-conversation-list";
 import AutomationsIcon from "#/icons/automations.svg?react";
 import {
@@ -100,7 +99,6 @@ export function SidebarRailBody({
   const { pages: canvasExtensionPages } = useCanvasExtensionsRuntime();
   const backendCloseTimerRef = collapsedBackendCloseTimer;
   const { isPinnedRoute, togglePinnedRoute } = usePinnedHomeRoute();
-  const [backendMenuOpen, setBackendMenuOpen] = React.useState(false);
   const { isSupported: isFactoriesSupported } = useFactoriesSupported();
   // Setup and detail pages opened from a factory keep Factories selected.
   const inFactoryFlow = useFactoryContext() !== null && isFactoriesSupported;
@@ -380,29 +378,14 @@ export function SidebarRailBody({
       ) : null}
 
       {!collapsed ? (
-        <>
-          {/* Keep the card's space while the backend menu covers it, so the
-              list above doesn't jump when the menu opens on hover. */}
-          <div
-            className={cn(
-              "mb-2 shrink-0 pr-2.5",
-              backendMenuOpen && "invisible",
-            )}
-          ></div>
-          <div
-            className={cn(
-              "flex flex-col items-stretch max-w-none box-border shrink-0 gap-2",
-              "-ml-2.5 w-[calc(100%+0.625rem)] border-t border-border pt-2 px-2.5",
-            )}
-          >
-            <AgentCanvasVersionTile hideWhenUpToDate />
-            <BackendSelector
-              sidebarCollapsed={collapsed}
-              openUpward
-              onMenuOpenChange={setBackendMenuOpen}
-            />
-          </div>
-        </>
+        <div
+          className={cn(
+            "flex flex-col items-stretch max-w-none box-border shrink-0 gap-2",
+            "-ml-2.5 w-[calc(100%+0.625rem)] border-t border-border pt-2 px-2.5",
+          )}
+        >
+          <BackendSelector sidebarCollapsed={collapsed} openUpward />
+        </div>
       ) : null}
     </div>
   );

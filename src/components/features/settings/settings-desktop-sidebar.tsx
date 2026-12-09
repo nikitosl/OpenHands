@@ -6,7 +6,6 @@ import { Typography } from "#/ui/typography";
 import { I18nKey } from "#/i18n/declaration";
 import { SettingsNavRenderedItem } from "#/hooks/use-settings-nav-items";
 import { SidebarNavLink } from "#/components/features/sidebar/sidebar-nav-link";
-import { AgentCanvasUpdateCard } from "#/components/features/settings/agent-canvas-update-card";
 
 interface SettingsDesktopSidebarProps {
   navigationItems: SettingsNavRenderedItem[];
@@ -34,9 +33,6 @@ export function SettingsDesktopSidebar({
         {t(I18nKey.SETTINGS$TITLE)}
       </Typography.Text>
       <SettingsNavigationLinks navigationItems={navigationItems} />
-      <div className="flex flex-col gap-2 px-2 pt-3">
-        <AgentCanvasUpdateCard />
-      </div>
     </aside>
   );
 }

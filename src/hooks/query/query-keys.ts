@@ -166,11 +166,6 @@ export const AUTOMATION_WEBHOOK_QUERY_KEYS = {
     ["automation-webhooks", backendId, orgId, revision] as const,
 } as const;
 
-export const APP_UPDATE_QUERY_KEYS = {
-  /** Latest published @openhands/agent-canvas version (npm `latest` dist-tag). */
-  latestVersion: ["agent-canvas-latest-version"] as const,
-} as const;
-
 export const DEFAULT_CONVERSATION_PAGE_SIZE = 20;
 
 export const CONVERSATION_QUERY_KEYS = {
