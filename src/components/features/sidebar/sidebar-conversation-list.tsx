@@ -1,7 +1,4 @@
 import { ConversationPanel } from "#/components/features/conversation-panel/conversation-panel";
-import { ProjectSidebar } from "#/components/features/projects/project-sidebar/project-sidebar";
-import { useProjectView } from "#/hooks/query/use-conversation-project";
-import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 
 interface SidebarConversationListProps {
   /**
@@ -16,10 +13,6 @@ interface SidebarConversationListProps {
 /**
  * Conversation list section rendered inside the sidebar nav. The list itself
  * scrolls independently from the rest of the nav.
- *
- * In a project view (a project's page, or a conversation in a project) the
- * project's own conversations replace the list.
- *
  * In the collapsed sidebar variant the list reduces each row to a status
  * indicator + hover-preview.
  *
@@ -29,23 +22,8 @@ interface SidebarConversationListProps {
 export function SidebarConversationList({
   collapsed,
 }: SidebarConversationListProps) {
-  const projectView = useProjectView();
-  const { conversationId } = useOptionalConversationId();
-
   if (collapsed) {
     return null;
-  }
-
-  if (projectView) {
-    return (
-      <ProjectSidebar
-        projectId={projectView.projectId}
-        conversationId={
-          projectView.onProjectPage ? undefined : (conversationId ?? undefined)
-        }
-        onProjectPage={projectView.onProjectPage}
-      />
-    );
   }
 
   return (

@@ -55,7 +55,6 @@ import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-e
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
-import { ResolvedConversationBanner } from "./resolved-conversation-banner";
 import { LlmNotConfiguredBanner } from "#/components/features/home/llm-not-configured-banner";
 import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import { useBudgetLimitError } from "#/hooks/use-budget-limit-error";
@@ -968,8 +967,6 @@ export function ChatInterface({
               <LlmNotConfiguredBanner />
             )}
 
-            {!isArchivedConversation && <ResolvedConversationBanner />}
-
             {isArchivedConversation ? (
               // Archived / sandbox-error: show a read-only notice in place of
               // the chat input. The conversation history above is still visible.
@@ -987,6 +984,15 @@ export function ChatInterface({
                     ? t(I18nKey.CHAT_INTERFACE$ERROR_SANDBOX_DESCRIPTION)
                     : t(I18nKey.CHAT_INTERFACE$ARCHIVED_SANDBOX_DESCRIPTION)}
                 </p>
+                {activeConversation?.agent_kind === "openhands" && (
+                  <button
+                    type="button"
+                    className="mt-2 text-link underline"
+                    onClick={() => navigate("/conversations")}
+                  >
+                    {t(I18nKey.SIDEBAR$NEW_CHAT)}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="relative">

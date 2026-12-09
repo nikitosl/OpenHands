@@ -6,16 +6,6 @@ import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { Typography } from "#/ui/typography";
 
-/**
- * Warns the user on the home screen when the active agent has no usable LLM —
- * most notably after they skip onboarding, which persists no settings. Offers
- * a single action that routes to LLM settings so the failure is communicated
- * up front instead of surfacing only when a conversation attempt errors out.
- *
- * Renders nothing while settings load (avoids a flash) or once the LLM is
- * configured; the settings query refetches after a key is saved, so the banner
- * unmounts on its own.
- */
 // @spec WN-001 — Home no-LLM warning icon uses theme-aware warning feedback
 export function LlmNotConfiguredBanner() {
   const { t } = useTranslation("openhands");
@@ -37,7 +27,7 @@ export function LlmNotConfiguredBanner() {
           <FaTriangleExclamation className="align-middle text-feedback-warning" />
         </div>
         <Typography.Text className="ml-3 text-sm font-medium">
-          {t(I18nKey.HOME$LLM_NOT_CONFIGURED_MESSAGE)}
+          {t(I18nKey.CONVERSATION$NO_ACTIVE_AGENT_PROFILE)}
         </Typography.Text>
       </div>
 
@@ -46,9 +36,9 @@ export function LlmNotConfiguredBanner() {
         type="button"
         variant="primary"
         className="w-fit shrink-0 self-start whitespace-nowrap sm:self-auto"
-        onClick={() => navigate("/settings/llm")}
+        onClick={() => navigate("/settings/agents")}
       >
-        {t(I18nKey.HOME$LLM_NOT_CONFIGURED_ACTION)}
+        {t(I18nKey.CHAT$MANAGE_AGENT_PROFILES)}
       </BrandButton>
     </div>
   );
