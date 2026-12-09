@@ -47,6 +47,22 @@ export type {
 
 class AgentProfilesService {
   static async listProfiles(): Promise<AgentProfileListResponse> {
+    const list = await AgentProfilesService.listAllProfiles();
+    const profiles = list.profiles.filter(
+      (profile) => profile.agent_kind === "acp",
+    );
+    return {
+      ...list,
+      profiles,
+      active_agent_profile_id: profiles.some(
+        (p) => p.id === list.active_agent_profile_id,
+      )
+        ? list.active_agent_profile_id
+        : null,
+    };
+  }
+
+  static async listAllProfiles(): Promise<AgentProfileListResponse> {
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).listAgentProfiles();

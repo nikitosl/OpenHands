@@ -55,7 +55,10 @@ function useLocalOpenHandsProfile(
 ): StoredOpenHandsProfile | null {
   const { backend, orgId } = useActiveBackend();
   const isEnabled = !!agentProfileId;
-  const { data: list } = useAgentProfiles({ enabled: isEnabled });
+  const { data: list } = useAgentProfiles({
+    enabled: isEnabled,
+    includeProjectProfiles: true,
+  });
   const name = isEnabled
     ? (list?.profiles?.find((profile) => profile.id === agentProfileId)?.name ??
       null)

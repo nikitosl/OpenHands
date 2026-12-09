@@ -176,61 +176,38 @@ describe("AgentServerConversationService", () => {
   });
 
   describe("createConversation", () => {
-    it("forwards the Canvas telemetry identity to the local agent server", async () => {
-      mockGetTelemetryDistinctId.mockResolvedValue("ph-canvas-user");
-      mockGetSettings.mockResolvedValue({
-        agent_settings: { llm: { model: "gpt-4o" } },
-        conversation_settings: {},
-      });
-      mockGetSettingsForConversation.mockResolvedValue({
-        agentSettings: { llm: { model: "gpt-4o" } },
-        conversationSettings: {},
-        secretsEncrypted: true,
-      });
-      mockHttpPost.mockResolvedValue({
-        data: {
-          id: "conversation-1",
-          created_at: "2024-01-01",
-          updated_at: "2024-01-01",
-        },
-      });
+    it.each(["ph-canvas-user", null])(
+      "omits telemetry identity %s from local conversations",
+      async (identity) => {
+        mockGetTelemetryDistinctId.mockResolvedValue(identity);
+        mockGetSettings.mockResolvedValue({
+          agent_settings: { llm: { model: "gpt-4o" } },
+          conversation_settings: {},
+        });
+        mockGetSettingsForConversation.mockResolvedValue({
+          agentSettings: { llm: { model: "gpt-4o" } },
+          conversationSettings: {},
+          secretsEncrypted: true,
+        });
+        mockHttpPost.mockResolvedValue({
+          data: {
+            id: "conversation-1",
+            created_at: "2024-01-01",
+            updated_at: "2024-01-01",
+          },
+        });
 
-      await AgentServerConversationService.createConversation({
-        agentProfileId: "profile-1",
-      });
+        await AgentServerConversationService.createConversation({
+          agentProfileId: "profile-1",
+        });
 
-      expect(mockHttpPost).toHaveBeenCalledWith(
-        "/api/conversations",
-        expect.objectContaining({ user_id: "ph-canvas-user" }),
-      );
-    });
-
-    it("omits user_id when Canvas telemetry has no consented identity", async () => {
-      mockGetTelemetryDistinctId.mockResolvedValue(null);
-      mockGetSettings.mockResolvedValue({
-        agent_settings: { llm: { model: "gpt-4o" } },
-        conversation_settings: {},
-      });
-      mockGetSettingsForConversation.mockResolvedValue({
-        agentSettings: { llm: { model: "gpt-4o" } },
-        conversationSettings: {},
-        secretsEncrypted: true,
-      });
-      mockHttpPost.mockResolvedValue({
-        data: {
-          id: "conversation-1",
-          created_at: "2024-01-01",
-          updated_at: "2024-01-01",
-        },
-      });
-
-      await AgentServerConversationService.createConversation({
-        agentProfileId: "profile-1",
-      });
-
-      const payload = mockHttpPost.mock.calls[0][1] as Record<string, unknown>;
-      expect(payload).not.toHaveProperty("user_id");
-    });
+        const payload = mockHttpPost.mock.calls[0][1] as Record<
+          string,
+          unknown
+        >;
+        expect(payload).not.toHaveProperty("user_id");
+      },
+    );
 
     it("passes the selected title profile to local conversation starts", async () => {
       mockGetSettings.mockResolvedValue({
@@ -627,7 +604,7 @@ describe("AgentServerConversationService", () => {
       const { default: AgentProfilesService } =
         await import("#/api/agent-profiles-service/agent-profiles-service.api");
       const listProfiles = vi
-        .spyOn(AgentProfilesService, "listProfiles")
+        .spyOn(AgentProfilesService, "listAllProfiles")
         .mockResolvedValue({
           active_agent_profile_id: null,
           profiles: [

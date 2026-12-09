@@ -1564,7 +1564,7 @@ async function resolveAgentProfileLlmSettings(
     const { default: AgentProfilesService } =
       await import("./agent-profiles-service/agent-profiles-service.api");
 
-    const { profiles } = await AgentProfilesService.listProfiles();
+    const { profiles } = await AgentProfilesService.listAllProfiles();
     const summary = profiles.find(
       (profile) => profile.id === agentProfileId && profile.llm_profile_ref,
     );
@@ -1610,7 +1610,7 @@ async function resolveAgentProfileSkillEnablement(
     const { default: AgentProfilesService } =
       await import("./agent-profiles-service/agent-profiles-service.api");
     const { profiles, active_agent_profile_id: activeId } =
-      await AgentProfilesService.listProfiles();
+      await AgentProfilesService.listAllProfiles();
     const summary = profiles.find(
       (profile) => profile.id === (agentProfileId ?? activeId),
     );

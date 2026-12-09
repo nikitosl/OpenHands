@@ -91,7 +91,7 @@ describe("SkillsModal", () => {
       vi.mocked(useActiveConversation).mockReturnValue({
         data: { launched_agent_profile: { agent_profile_id: "p-reviewer" } },
       } as never);
-      vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+      vi.spyOn(AgentProfilesService, "listAllProfiles").mockResolvedValue({
         profiles: [
           { id: "p-reviewer", name: "reviewer", agent_kind: "openhands" },
         ],
