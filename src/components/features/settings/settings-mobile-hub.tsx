@@ -3,7 +3,6 @@ import { Typography } from "#/ui/typography";
 import { I18nKey } from "#/i18n/declaration";
 import { SettingsNavRenderedItem } from "#/hooks/use-settings-nav-items";
 import { SidebarNavLink } from "#/components/features/sidebar/sidebar-nav-link";
-import { AgentCanvasUpdateCard } from "#/components/features/settings/agent-canvas-update-card";
 
 interface SettingsMobileHubProps {
   navigationItems: SettingsNavRenderedItem[];
@@ -35,7 +34,6 @@ export function SettingsMobileHub({ navigationItems }: SettingsMobileHubProps) {
           />
         ))}
       </nav>
-      <AgentCanvasUpdateCard />
     </div>
   );
 }

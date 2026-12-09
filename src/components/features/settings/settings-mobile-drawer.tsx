@@ -9,7 +9,6 @@ import { SettingsNavHeader } from "./settings-nav-header";
 import { SettingsNavDivider } from "./settings-nav-divider";
 import { SettingsNavLink } from "./settings-nav-link";
 import { navInteractiveTransitionClassName } from "#/components/features/sidebar/sidebar-layout";
-import { AgentCanvasUpdateCard } from "#/components/features/settings/agent-canvas-update-card";
 
 interface SettingsMobileDrawerProps {
   isMobileMenuOpen: boolean;
@@ -89,10 +88,6 @@ export function SettingsMobileDrawer({
               />
             );
           })}
-        </div>
-
-        <div className="flex flex-col gap-2 px-2 pt-3">
-          <AgentCanvasUpdateCard />
         </div>
       </nav>
     </>
