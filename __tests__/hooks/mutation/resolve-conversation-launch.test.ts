@@ -81,6 +81,10 @@ function arrange({
     profiles: [{ name: "slow" }, { name: "fast" }],
     active_profile: activeLlm,
   });
+  getLlmProfile.mockResolvedValue({
+    name: activeLlm ?? "slow",
+    config: { model: "openai/gpt-5", auth_type: "api_key" },
+  });
   migrate.mockResolvedValue(true);
   getAgentProfile.mockImplementation(async (name: string) => ({
     name,
@@ -171,13 +175,6 @@ describe("resolveConversationLaunch", () => {
     );
   });
 
-  it("lets Cloud launch its own default when no profile is active", async () => {
-    arrange();
-
-    await expect(launch({ isCloud: true })).resolves.toEqual({});
-    expect(getAgentProfile).not.toHaveBeenCalled();
-  });
-
   it.each([
     [
       "enabled with a router",
@@ -238,18 +235,6 @@ describe("resolveConversationLaunch", () => {
     });
   });
 
-  it("fails a local launch when the migration fails, and skips it on Cloud", async () => {
-    arrange({ activeId: "profile-1" });
-    migrate.mockRejectedValue(new Error("offline"));
-
-    await expect(launch()).rejects.toThrow("offline");
-    expect(listAgentProfiles).not.toHaveBeenCalled();
-
-    migrate.mockClear();
-    await launch({ isCloud: true });
-    expect(migrate).not.toHaveBeenCalled();
-  });
-
   it("still launches the profile when its detail cannot be read", async () => {
     arrange({ activeId: "profile-1" });
     getAgentProfile.mockRejectedValue(new Error("boom"));
@@ -259,52 +244,20 @@ describe("resolveConversationLaunch", () => {
       profileHasRouter: false,
     });
   });
-
-  it("launches Cloud's own default when the profile's LLM profile is gone", async () => {
-    arrange({ activeId: "profile-1" });
-    listLlmProfiles.mockResolvedValue({
-      profiles: [{ name: "fast" }],
-      active_profile: "fast",
-    });
-
-    await expect(launch({ isCloud: true })).resolves.toEqual({});
-  });
-
-  it("keeps a secret-restricted profile on Cloud even when its LLM profile is gone", async () => {
-    arrange({ activeId: "profile-1", detail: { secret_refs: [] } });
-    listLlmProfiles.mockResolvedValue({
-      profiles: [{ name: "fast" }],
-      active_profile: "fast",
-    });
-
-    await expect(launch({ isCloud: true })).resolves.toMatchObject({
-      agentProfileId: "profile-1",
-    });
-  });
-
-  it("launches the profile on Cloud when its LLM profile exists", async () => {
-    arrange({ activeId: "profile-1" });
-
-    await expect(launch({ isCloud: true })).resolves.toEqual({
-      agentProfileId: "profile-1",
-      agentProfileKind: "openhands",
-      llmProfile: "slow",
-    });
-    expect(getAgentProfile).not.toHaveBeenCalled();
-  });
 });
 
 describe("launchConversation", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("does not create in a different environment after awaiting profiles", async () => {
+    arrange({ activeId: "profile-1" });
     const original = activeStore.getActiveBackend();
     const active = vi
       .spyOn(activeStore, "getActiveBackend")
       .mockReturnValue(original);
     let finish!: (value: {
       profiles: [];
-      active_agent_profile_id: null;
+      active_agent_profile_id: "profile-1";
     }) => void;
     listAgentProfiles.mockReturnValue(
       new Promise((resolve) => {
@@ -320,12 +273,11 @@ describe("launchConversation", () => {
         queryClient: new QueryClient(),
         backendId: original.backend.id,
         orgId: original.orgId,
-        isCloud: true,
       },
       {},
     );
     active.mockReturnValue({ ...original, orgId: "different-org" });
-    finish({ profiles: [], active_agent_profile_id: null });
+    finish({ profiles: [], active_agent_profile_id: "profile-1" });
     await expect(result).rejects.toThrow(
       "CONVERSATION$START_ENVIRONMENT_CHANGED",
     );
@@ -350,7 +302,6 @@ describe("launchConversation", () => {
           queryClient: new QueryClient(),
           backendId: "local-1",
           orgId: null,
-          isCloud: false,
         },
         {},
       ),
@@ -373,8 +324,8 @@ describe("launchConversation", () => {
       features: [],
     };
 
-    function arrangeCloudDefaultLaunch() {
-      arrange({ activeId: null });
+    function arrangeAutomationSetupLaunch() {
+      arrange({ activeId: "profile-1" });
       const active = activeStore.getActiveBackend();
       const create = vi
         .spyOn(AgentServerConversationService, "createConversation")
@@ -384,13 +335,13 @@ describe("launchConversation", () => {
         queryClient: new QueryClient(),
         backendId: active.backend.id,
         orgId: active.orgId,
-        isCloud: true,
       };
       return { create, getCapabilities, context };
     }
 
     it("tells the setup assistant what the automation service supports", async () => {
-      const { create, getCapabilities, context } = arrangeCloudDefaultLaunch();
+      const { create, getCapabilities, context } =
+        arrangeAutomationSetupLaunch();
       getCapabilities.mockResolvedValue(DATA_CENTER_CAPABILITIES);
 
       await launchConversation(context, {
@@ -407,7 +358,8 @@ describe("launchConversation", () => {
     });
 
     it("still starts the setup conversation when the service cannot be asked", async () => {
-      const { create, getCapabilities, context } = arrangeCloudDefaultLaunch();
+      const { create, getCapabilities, context } =
+        arrangeAutomationSetupLaunch();
       getCapabilities.mockRejectedValue(new Error("404"));
 
       await launchConversation(context, { automationSetup: true });
@@ -418,7 +370,8 @@ describe("launchConversation", () => {
     });
 
     it("does not ask the automation service for an ordinary conversation", async () => {
-      const { create, getCapabilities, context } = arrangeCloudDefaultLaunch();
+      const { create, getCapabilities, context } =
+        arrangeAutomationSetupLaunch();
 
       await launchConversation(context, { initialUserMsg: "Hello" });
 

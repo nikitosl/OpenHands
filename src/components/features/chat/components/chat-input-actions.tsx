@@ -30,12 +30,10 @@ import {
 import type { ConversationConfigurationSection } from "../conversation-configuration-modal";
 import { usePauseConversation } from "#/hooks/mutation/use-pause-conversation";
 import { useResumeConversation } from "#/hooks/mutation/use-resume-conversation";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
 import { useAgentProfileAvailability } from "#/hooks/use-agent-profile-availability";
 import { useChatInputModelState } from "#/hooks/use-chat-input-model-state";
 import { useChatInputLlmProfileState } from "#/hooks/use-chat-input-llm-profile-state";
-import { getLockedCloudHost } from "#/api/agent-server-config";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useAgentState } from "#/hooks/use-agent-state";
 import { AgentState } from "#/types/agent-state";
@@ -95,9 +93,7 @@ export function ChatInputActions({
   const resumeConversationMutation = useResumeConversation();
   const { conversationId } = useOptionalConversationId();
   const { data: conversation } = useActiveConversation();
-  const { backend } = useActiveBackend();
   const isArchived = useIsArchivedConversation();
-  const isCloud = backend.kind === "cloud";
   const modelState = useChatInputModelState({ hasStartedConversation });
   const llmProfileState = useChatInputLlmProfileState();
   // Agent-profile switching lives in the "+" tools menu while the conversation
@@ -116,9 +112,7 @@ export function ChatInputActions({
     !(conversationId?.startsWith("task-") ?? false) &&
     (agentProfiles.data?.profiles?.length ?? 0) > 0;
   const showAgentProfileSwitch = isPreStart && showAgentProfilePill;
-  // Code/Plan mode switching is a cloud OpenHands feature — it doesn't apply
-  // to ACP conversations (which have no "plan" mode), so hide it when ACP.
-  const showChangeAgentButton = isCloud && !modelState.isAcpContext;
+  const showChangeAgentButton = false;
   const webSocketStatus = useUnifiedWebSocketStatus();
   const { curAgentState } = useAgentState();
   const { conversationMode, setConversationMode } = useConversationStore();
@@ -321,9 +315,6 @@ export function ChatInputActions({
   // the LLM-profile picker (unit-tested in `resolve-picker-kind.test.ts`).
   const pickerKind = resolvePickerKind({ isAcp: modelState.isAcpContext });
 
-  // Locked-to-Cloud drops the settings link from the Model menu (OHE-3457),
-  // so the overflow entry stays only while the menu still has rows — the same
-  // conditions ChatInputModelMenuContent / ChatInputLlmProfileMenuContent use.
   const hasModelMenuRows =
     pickerKind === "model"
       ? modelState.showAcpPicker || Boolean(modelState.displayModel)
@@ -332,8 +323,7 @@ export function ChatInputActions({
           llmProfileState.profiles.length > 0) ||
         (!llmProfileState.canSwitchProfile &&
           Boolean(llmProfileState.currentProfileName));
-  const showOverflowModel =
-    !showModelInline && (getLockedCloudHost() === null || hasModelMenuRows);
+  const showOverflowModel = !showModelInline && hasModelMenuRows;
 
   const hasOverflowItems =
     !showAddFileInline ||

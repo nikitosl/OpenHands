@@ -2,7 +2,6 @@ import type { AgentKind } from "@openhands/typescript-client";
 import type { AgentProfileSummary } from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
 import { useSettings } from "#/hooks/query/use-settings";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 
 /**
  * The agent profile the user has activated — the authoritative "current agent"
@@ -25,7 +24,6 @@ export function useActiveAgentProfile(): {
 } {
   const { data, isLoading, isError: queryError } = useAgentProfiles();
   const { data: settings } = useSettings();
-  const { backend } = useActiveBackend();
   const activeId = data?.active_agent_profile_id ?? null;
   const activeProfile =
     data?.profiles?.find((p) => p.id != null && p.id === activeId) ?? null;
@@ -35,7 +33,7 @@ export function useActiveAgentProfile(): {
   if (activeProfile) agentKind = activeProfile.agent_kind;
   else if (
     !isError &&
-    (isLoading || backend.kind === "cloud") &&
+    isLoading &&
     (settingsKind === "acp" || settingsKind === "openhands")
   )
     agentKind = settingsKind;

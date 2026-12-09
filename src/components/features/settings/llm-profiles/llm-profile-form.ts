@@ -8,7 +8,6 @@ import {
   resolveLlmAuthType,
 } from "#/constants/llm-subscription";
 import type { SettingsSchema } from "#/types/settings";
-import { isOpenHandsProviderModel } from "#/utils/format-model-name";
 import {
   normalizeFieldValue,
   type SettingsFormValues,
@@ -75,7 +74,6 @@ export interface BuildProfileLlmConfigOptions {
   view: SettingsView;
   /** Whether this backend can link a profile to a provider connection. */
   supportsConnections: boolean;
-  isCloud: boolean;
   /**
    * The loaded subscription models. When given, a subscription profile whose
    * model is not one of them gets the first, which is the model the form's
@@ -95,7 +93,6 @@ export function buildProfileLlmConfig({
   values,
   view,
   supportsConnections,
-  isCloud,
   subscriptionModels,
 }: BuildProfileLlmConfigOptions): {
   llmConfig: Record<string, unknown>;
@@ -151,40 +148,26 @@ export function buildProfileLlmConfig({
     // connections exist; otherwise the field stays untouched below.
     if (supportsConnections) llmConfig.provider_connection_id = null;
 
-    // On cloud the OpenHands provider is backed by a server-minted LLM key,
-    // so the profile must not carry an inline api_key / base_url — let the
-    // backend attach its own credential when the profile is saved.
-    const isCloudOpenHandsProvider =
-      isCloud &&
-      isOpenHandsProviderModel(
-        typeof llmConfig.model === "string" ? llmConfig.model : "",
-      );
-    if (isCloudOpenHandsProvider) {
-      delete llmConfig.api_key;
+    // The Basic tab has no base_url field. Preserve an existing hidden value
+    // when the model did not actually change; if the user chooses a new model,
+    // drop the old base URL so provider defaults can apply to that model.
+    if (didChangeModelInBasic) {
       delete llmConfig.base_url;
-    } else {
-      // The Basic tab has no base_url field. Preserve an existing hidden value
-      // when the model did not actually change; if the user chooses a new model,
-      // drop the old base URL so provider defaults can apply to that model.
-      if (didChangeModelInBasic) {
-        delete llmConfig.base_url;
-      }
+    }
 
-      // API key handling: an empty value means "no change" (the UX doesn't
-      // support clearing a key). Preserve the existing encrypted key from the
-      // base profile, or omit api_key entirely for a new profile. A newly
-      // typed key arrives in `dirtyLlm` and wins.
-      if (
-        typeof llmConfig.api_key !== "string" ||
-        llmConfig.api_key.trim() === ""
-      ) {
-        const existingKey =
-          typeof base.api_key === "string" ? base.api_key : "";
-        if (existingKey) {
-          llmConfig.api_key = existingKey;
-        } else {
-          delete llmConfig.api_key;
-        }
+    // API key handling: an empty value means "no change" (the UX doesn't
+    // support clearing a key). Preserve the existing encrypted key from the
+    // base profile, or omit api_key entirely for a new profile. A newly
+    // typed key arrives in `dirtyLlm` and wins.
+    if (
+      typeof llmConfig.api_key !== "string" ||
+      llmConfig.api_key.trim() === ""
+    ) {
+      const existingKey = typeof base.api_key === "string" ? base.api_key : "";
+      if (existingKey) {
+        llmConfig.api_key = existingKey;
+      } else {
+        delete llmConfig.api_key;
       }
     }
   }

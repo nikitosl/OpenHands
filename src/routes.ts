@@ -37,7 +37,6 @@ export default [
       route("experimental", "routes/experimental-settings.tsx"),
       route("secrets", "routes/secrets-settings.tsx"),
     ]),
-    route("oauth/device/verify", "routes/device-verify.tsx"),
     route("automations", "routes/automations-list.tsx"),
     route("automations/git-sync", "routes/automation-git-sync.tsx"),
     route("automations/templates", "routes/automation-templates.tsx"),
@@ -47,12 +46,7 @@ export default [
     route("automations/:automationId", "routes/automation-detail.tsx"),
     route("factories", "routes/factories-list.tsx"),
     route("factories/:factoryId", "routes/factory-detail.tsx"),
-    route("factories/:factoryId/worklogs", "routes/factory-worklogs.tsx"),
     // Unknown URLs (including /settings/<x>) render inside the app shell.
     route("*", "routes/not-found.tsx"),
   ]),
-  route(
-    "shared/conversations/:conversationId",
-    "routes/shared-conversation.tsx",
-  ),
 ] satisfies RouteConfig;

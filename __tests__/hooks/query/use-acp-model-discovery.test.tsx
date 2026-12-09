@@ -201,24 +201,9 @@ describe("useAcpModelDiscovery", () => {
     expect(result.current.source).toBe("none");
   });
 
-  it("does not ask on a cloud backend", () => {
-    backendMock.current = {
-      backend: { id: "cloud-1", kind: "cloud" },
-      orgId: null,
-    };
-
-    const { result } = renderHook(() => useAcpModelDiscovery("claude-code"), {
-      wrapper,
-    });
-
-    expect(discoverModels).not.toHaveBeenCalled();
-    expect(result.current.models).toEqual([]);
-    expect(result.current.source).toBe("none");
-  });
-
   it("offers the list the agent last reported on this backend", () => {
     backendMock.current = {
-      backend: { id: "cloud-1", kind: "cloud" },
+      backend: { id: "cloud-1", kind: "local" },
       orgId: null,
     };
     const models = [{ id: "sonnet", label: "Sonnet" }];
@@ -238,7 +223,7 @@ describe("useAcpModelDiscovery", () => {
 
   it("picks up a list remembered after it mounted", () => {
     backendMock.current = {
-      backend: { id: "cloud-1", kind: "cloud" },
+      backend: { id: "cloud-1", kind: "local" },
       orgId: null,
     };
     const { result } = renderHook(() => useAcpModelDiscovery("claude-code"), {

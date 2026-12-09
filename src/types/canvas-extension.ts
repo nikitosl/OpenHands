@@ -88,7 +88,7 @@ export interface CanvasExtensionHost {
   }>;
   readonly backend: Readonly<{
     id: string;
-    kind: "local" | "cloud";
+    kind: "local";
     orgId: string | null;
   }>;
   registerPage: (

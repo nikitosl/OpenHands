@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useNewConversationCommand } from "#/hooks/mutation/use-new-conversation-command";
-import * as telemetry from "#/services/telemetry";
 import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
 import {
@@ -98,13 +97,8 @@ function makeStartTask(overrides: Record<string, unknown> = {}) {
 
 describe("useNewConversationCommand", () => {
   let queryClient: QueryClient;
-  let captureMock: ReturnType<typeof vi.spyOn>;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    captureMock = vi
-      .spyOn(telemetry, "trackEvent")
-      .mockResolvedValue(undefined);
     queryClient = new QueryClient({
       defaultOptions: { mutations: { retry: false } },
     });
@@ -320,33 +314,4 @@ describe("useNewConversationCommand", () => {
     });
   });
 
-  it("emits conversation_start_requested on success with the /new no-context payload", async () => {
-    const readyTask = makeStartTask();
-    vi.spyOn(
-      AgentServerConversationService,
-      "createConversation",
-    ).mockResolvedValue(readyTask as never);
-
-    const { result } = renderHook(() => useNewConversationCommand(), {
-      wrapper,
-    });
-
-    await result.current.mutateAsync();
-
-    await waitFor(() => {
-      expect(captureMock).toHaveBeenCalledWith(
-        "conversation_start_requested",
-        expect.objectContaining({
-          conversation_id: "new-conv-999",
-          task_id: "task-789",
-          is_start_task: false,
-          has_repository: false,
-          has_workspace: false,
-          has_initial_query: false,
-          has_parent_conversation: false,
-          entry_point: "new_command",
-        }),
-      );
-    });
-  });
 });

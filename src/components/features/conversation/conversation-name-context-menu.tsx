@@ -109,7 +109,7 @@ export function ConversationNameContextMenu({
   const isMobile = useBreakpoint();
 
   const { t } = useTranslation("openhands");
-  const { backend, orgId } = useActiveBackend();
+  const { orgId } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const isArchivedConversation = useIsArchivedConversation();
   const ref = useClickOutsideElement<HTMLUListElement>(onClose, anchorRef);
@@ -164,12 +164,8 @@ export function ConversationNameContextMenu({
   const hasTools = Boolean(onShowAgentTools || onShowSkills || onShowHooks);
   const hasInfo = Boolean(onDisplayCost);
   const hasControl = Boolean(onStop || onDelete);
-  const stopLabelKey =
-    backend.kind === "cloud"
-      ? I18nKey.COMMON$STOP_SANDBOX
-      : I18nKey.COMMON$STOP_CONVERSATION;
-  const shouldShowPublicSharing =
-    backend.kind === "cloud" && Boolean(onTogglePublic);
+  const stopLabelKey = I18nKey.COMMON$STOP_CONVERSATION;
+  const shouldShowPublicSharing = false;
   const isPublic = conversation?.public || false;
   // Team org: the backend only serves the share to org members. A personal
   // workspace's org id is its owner's user id, and only the owner sees this menu.

@@ -940,7 +940,7 @@ describe("Conversation websocket behavior", () => {
       name: "Cloud",
       host: "https://cloud.test",
       apiKey: "cloud-key",
-      kind: "cloud",
+      kind: "local",
     };
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id, orgId: "org-a" });
@@ -3203,7 +3203,7 @@ describe("Conversation websocket — cloud runtime without a URL (OHE-3314)", ()
     name: "Cloud",
     host: "https://cloud.test",
     apiKey: "bearer-token",
-    kind: "cloud",
+    kind: "local",
   };
   const runtimeUrl = "https://runtime.test/api/conversations/conv-main";
 

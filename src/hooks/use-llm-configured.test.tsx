@@ -180,7 +180,7 @@ describe("useLlmConfigured", () => {
       name: "Test Cloud",
       host: "https://app.example.com",
       apiKey: "cloud-token",
-      kind: "cloud",
+      kind: "local",
     };
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id, orgId: "org-1" });

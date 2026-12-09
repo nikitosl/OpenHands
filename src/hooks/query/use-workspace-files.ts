@@ -1,16 +1,8 @@
-import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import AgentServerRuntimeService from "#/api/runtime-service/agent-server-runtime-service";
-import { listCloudConversationFiles } from "#/api/cloud/conversation-service.api";
-import {
-  getSnapshot,
-  subscribeActiveBackend,
-} from "#/api/backend-registry/active-store";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
-import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useRuntimeIsReady } from "#/hooks/use-runtime-is-ready";
-import { getGitPath } from "#/utils/get-git-path";
 import { useWorkspaceFileDiscovery } from "./use-workspace-file-discovery";
 import {
   buildWindowsWorkspaceFileListCommand,
@@ -20,18 +12,10 @@ import {
   parseWorkspaceFileList,
 } from "#/utils/workspace-file-discovery";
 
-// Cap the number of files we render so a giant repo doesn't freeze the UI.
-const MAX_FILES = 2000;
-
 export interface WorkspaceFilesResult {
   data: string[] | undefined;
   isLoading: boolean;
   isTruncated?: boolean;
-}
-
-function normalizePath(path: string): string {
-  // Strip a leading "./" so paths render cleanly in the UI.
-  return path.startsWith("./") ? path.slice(2) : path;
 }
 
 /**
@@ -123,47 +107,6 @@ function useLocalWorkspaceFiles(enabled: boolean): WorkspaceFilesResult {
  * the whole tree — matching the local-backend experience. Paths come back
  * relative to the working dir (e.g. `src/index.html`).
  */
-function useCloudWorkspaceFiles(enabled: boolean): WorkspaceFilesResult {
-  // Source the id from the route (like the diff/commits cloud hooks), NOT from
-  // `useActiveConversation().data.id`: the cloud API listing call only needs
-  // the id, and gating on the batch-get query's data would keep the query
-  // disabled — and never fire — whenever that data is null or still loading.
-  const { conversationId } = useOptionalConversationId();
-  const { data: conversation } = useActiveConversation();
-  const runtimeIsReady = useRuntimeIsReady({ allowAgentError: true });
-
-  const selectedRepository = conversation?.selected_repository;
-  const workingDir = conversation?.workspace?.working_dir?.trim();
-
-  // Anchor against an absolute workspace path the same way the diff view and
-  // single-file read do (`getGitPath` defaults to a relative convention; the
-  // cloud runtime needs an absolute path).
-  const gitPath = getGitPath(selectedRepository, workingDir);
-  const absolutePath = gitPath.startsWith("/") ? gitPath : `/${gitPath}`;
-
-  const query = useQuery<string[]>({
-    // Shares the `workspace-files` prefix with the local listing so the Files
-    // tab Refresh and the file-edit auto-refresh (which invalidate
-    // `["workspace-files"]`) refetch this query too.
-    queryKey: ["workspace-files", "cloud", conversationId, absolutePath],
-    queryFn: async () => {
-      const files = await listCloudConversationFiles(
-        conversationId!,
-        absolutePath,
-      );
-      const normalized = files.map(normalizePath).filter(Boolean);
-      return Array.from(new Set(normalized)).slice(0, MAX_FILES);
-    },
-    enabled: enabled && runtimeIsReady && !!conversationId,
-    retry: false,
-    staleTime: 1000 * 30,
-    gcTime: 1000 * 60 * 5,
-    meta: { disableToast: true },
-  });
-
-  return { data: query.data, isLoading: query.isLoading };
-}
-
 /**
  * Lists the files shown in the Files tab for the active conversation.
  *
@@ -183,15 +126,5 @@ function useCloudWorkspaceFiles(enabled: boolean): WorkspaceFilesResult {
  * and the cloud `/files` call never fires.
  */
 export function useWorkspaceFiles(): WorkspaceFilesResult {
-  const snapshot = useSyncExternalStore(
-    subscribeActiveBackend,
-    getSnapshot,
-    getSnapshot,
-  );
-  const isCloud = snapshot.active.backend.kind === "cloud";
-
-  const local = useLocalWorkspaceFiles(!isCloud);
-  const cloud = useCloudWorkspaceFiles(isCloud);
-
-  return isCloud ? cloud : local;
+  return useLocalWorkspaceFiles(true);
 }

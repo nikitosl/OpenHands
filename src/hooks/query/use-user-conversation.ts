@@ -1,5 +1,3 @@
-import { conversationHistoryQueryOptions } from "./conversation-history-query-options";
-import { persistedHistoryQueryOptions } from "./persisted-history-query-options";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useRef } from "react";
 import { CONVERSATION_LAUNCH_PREFIX } from "#/stores/conversation-launch-store";
@@ -8,7 +6,6 @@ import {
   Query,
   type QueryFunctionContext,
   useQuery,
-  useQueryClient,
 } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -73,49 +70,7 @@ function userConversationQueryOptions(
 }
 
 export const usePrefetchUserConversation = () => {
-  const queryClient = useQueryClient();
-  const active = useActiveBackend();
-  return useCallback(
-    async (cid: string) => {
-      const current = getActiveBackend();
-      if (
-        active.backend.kind !== "cloud" ||
-        !active.orgId ||
-        current.backend.id !== active.backend.id ||
-        current.orgId !== active.orgId ||
-        !cid ||
-        cid.startsWith("task-") ||
-        cid.startsWith(CONVERSATION_LAUNCH_PREFIX)
-      ) {
-        return Promise.resolve();
-      }
-      const options = userConversationQueryOptions(cid, active);
-      await queryClient.prefetchQuery(options);
-      const selected = getActiveBackend();
-      if (
-        selected.backend.id !== active.backend.id ||
-        selected.orgId !== active.orgId ||
-        selected.backend.connectionRevision !==
-          active.backend.connectionRevision ||
-        !queryClient.getQueryData(options.queryKey)
-      )
-        return;
-      const conversation = queryClient.getQueryData<AppConversation | null>(
-        options.queryKey,
-      );
-      await Promise.all([
-        queryClient.prefetchQuery({
-          ...conversationHistoryQueryOptions(cid, conversation, active),
-          staleTime: 0,
-        }),
-        queryClient.prefetchQuery({
-          ...persistedHistoryQueryOptions(cid, active),
-          staleTime: 0,
-        }),
-      ]);
-    },
-    [active, queryClient],
-  );
+  return useCallback(async (_cid: string) => Promise.resolve(), []);
 };
 
 export const useUserConversation = (
@@ -141,8 +96,6 @@ export const useUserConversation = (
     origin.current = { cid, backendId: active.backend.id };
   }
   const backendChanged = origin.current.backendId !== active.backend.id;
-  const hasConversationScope =
-    active.backend.kind !== "cloud" || !!active.orgId;
 
   return useQuery({
     // Include the active backend identity so each (backend, org) pair
@@ -153,7 +106,7 @@ export const useUserConversation = (
     // "conversation not available or no permission" until the user
     // hard-refreshes the page. Mirrors `usePaginatedConversations`.
     ...userConversationQueryOptions(cid, active),
-    enabled: !!cid && !isPendingId && !backendChanged && hasConversationScope,
+    enabled: !!cid && !isPendingId && !backendChanged,
     // Freshness while it matters is already covered by `refetchInterval`
     // above. Refetching on every window focus too means every open
     // conversation tab/browser tab fires a request the instant it regains

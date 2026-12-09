@@ -78,7 +78,7 @@ describe("useMigrateEnabledSkills", () => {
 
   it("skips cloud, which never reads enabled_skills", async () => {
     useActiveBackendMock.mockReturnValue({
-      backend: { kind: "cloud", id: "cloud" },
+      backend: { kind: "local", id: "cloud" },
       orgId: null,
     });
     useSettingsMock.mockReturnValue(settings({ disabled_skills: [] }));

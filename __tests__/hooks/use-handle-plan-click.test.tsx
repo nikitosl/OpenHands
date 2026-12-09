@@ -128,7 +128,7 @@ describe("useHandlePlanClick", () => {
     vi.clearAllMocks();
 
     vi.mocked(useActiveBackend).mockReturnValue({
-      backend: { kind: "cloud" },
+      backend: { kind: "local" },
     } as ReturnType<typeof useActiveBackend>);
     vi.mocked(getStoredConversationMetadata).mockReturnValue(null);
 

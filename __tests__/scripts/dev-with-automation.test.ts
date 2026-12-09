@@ -45,7 +45,6 @@ import {
   DEFAULT_AUTOMATION_REPO,
   DEFAULT_AUTOMATION_PACKAGE,
   DEFAULT_AUTOMATION_VERSION,
-  buildMarsWebEnv,
 } from "../../scripts/dev-with-automation.mjs";
 import {
   buildAgentServerEnv,
@@ -1917,42 +1916,3 @@ describe("backend logging defaults", () => {
   });
 });
 
-describe("buildMarsWebEnv", () => {
-  it("puts the bridge on the ingress behind the session key, off the static child", () => {
-    const config = { sessionApiKey: "stack-key", marsWebBridge: true } as never;
-    expect(buildMarsWebEnv("ingress", config)).toEqual({
-      MARS_WEB_KEY: "stack-key",
-    });
-    expect(buildMarsWebEnv("static", config)).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("tells the ingress bridge where to keep sign-ins and how to encrypt them", () => {
-    const config = {
-      sessionApiKey: "stack-key",
-      marsWebBridge: true,
-      stateDir: "/home/me/.openhands/agent-canvas",
-      secretKey: "settings-key",
-    } as never;
-    expect(buildMarsWebEnv("ingress", config)).toEqual({
-      MARS_WEB_KEY: "stack-key",
-      MARS_STATE_DIR: "/home/me/.openhands/agent-canvas",
-      OH_SECRET_KEY: "settings-key",
-    });
-    expect(buildMarsWebEnv("static", config)).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("mounts nothing without a session key", () => {
-    expect(
-      buildMarsWebEnv("ingress", { marsWebBridge: true } as never),
-    ).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("mounts nothing under Electron (marsWebBridge: false), even with a key", () => {
-    expect(
-      buildMarsWebEnv("ingress", {
-        sessionApiKey: "k",
-        marsWebBridge: false,
-      } as never),
-    ).toEqual({ MARS_WEB: "0" });
-  });
-});

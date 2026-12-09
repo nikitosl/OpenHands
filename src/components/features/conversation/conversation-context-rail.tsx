@@ -21,7 +21,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useBacklog } from "#/hooks/query/use-backlog";
 import { useGlobalInstructions } from "#/hooks/query/use-global-instructions";
@@ -638,18 +637,15 @@ export function InstructionsContent({
 
 export function ConversationContextRail() {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const events = useEventStore((state) => state.events);
   const plan = useMemo(() => getSessionPlan(events), [events]);
   const workspaceFiles = useWorkspaceFiles();
   const projectInstructions = useWorkspaceFileContent("AGENTS.md");
   const workingDir =
-    backend.kind === "cloud"
-      ? null
-      : conversation?.selected_workspace?.trim() ||
-        conversation?.workspace?.working_dir?.trim() ||
-        null;
+    conversation?.selected_workspace?.trim() ||
+    conversation?.workspace?.working_dir?.trim() ||
+    null;
   const backlog = useBacklog(workingDir, { poll: true });
   const taskStatePaths = useMemo(
     () =>

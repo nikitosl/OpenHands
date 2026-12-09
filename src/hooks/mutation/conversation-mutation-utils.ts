@@ -1,16 +1,6 @@
-import { useEventStore } from "#/stores/use-event-store";
-import {
-  sessionActivityKey,
-  useSessionActivityStore,
-} from "#/stores/session-activity-store";
 import { QueryClient } from "@tanstack/react-query";
 import { ConversationClient } from "@openhands/typescript-client/clients";
 import type { StartGoalRequest } from "@openhands/typescript-client";
-import { getActiveBackend } from "#/api/backend-registry/active-store";
-import {
-  pauseCloudSandbox,
-  resumeCloudSandbox,
-} from "#/api/cloud/conversation-service.api";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import {
   buildCustomSecrets,
@@ -26,7 +16,6 @@ const fetchConversationData = async (
 ): Promise<{
   conversationUrl: string | null;
   sessionApiKey: string | null;
-  sandboxId: string | null;
 }> => {
   const conversations =
     await AgentServerConversationService.batchGetAppConversations([
@@ -41,14 +30,13 @@ const fetchConversationData = async (
   return {
     conversationUrl: appConversation.conversation_url,
     sessionApiKey: appConversation.session_api_key,
-    sandboxId: appConversation.sandbox_id,
   };
 };
 
 /**
  * Stop the agent's current run without touching its runtime. Uses /interrupt
  * rather than /pause so in-flight LLM requests are cancelled immediately. On
- * cloud the sandbox keeps running, so Resume can continue the same session.
+ * the local agent server keeps running, so Resume can continue the same session.
  */
 export const interruptConversation = async (conversationId: string) => {
   const { conversationUrl, sessionApiKey } =
@@ -59,24 +47,9 @@ export const interruptConversation = async (conversationId: string) => {
 };
 
 /**
- * Stop a conversation's runtime.
- * - Cloud mode: Pauses the sandbox.
- * - Local mode: Interrupts the agent (the local agent server keeps running).
+ * Stop a conversation's current run while keeping the local server available.
  */
-export const pauseConversation = async (conversationId: string) => {
-  if (getActiveBackend().backend.kind === "cloud") {
-    const { sandboxId } = await fetchConversationData(conversationId);
-    if (!sandboxId) {
-      throw new Error(
-        `Cannot stop runtime: cloud conversation ${conversationId} has no sandbox_id.`,
-      );
-    }
-    await pauseCloudSandbox(sandboxId);
-    return { success: true };
-  }
-
-  return interruptConversation(conversationId);
-};
+export const pauseConversation = interruptConversation;
 
 /**
  * Ask the agent a side question on a V1 conversation
@@ -136,13 +109,11 @@ export const resumeGoal = async (conversationId: string): Promise<void> => {
  * Hand saved secrets to a running conversation. Conversations receive their
  * secrets once at start, so a secret saved mid-conversation is otherwise
  * invisible to the agent. Secrets ride as LookupSecrets, never as values.
- * Cloud resolves secrets server-side, so this is local-only.
  */
 export const updateConversationSecrets = async (
   conversationId: string,
   customSecrets: CustomSecretInput[],
 ): Promise<void> => {
-  if (getActiveBackend().backend.kind === "cloud") return;
   const secrets = buildCustomSecrets(customSecrets);
   if (!secrets) return;
 
@@ -154,43 +125,11 @@ export const updateConversationSecrets = async (
 };
 
 /**
- * Resume a conversation.
- * - Cloud mode with a paused/starting sandbox: the runtime has no URL until the
- *   sandbox is RUNNING, so there is nothing to call; wake the sandbox instead
- *   (mirrors `pauseConversation`). The status poll picks up the transition.
- * - Otherwise: resume the agent through the conversation's runtime.
+ * Resume a conversation through its local runtime.
  */
 export const resumeConversation = async (conversationId: string) => {
-  const { backend, orgId } = getActiveBackend();
-  const { conversationUrl, sessionApiKey, sandboxId } =
+  const { conversationUrl, sessionApiKey } =
     await fetchConversationData(conversationId);
-
-  if (!conversationUrl && backend.kind === "cloud") {
-    if (!sandboxId) {
-      throw new Error(
-        `Cannot resume: cloud conversation ${conversationId} has no sandbox_id.`,
-      );
-    }
-    const key = sessionActivityKey(backend.id, orgId, conversationId);
-    const history = useEventStore.getState();
-    useSessionActivityStore
-      .getState()
-      .begin(
-        key,
-        "resume",
-        history.loadedConversationId === conversationId
-          ? history.uiEvents.at(-1)?.id
-          : undefined,
-      );
-    try {
-      await resumeCloudSandbox(sandboxId);
-    } catch (error) {
-      useSessionActivityStore.getState().observe(key, "ERROR");
-      throw error;
-    }
-    return { success: true };
-  }
-
   return new ConversationClient(
     getAgentServerClientOptions({ conversationUrl, sessionApiKey }),
   ).runConversation(conversationId);

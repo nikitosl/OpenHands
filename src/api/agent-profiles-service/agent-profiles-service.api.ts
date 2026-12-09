@@ -26,19 +26,6 @@ import type {
   ExposeSecretsMode,
 } from "@openhands/typescript-client";
 import { getAgentServerClientOptions } from "../agent-server-client-options";
-import { getActiveBackend } from "../backend-registry/active-store";
-import {
-  listCloudAgentProfiles,
-  getCloudAgentProfile,
-  saveCloudAgentProfile,
-  deleteCloudAgentProfile,
-  renameCloudAgentProfile,
-  activateCloudAgentProfile,
-} from "../cloud/agent-profiles-service.api";
-
-function isCloud(): boolean {
-  return getActiveBackend().backend.kind === "cloud";
-}
 
 /**
  * The seeded, well-known baseline agent profile. The backend lazily seeds it to
@@ -60,7 +47,6 @@ export type {
 
 class AgentProfilesService {
   static async listProfiles(): Promise<AgentProfileListResponse> {
-    if (isCloud()) return listCloudAgentProfiles();
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).listAgentProfiles();
@@ -74,7 +60,6 @@ class AgentProfilesService {
     // `mcp_tools` were removed in #4017 — a profile carries only refs + the
     // `disabled_skills` deny-list of names), so `exposeSecrets` is vestigial and
     // cloud ignores it; kept for local signature parity with ProfilesService.
-    if (isCloud()) return getCloudAgentProfile(name);
     const options: GetAgentProfileOptions = exposeSecrets
       ? { exposeSecrets }
       : {};
@@ -88,7 +73,6 @@ class AgentProfilesService {
     name: string,
     profile: AgentProfileSaveInput,
   ): Promise<AgentProfileMutationResponse> {
-    if (isCloud()) return saveCloudAgentProfile(name, profile);
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).saveAgentProfile(name, profile);
@@ -97,7 +81,6 @@ class AgentProfilesService {
   static async deleteProfile(
     name: string,
   ): Promise<AgentProfileMutationResponse> {
-    if (isCloud()) return deleteCloudAgentProfile(name);
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).deleteAgentProfile(name);
@@ -107,7 +90,6 @@ class AgentProfilesService {
     name: string,
     newName: string,
   ): Promise<AgentProfileMutationResponse> {
-    if (isCloud()) return renameCloudAgentProfile(name, newName);
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).renameAgentProfile(name, newName);
@@ -118,7 +100,6 @@ class AgentProfilesService {
   static async activateProfile(
     profileId: string,
   ): Promise<ActivateAgentProfileResponse> {
-    if (isCloud()) return activateCloudAgentProfile(profileId);
     return new AgentProfilesClient(
       getAgentServerClientOptions(),
     ).activateAgentProfile(profileId);

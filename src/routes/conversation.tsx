@@ -22,7 +22,6 @@ import { AgentState } from "#/types/agent-state";
 import { EventHandler } from "../wrapper/event-handler";
 
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
-import { useSharedConversation } from "#/hooks/query/use-shared-conversation";
 import { useTaskPollingController } from "#/hooks/query/use-task-polling";
 
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
@@ -34,7 +33,6 @@ import { ConversationOverviewDrawerProvider } from "#/components/features/conver
 import { WebSocketProviderWrapper } from "#/contexts/websocket-provider-wrapper";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { I18nKey } from "#/i18n/declaration";
-import { useCloudSandboxAutoResume } from "#/hooks/mutation/use-cloud-sandbox-auto-resume";
 
 function AppContent() {
   const { t } = useTranslation("openhands");
@@ -77,7 +75,7 @@ function AppContent() {
     owner.current.backendId !== active.backend.id ||
     owner.current.orgId !== active.orgId;
 
-  const { data: conversation, isFetched, isSuccess } = useActiveConversation();
+  const { data: conversation, isSuccess } = useActiveConversation();
   const { data: isAuthed } = useIsAuthed();
   const { resetConversationState } = useConversationStore();
   const resetConversationRuntimeState = useConversationStateStore(
@@ -147,22 +145,6 @@ function AppContent() {
   const ownerLookupMissed =
     isSuccess && !!isAuthed && !backendChanged && !conversation;
 
-  // On cloud, a conversation the owner lookup cannot see may still be shared
-  // with this user: public, or created by an automation in one of their orgs.
-  // Probe the shared lookup before giving up and send them to the read-only
-  // view when it resolves. Local backends have no sharing, and start-task ids
-  // are not conversations.
-  const shouldProbeShared =
-    ownerLookupMissed &&
-    active.backend.kind === "cloud" &&
-    !!conversationId &&
-    !conversationId.startsWith("task-");
-  const { data: sharedConversation, isSuccess: isSharedProbeSuccessful } =
-    useSharedConversation(conversationId, {
-      enabled: shouldProbeShared,
-      showErrorToast: true,
-    });
-
   // The miss is reported once per conversation id. The effect below also
   // depends on `navigate` and `t`, whose identities can change after the
   // toast and before the redirect lands (a lazy chunk or translation bundle
@@ -174,13 +156,6 @@ function AppContent() {
       reportedMissRef.current = null;
       return;
     }
-    if (shouldProbeShared) {
-      if (!isSharedProbeSuccessful) return;
-      if (sharedConversation) {
-        navigate(`/shared/conversations/${conversationId}`, { replace: true });
-        return;
-      }
-    }
     if (reportedMissRef.current === conversationId) return;
     reportedMissRef.current = conversationId ?? null;
     // Clear the per-backend "last selected" slot so the next switch
@@ -190,9 +165,6 @@ function AppContent() {
     navigate("/conversations");
   }, [
     ownerLookupMissed,
-    shouldProbeShared,
-    isSharedProbeSuccessful,
-    sharedConversation,
     conversationId,
     navigate,
     t,
@@ -211,14 +183,6 @@ function AppContent() {
     if (conversationId.startsWith("task-")) return;
     setLastConversationId(active.backend.id, active.orgId, conversationId);
   }, [conversationId, backendChanged, active.backend.id, active.orgId]);
-
-  useCloudSandboxAutoResume({
-    backendChanged,
-    backendKind: active.backend.kind,
-    conversation,
-    conversationId,
-    isFetched,
-  });
 
   // A backend switch is in flight (BackendSelector flips the active backend
   // and redirects to /conversations on the next tick). The conversationId in

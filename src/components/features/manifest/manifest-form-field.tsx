@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { SettingsDropdownInput } from "#/components/features/settings/settings-dropdown-input";
 import { GitRepoDropdown } from "#/components/features/home/git-repo-dropdown";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useUserProviders } from "#/hooks/use-user-providers";
 import { I18nKey } from "#/i18n/declaration";
@@ -82,7 +81,6 @@ export function SetupFormField({
   onBlur,
 }: SetupFormFieldProps) {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const { providers: connectedProviders } = useUserProviders();
   const providerHosts = useSettings().data?.provider_tokens_set;
   const testId = `setup-field-${name}`;
@@ -91,15 +89,7 @@ export function SetupFormField({
   const provider: SetupGitProvider = field.provider ?? "github";
   const providerHost = providerHosts?.[provider];
 
-  // Listing a user's repositories is a cloud-backend capability: `GitService`
-  // answers with an empty page on any other backend, so the picker would offer
-  // a source that can never respond. On a cloud backend it lists through the
-  // instance's native integration for the field's provider, which a user who
-  // connected that provider through an MCP server instead does not have. A
-  // listed repository is stored by its address, so a self-managed connection
-  // whose host the server does not report has nothing to store either.
   const canListRepositories =
-    backend.kind === "cloud" &&
     connectedProviders.includes(provider) &&
     providerHostKnown(provider, providerHost);
 

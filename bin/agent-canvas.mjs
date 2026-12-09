@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * CLI entry point for @openhands/agent-canvas
+ * CLI entry point for agentic-harness-ui
  *
- * Runs the full Agent Canvas stack locally by default:
+ * Runs the full Agentic Harness UI stack locally by default:
  * - Agent-server via uvx
  * - Automation backend via uvx
  * - Pre-built static frontend
@@ -32,7 +32,7 @@ if (args.includes("-v") || args.includes("--version")) {
 if (args.includes("--info")) {
   const { version } = JSON.parse(readFileSync(PKG_JSON, "utf-8"));
   const defaults = JSON.parse(readFileSync(DEFAULTS_JSON, "utf-8"));
-  console.log(`@openhands/agent-canvas ${version}
+  console.log(`agentic-harness-ui ${version}
 
 Default stack versions:
   agent-server:    ${defaults.versions.agentServer}
@@ -57,13 +57,13 @@ const isBackendOnly = args.includes("--backend-only");
 
 if (args.includes("-h") || args.includes("--help")) {
   console.log(`
-@openhands/agent-canvas - Run the Agent Canvas UI with agent-server
+agentic-harness-ui - Run Agentic Harness UI with agent-server
 
 Runs the full stack with agent-server and automation backend via uvx,
 and serves pre-built static frontend assets.
 
 USAGE:
-  npx @openhands/agent-canvas [options]
+  npx agentic-harness-ui [options]
 
 AUTH MODES:
   By default the server auto-generates an API key that is injected into
@@ -104,28 +104,28 @@ not environment variables.
 
 EXAMPLES:
   # Start full stack (local mode, auto-generated key)
-  npx @openhands/agent-canvas
+  npx agentic-harness-ui
 
   # Pin a specific key (local mode, key auto-injected into frontend)
-  LOCAL_BACKEND_API_KEY=my-key npx @openhands/agent-canvas
+  LOCAL_BACKEND_API_KEY=my-key npx agentic-harness-ui
 
   # Public mode — users must enter the API key in the browser
-  LOCAL_BACKEND_API_KEY=my-secret npx @openhands/agent-canvas --public
+  LOCAL_BACKEND_API_KEY=my-secret npx agentic-harness-ui --public
 
   # Use a specific port
-  npx @openhands/agent-canvas --port 3000
+  npx agentic-harness-ui --port 3000
 
   # Start only the static frontend behind ingress
-  npx @openhands/agent-canvas --frontend-only
+  npx agentic-harness-ui --frontend-only
 
   # Start only the agent-server and automation backend behind ingress
-  npx @openhands/agent-canvas --backend-only
+  npx agentic-harness-ui --backend-only
 
   # Show default stack versions and ports
-  npx @openhands/agent-canvas --info
+  npx agentic-harness-ui --info
 
   # Use local SDK checkout for development
-  OH_AGENT_SERVER_LOCAL_PATH=/path/to/sdk npx @openhands/agent-canvas
+  OH_AGENT_SERVER_LOCAL_PATH=/path/to/sdk npx agentic-harness-ui
 `);
   process.exit(0);
 }
@@ -161,13 +161,13 @@ try {
   ({ main } = await import("../scripts/dev-with-automation.mjs"));
 } catch (err) {
   console.error("Failed to load required scripts. Try reinstalling:");
-  console.error("  npm install -g @openhands/agent-canvas@latest");
+  console.error("  npm install -g agentic-harness-ui@latest");
   console.error(`\nError: ${err.message}`);
   process.exit(1);
 }
 
 main({
-  bannerTitle: "Agent Canvas",
+  bannerTitle: "Agentic Harness UI",
   staticMode: true,
   staticDir: BUILD_DIR,
   mode: "agent-canvas",

@@ -14,7 +14,7 @@ import {
 } from "#/utils/remembered-acp-models";
 
 const backendMock = vi.hoisted(() => ({
-  current: { backend: { id: "cloud-1", kind: "cloud" as "local" | "cloud" } },
+  current: { backend: { id: "cloud-1", kind: "local" as "local" | "cloud" } },
 }));
 vi.mock("#/contexts/active-backend-context", () => ({
   useActiveBackend: () => backendMock.current,
@@ -55,7 +55,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
-  backendMock.current = { backend: { id: "cloud-1", kind: "cloud" } };
+  backendMock.current = { backend: { id: "cloud-1", kind: "local" } };
 });
 
 describe("useAcpSessionModels", () => {

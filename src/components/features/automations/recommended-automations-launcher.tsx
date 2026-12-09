@@ -43,7 +43,6 @@ import { useAutomations } from "#/hooks/query/use-automations";
 import { useBuiltInIntegrationConnections } from "#/hooks/query/use-built-in-integration-connections";
 import { useSearchSecrets } from "#/hooks/query/use-get-secrets";
 import { useNativeGitIntegrations } from "#/hooks/query/use-native-git-integrations";
-import { cloudIntegrationsUrl } from "#/utils/cloud-integrations-url";
 import {
   BuiltInIntegrationChoiceModal,
   type BuiltInIntegrationState,
@@ -171,8 +170,7 @@ export function RecommendedAutomationsLauncher({
   // A self-hosted instance that configures none of a template's git providers
   // natively may still have one set up through an MCP server or a saved token
   // secret; the secrets list says which.
-  const isSelfHostedCloud =
-    activeBackend.backend.kind === "cloud" && deploymentMode === "self_hosted";
+  const isSelfHostedCloud = false;
   const { data: secrets, isLoading: isSecretsLoading } = useSearchSecrets({
     enabled: isSelfHostedCloud,
   });
@@ -429,12 +427,9 @@ export function RecommendedAutomationsLauncher({
   };
 
   const handleUseBuiltInIntegration = () => {
+    const automation = builtInChoice?.automation;
     setBuiltInChoice(null);
-    window.open(
-      cloudIntegrationsUrl(activeBackend.backend, activeBackend.orgId),
-      "_blank",
-      "noopener,noreferrer",
-    );
+    if (automation) proceedWithLocalLaunch(automation);
   };
 
   const handleContinuePollingSetup = () => {
@@ -460,11 +455,6 @@ export function RecommendedAutomationsLauncher({
       localSetupInFlightRef.current = false;
       setIsPreparingLocalResponder(false);
     }
-  };
-
-  const handleDeploymentOpenUrl = (url: string) => {
-    setDeploymentChoiceAutomation(null);
-    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleDeploymentClose = () => {
@@ -581,7 +571,6 @@ export function RecommendedAutomationsLauncher({
         isPending={isPreparingLocalResponder}
         onClose={handleDeploymentClose}
         onContinueLocal={handleDeploymentContinueLocal}
-        onOpenUrl={handleDeploymentOpenUrl}
       />
     </>
   );

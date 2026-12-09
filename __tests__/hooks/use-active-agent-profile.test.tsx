@@ -82,7 +82,6 @@ const launch = (queryClient: QueryClient) =>
     queryClient,
     backendId: "local-1",
     orgId: null,
-    isCloud: backendKind.value === "cloud",
   });
 
 describe("active agent profile after a failed refetch", () => {

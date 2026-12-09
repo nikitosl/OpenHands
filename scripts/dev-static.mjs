@@ -163,7 +163,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
 
 function showHelp() {
   console.log(`
-Agent Canvas Static-frontend Development Stack
+Agentic Harness UI Static-frontend Development Stack
 
 Runs the automation stack, but serves a production build of the
 frontend via scripts/static-server.mjs. Use this when a remote or flaky network
@@ -427,26 +427,6 @@ function startAutomationBackend(config) {
   );
 }
 
-/**
- * One MARS web bridge per stack, on the server the browser reaches: the
- * ingress, guarded by the stack's session key (the same one the page holds).
- * The static child behind it gets `MARS_WEB=0`: a second bridge there would
- * answer /mars/* with its own, separate sign-in state for anyone who opens
- * that port directly. Without the key the ingress bridge would take
- * destroySession and savePat from any local process, the agent's shell
- * included, so a stack with no session key mounts nothing.
- */
-export function buildMarsWebEnv(role, config) {
-  if (role === "static") return { MARS_WEB: "0" };
-  return config.sessionApiKey
-    ? {
-        MARS_WEB_KEY: config.sessionApiKey,
-        ...(config.stateDir ? { MARS_STATE_DIR: config.stateDir } : {}),
-        ...(config.secretKey ? { OH_SECRET_KEY: config.secretKey } : {}),
-      }
-    : { MARS_WEB: "0" };
-}
-
 function startStaticServer(config) {
   // Reuse `vitePort` as the upstream port name so the ingress route table
   // below stays identical to dev-with-automation.mjs.
@@ -500,7 +480,6 @@ function startStaticServer(config) {
       color: c.magenta,
       // Clear an inherited key if policy forbids injecting it.
       env: {
-        ...buildMarsWebEnv("static", config),
         SESSION_API_KEY: keyPolicy.sessionApiKey || "",
       },
     },
@@ -536,7 +515,6 @@ function startIngress(config) {
     {
       cwd: projectRoot,
       color: c.yellow,
-      env: buildMarsWebEnv("ingress", config),
     },
   );
 }
@@ -577,7 +555,7 @@ function printBanner(config) {
     `${c.green}${c.bold}╔══════════════════════════════════════════════════════════════╗${c.reset}`,
   );
   console.log(
-    `${c.green}${c.bold}║${c.reset}  ${c.bold}Agent Canvas Static-frontend Stack${c.reset}                          ${c.green}${c.bold}║${c.reset}`,
+    `${c.green}${c.bold}║${c.reset}  ${c.bold}Agentic Harness UI Static-frontend Stack${c.reset}                    ${c.green}${c.bold}║${c.reset}`,
   );
   console.log(
     `${c.green}${c.bold}╠══════════════════════════════════════════════════════════════╣${c.reset}`,
@@ -623,7 +601,7 @@ async function main() {
 
   console.log("");
   console.log(
-    `${c.cyan}${c.bold}Agent Canvas Static-frontend Development Stack${c.reset}`,
+    `${c.cyan}${c.bold}Agentic Harness UI Static-frontend Development Stack${c.reset}`,
   );
   console.log("");
 

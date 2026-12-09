@@ -35,9 +35,7 @@ import {
 } from "#/utils/skill-enablement";
 
 /**
- * Settings → the two lists. Cloud creates conversations from its own
- * server-side catalog and never reads `enabled_skills`, so the catalog stays
- * deny-list governed there.
+ * Settings → the two local catalog lists.
  */
 function readSkillEnablement(
   settings: Settings | undefined,
@@ -51,14 +49,14 @@ function readSkillEnablement(
   };
 }
 
-/** The stored OpenHands profile with this id, read only on a local backend. */
+/** The stored OpenHands profile with this id. */
 function useLocalOpenHandsProfile(
   agentProfileId: string | null | undefined,
 ): StoredOpenHandsProfile | null {
   const { backend, orgId } = useActiveBackend();
-  const isLocal = backend.kind !== "cloud" && !!agentProfileId;
-  const { data: list } = useAgentProfiles({ enabled: isLocal });
-  const name = isLocal
+  const isEnabled = !!agentProfileId;
+  const { data: list } = useAgentProfiles({ enabled: isEnabled });
+  const name = isEnabled
     ? (list?.profiles?.find((profile) => profile.id === agentProfileId)?.name ??
       null)
     : null;
@@ -138,9 +136,8 @@ function useDefaultProfileSkills(): {
 export function useSkillEnabledFilter(
   agentProfileId?: string | null,
 ): (skill: SkillInfo) => boolean {
-  const { backend } = useActiveBackend();
   const { data: settings } = useSettings();
-  const usesCatalogAllowList = backend.kind !== "cloud";
+  const usesCatalogAllowList = true;
   const profile = useLocalOpenHandsProfile(agentProfileId);
 
   return React.useMemo(() => {
@@ -190,8 +187,7 @@ function withMembership(
  * surface cannot write a preference another cannot see.
  */
 export function useSkillEnablement(): SkillEnablementController {
-  const { backend } = useActiveBackend();
-  const usesCatalogAllowList = backend.kind !== "cloud";
+  const usesCatalogAllowList = true;
   const queryClient = useQueryClient();
   const { data: settings, isLoading: settingsLoading } = useSettings();
   const { mutateAsync: saveSettings } = useSaveSettings();

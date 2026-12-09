@@ -25,7 +25,7 @@ const cloudBackend: Backend = {
   name: "Production",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 function wrapper({ children }: React.PropsWithChildren) {

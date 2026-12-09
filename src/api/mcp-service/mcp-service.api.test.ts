@@ -4,11 +4,6 @@ import {
   setActiveSelection,
   setRegisteredBackends,
 } from "../backend-registry/active-store";
-import {
-  getCloudMcpOAuthStatus,
-  startCloudMcpOAuth,
-  testCloudMcpServer,
-} from "../cloud/mcp-service.api";
 import SettingsService from "../settings-service/settings-service.api";
 import McpService from "./mcp-service.api";
 import type { MCPServerConfig } from "#/types/mcp-server";
@@ -16,12 +11,6 @@ import { REDACTED_MCP_SECRET_VALUE } from "#/utils/mcp-config";
 
 vi.mock("@openhands/typescript-client/clients", () => ({
   MCPClient: vi.fn(),
-}));
-
-vi.mock("../cloud/mcp-service.api", () => ({
-  testCloudMcpServer: vi.fn(),
-  startCloudMcpOAuth: vi.fn(),
-  getCloudMcpOAuthStatus: vi.fn(),
 }));
 
 const testServer = vi.fn();
@@ -88,31 +77,6 @@ describe("McpService.testServer", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-  });
-
-  it("probes Cloud configuration through the app server without calling the local probe or reading local secrets", async () => {
-    setRegisteredBackends([
-      {
-        id: "cloud",
-        name: "Cloud",
-        host: "https://cloud.example.test",
-        apiKey: "cloud-key",
-        kind: "cloud",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud", orgId: null });
-    const fetchSettings = vi.spyOn(SettingsService, "fetchSettingsFromApi");
-    vi.mocked(testCloudMcpServer).mockResolvedValueOnce({
-      ok: true,
-      tools: [],
-    });
-    await expect(McpService.testServer(oauthServer())).resolves.toEqual({
-      ok: true,
-      tools: [],
-    });
-    expect(testCloudMcpServer).toHaveBeenCalledOnce();
-    expect(MCPClient).not.toHaveBeenCalled();
-    expect(fetchSettings).not.toHaveBeenCalled();
   });
 
   it.each([false, true])(
@@ -469,30 +433,13 @@ describe("McpService.testServer", () => {
   });
 
   it.each([
-    ["local", 60_000, 60],
-    ["cloud", 60_000, 60],
-    ["local", 1_500, 1.5],
-    ["local", 300_000, 120],
-    ["cloud", 300_000, 120],
-    ["local", 0, undefined],
+    [60_000, 60],
+    [1_500, 1.5],
+    [300_000, 120],
+    [0, undefined],
   ] as const)(
-    "sends the %s probe a seconds timeout for a saved %i ms",
-    async (kind, timeout, expectedSeconds) => {
-      setRegisteredBackends([
-        {
-          id: kind,
-          name: kind,
-          host: "https://backend.example.test",
-          apiKey: "test-key",
-          kind,
-        },
-      ]);
-      setActiveSelection({ backendId: kind, orgId: null });
-      vi.mocked(testCloudMcpServer).mockResolvedValueOnce({
-        ok: true,
-        tools: [],
-      });
-
+    "sends the local probe a seconds timeout for a saved %i ms",
+    async (timeout, expectedSeconds) => {
       await McpService.testServer({
         id: "docs",
         type: "shttp",
@@ -500,10 +447,7 @@ describe("McpService.testServer", () => {
         timeout,
       });
 
-      const probe = kind === "local" ? testServer : testCloudMcpServer;
-      const request = vi.mocked(probe).mock.calls[0][0] as {
-        timeout?: number;
-      };
+      const request = testServer.mock.calls[0][0] as { timeout?: number };
       expect(request.timeout).toBe(expectedSeconds);
     },
   );
@@ -647,81 +591,6 @@ describe("McpService.testServer", () => {
       host: "http://127.0.0.1:8001",
       apiKey: "session-key",
     });
-  });
-
-  it("starts and polls OAuth through the app server, not a registered local backend, from a cloud session", async () => {
-    setRegisteredBackends([
-      {
-        id: "cloud",
-        name: "Cloud",
-        host: "https://app.all-hands.dev",
-        apiKey: "cloud-key",
-        kind: "cloud",
-      },
-      {
-        id: "local",
-        name: "Local",
-        host: "http://127.0.0.1:8001///",
-        apiKey: "local-key",
-        kind: "local",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud", orgId: "org-1" });
-    vi.spyOn(window, "open").mockReturnValue(null);
-    vi.mocked(startCloudMcpOAuth).mockResolvedValueOnce({
-      ok: true,
-      job_id: "job-on-cloud",
-      authorization_url: "https://auth.example/authorize",
-    });
-    vi.mocked(getCloudMcpOAuthStatus).mockResolvedValueOnce({
-      ok: true,
-      status: "succeeded",
-      job_id: "job-on-cloud",
-      tools: [],
-    });
-
-    await McpService.authorizeOAuth(oauthServer());
-
-    expect(startCloudMcpOAuth).toHaveBeenCalledOnce();
-    expect(getCloudMcpOAuthStatus).toHaveBeenCalledWith("job-on-cloud");
-    expect(MCPClient).not.toHaveBeenCalled();
-  });
-
-  it("starts OAuth from a cloud session without a reachable local backend", async () => {
-    setRegisteredBackends([
-      {
-        id: "cloud",
-        name: "Cloud",
-        host: "https://app.all-hands.dev",
-        apiKey: "cloud-key",
-        kind: "cloud",
-      },
-      {
-        id: "unreachable-local",
-        name: "Unreachable local",
-        host: "",
-        apiKey: "",
-        kind: "local",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud", orgId: "org-1" });
-    vi.spyOn(window, "open").mockReturnValue(null);
-    vi.mocked(startCloudMcpOAuth).mockResolvedValueOnce({
-      ok: true,
-      job_id: "job-1",
-      authorization_url: "https://auth.example/authorize",
-    });
-    vi.mocked(getCloudMcpOAuthStatus).mockResolvedValueOnce({
-      ok: true,
-      status: "succeeded",
-      job_id: "job-1",
-      tools: [],
-    });
-
-    await McpService.authorizeOAuth(oauthServer());
-
-    expect(startCloudMcpOAuth).toHaveBeenCalledOnce();
-    expect(MCPClient).not.toHaveBeenCalled();
   });
 
   it("returns a reported OAuth start failure and closes the popup", async () => {
@@ -1089,99 +958,5 @@ describe("McpService.testServer", () => {
       error: "MCP tool listing timed out after 120.0 seconds.",
       error_kind: "timeout",
     });
-  });
-});
-
-describe("McpService.authorizeOAuth on cloud backends", () => {
-  const ROVO: MCPServerConfig = {
-    id: "atlassian_rovo",
-    type: "shttp",
-    name: "Atlassian Rovo",
-    url: "https://mcp.atlassian.com/v1/mcp/authv2",
-    auth: {
-      strategy: "oauth2",
-      authentication: { type: "oauth", client_auth_method: "none" },
-    },
-  };
-  const AUTHORIZATION_URL = "https://auth.atlassian.com/authorize?state=s";
-  let popup: { close: ReturnType<typeof vi.fn>; location: { href: string } };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    setRegisteredBackends([
-      {
-        id: "cloud",
-        name: "Cloud",
-        host: "https://app.all-hands.dev",
-        apiKey: "bearer-token",
-        kind: "cloud",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud", orgId: null });
-    popup = { close: vi.fn(), location: { href: "" } };
-    vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
-    vi.mocked(startCloudMcpOAuth).mockReset();
-    vi.mocked(getCloudMcpOAuthStatus).mockReset();
-    vi.mocked(startCloudMcpOAuth).mockResolvedValue({
-      ok: true,
-      job_id: "job-1",
-      authorization_url: AUTHORIZATION_URL,
-    });
-    vi.mocked(getCloudMcpOAuthStatus)
-      .mockResolvedValueOnce({
-        ok: true,
-        status: "authorizing",
-        job_id: "job-1",
-        callback_ready: true,
-      })
-      .mockResolvedValue({
-        ok: true,
-        status: "succeeded",
-        job_id: "job-1",
-        callback_ready: true,
-        tools: ["search"],
-        oauth_state: { tokens: { access_token: "plain-access-token" } },
-      });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("runs the OAuth flow through the app server instead of a local agent-server", async () => {
-    vi.useFakeTimers();
-    try {
-      // Act
-      const pending = McpService.authorizeOAuth(ROVO);
-      await vi.advanceTimersByTimeAsync(1000);
-      const result = await pending;
-
-      // Assert
-      expect(MCPClient).not.toHaveBeenCalled();
-      expect(startCloudMcpOAuth).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(startCloudMcpOAuth).mock.calls[0][0]).toMatchObject({
-        name: "atlassian_rovo",
-        server: { type: "http", url: ROVO.url, auth: ROVO.auth },
-        timeout: 120,
-      });
-      expect(popup.location.href).toBe(AUTHORIZATION_URL);
-      expect(getCloudMcpOAuthStatus).toHaveBeenCalledWith("job-1");
-      expect(popup.close).toHaveBeenCalledTimes(1);
-      expect(result).toMatchObject({
-        ok: true,
-        tools: ["search"],
-        oauth_state: { tokens: { access_token: "plain-access-token" } },
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("closes the popup when the app server call fails", async () => {
-    vi.mocked(startCloudMcpOAuth).mockRejectedValue(new Error("boom"));
-
-    await expect(McpService.authorizeOAuth(ROVO)).rejects.toThrow("boom");
-
-    expect(popup.close).toHaveBeenCalledTimes(1);
   });
 });

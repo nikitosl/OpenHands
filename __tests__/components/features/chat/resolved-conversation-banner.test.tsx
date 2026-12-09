@@ -165,25 +165,6 @@ describe("ResolvedConversationBanner", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("stays hidden on a cloud backend", () => {
-    setRegisteredBackends([
-      {
-        id: "cloud-1",
-        name: "Cloud",
-        host: "https://app.all-hands.dev",
-        apiKey: "key",
-        kind: "cloud",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud-1" });
-
-    renderBanner({ resolved: "user" }, "cloud-1");
-
-    expect(
-      screen.queryByTestId("resolved-conversation-banner"),
-    ).not.toBeInTheDocument();
-  });
-
   it("reopens a project's member through the project's route", async () => {
     batchGet.mockResolvedValue([conversationWith({ project: "abc" })]);
     renderBanner({

@@ -31,15 +31,6 @@ import type {
   ValidateProfileResponse,
 } from "@openhands/typescript-client";
 import { getAgentServerClientOptions } from "../agent-server-client-options";
-import { getActiveBackend } from "../backend-registry/active-store";
-import {
-  activateCloudProfile,
-  deleteCloudProfile,
-  fetchCloudProfile,
-  fetchCloudProfiles,
-  renameCloudProfile,
-  saveCloudProfile,
-} from "../cloud/profiles-service.api";
 
 /**
  * Profile summaries carry an optional `provider_connection_id` (the shared
@@ -70,10 +61,6 @@ export type {
   ValidateProfileResponse,
 };
 
-function isCloudBackend(): boolean {
-  return getActiveBackend().backend.kind === "cloud";
-}
-
 function isAbortLike(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const name = "name" in error ? error.name : undefined;
@@ -89,7 +76,6 @@ function isAbortLike(error: unknown): boolean {
 
 class ProfilesService {
   static async listProfiles(): Promise<ProfileListResponse> {
-    if (isCloudBackend()) return fetchCloudProfiles();
     return new ProfilesClient(getAgentServerClientOptions()).listProfiles();
   }
 
@@ -99,7 +85,6 @@ class ProfilesService {
   ): Promise<ProfileDetailResponse> {
     // Cloud never exposes profile secrets (api_key is always nulled with an
     // api_key_set flag), so `exposeSecrets` is local-only.
-    if (isCloudBackend()) return fetchCloudProfile(name);
     const options: GetProfileOptions = exposeSecrets ? { exposeSecrets } : {};
     return new ProfilesClient(getAgentServerClientOptions()).getProfile(
       name,
@@ -111,7 +96,6 @@ class ProfilesService {
     name: string,
     request: SaveProfileRequest,
   ): Promise<ProfileMutationResponse> {
-    if (isCloudBackend()) return saveCloudProfile(name, request);
     return new ProfilesClient(getAgentServerClientOptions()).saveProfile(
       name,
       request,
@@ -119,7 +103,6 @@ class ProfilesService {
   }
 
   static async deleteProfile(name: string): Promise<ProfileMutationResponse> {
-    if (isCloudBackend()) return deleteCloudProfile(name);
     return new ProfilesClient(getAgentServerClientOptions()).deleteProfile(
       name,
     );
@@ -129,7 +112,6 @@ class ProfilesService {
     name: string,
     newName: string,
   ): Promise<ProfileMutationResponse> {
-    if (isCloudBackend()) return renameCloudProfile(name, newName);
     return new ProfilesClient(getAgentServerClientOptions()).renameProfile(
       name,
       newName,
@@ -137,7 +119,6 @@ class ProfilesService {
   }
 
   static async activateProfile(name: string): Promise<ActivateProfileResponse> {
-    if (isCloudBackend()) return activateCloudProfile(name);
     return new ProfilesClient(getAgentServerClientOptions()).activateProfile(
       name,
     );
@@ -159,7 +140,6 @@ class ProfilesService {
     name: string,
     request: SaveProfileRequest,
   ): Promise<ValidateProfileResponse | null> {
-    if (isCloudBackend()) return null;
     const client = new ProfilesClient({
       ...getAgentServerClientOptions(),
       timeout: 30000,

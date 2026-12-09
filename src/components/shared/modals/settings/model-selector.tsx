@@ -9,18 +9,12 @@ import { cn } from "#/utils/utils";
 import { statusToneBadgeClassName } from "#/utils/status-tone-classes";
 import { formControlSettingsFieldClassName } from "#/utils/form-control-classes";
 import { heroUiAutocompleteSelectorButtonClassName } from "#/ui/combobox-caret";
-import { HelpLink } from "#/ui/help-link";
-import { PRODUCT_URL } from "#/utils/constants";
 import { useSearchProviders } from "#/hooks/query/use-search-providers";
 import { useProviderModels } from "#/hooks/query/use-provider-models";
 import { FREE_MODEL_BADGE_LABEL } from "#/utils/format-model-name";
-import { FreeOpenHandsModelsNote } from "#/components/shared/free-models-note";
 import type { LLMProvider } from "#/api/config-service/config-service.types";
 
-// Sorts by the label the picker shows, keeping the managed OpenHands provider
-// first as the backend does.
 const compareProviderLabels = (a: LLMProvider, b: LLMProvider) =>
-  Number(b.name === "openhands") - Number(a.name === "openhands") ||
   mapProvider(a.name).localeCompare(mapProvider(b.name), undefined, {
     sensitivity: "base",
   });
@@ -89,11 +83,17 @@ export function ModelSelector({
   } = useProviderModels(selectedProvider);
 
   const verifiedProviders = React.useMemo(
-    () => providers.filter((p) => p.verified).sort(compareProviderLabels),
+    () =>
+      providers
+        .filter((p) => p.name !== "openhands" && p.verified)
+        .sort(compareProviderLabels),
     [providers],
   );
   const unverifiedProviders = React.useMemo(
-    () => providers.filter((p) => !p.verified).sort(compareProviderLabels),
+    () =>
+      providers
+        .filter((p) => p.name !== "openhands" && !p.verified)
+        .sort(compareProviderLabels),
     [providers],
   );
 
@@ -268,19 +268,6 @@ export function ModelSelector({
         </ComboBox>
       </fieldset>
 
-      {selectedProvider === "openhands" && (
-        <div className="flex flex-col gap-2">
-          <HelpLink
-            testId="openhands-account-help"
-            text={t(I18nKey.SETTINGS$NEED_OPENHANDS_ACCOUNT)}
-            linkText={t(I18nKey.SETTINGS$CLICK_HERE)}
-            href={PRODUCT_URL.PRODUCTION}
-            size="settings"
-            linkColor="white"
-          />
-        </div>
-      )}
-
       <fieldset className="flex flex-col gap-2.5 w-full">
         <label className={cn("text-sm", labelClassName)}>
           {t(I18nKey.LLM$MODEL)}
@@ -393,13 +380,6 @@ export function ModelSelector({
             {t(I18nKey.CONFIGURATION$ERROR_FETCH_MODELS)}
           </p>
         )}
-        {selectedProvider === "openhands" && freeModelNames.length > 0 ? (
-          <FreeOpenHandsModelsNote
-            modelIds={freeModelNames.map(
-              (name) => `${selectedProvider}/${name}`,
-            )}
-          />
-        ) : null}
       </fieldset>
     </div>
   );

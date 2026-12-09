@@ -15,26 +15,19 @@ import {
   useSidebarMobileNav,
 } from "#/components/features/sidebar/sidebar-mobile-nav-context";
 import { SidebarMobileMenuBar } from "#/components/features/sidebar/sidebar-mobile-menu-bar";
-import { LicenseBanner } from "#/components/features/alerts/license-banner";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useEnsureActiveProfile } from "#/hooks/use-ensure-active-profile";
 import { useMigrateDefaultAgentProfile } from "#/hooks/use-migrate-default-agent-profile";
 import { useMigrateEnabledSkills } from "#/hooks/use-migrate-enabled-skills";
-import { useSyncTelemetryConsent } from "#/hooks/use-sync-telemetry-consent";
-import { useSyncAutomationTelemetryConsent } from "#/hooks/use-sync-automation-telemetry-consent";
 import {
   SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH,
   useBreakpoint,
 } from "#/hooks/use-breakpoint";
 
-import { useTelemetryIdentity } from "#/hooks/use-telemetry-identity";
 import { useSyncDocumentLanguage } from "#/hooks/use-sync-document-language";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
-import { CloudOrganizationBoundary } from "#/components/features/backends/cloud-organization-boundary";
 import { useAppTitle } from "#/hooks/use-app-title";
 import { ReactRouterNavigationProvider } from "./react-router-navigation-provider";
-import { OnboardingHost } from "#/components/features/onboarding";
-import { isOnboardingPreviewActive } from "#/components/features/onboarding/onboarding-preview";
 import { CanvasExtensionsRuntimeProvider } from "#/components/features/canvas-extensions/canvas-extensions-runtime";
 import { cn } from "#/utils/utils";
 
@@ -51,10 +44,6 @@ const CommandMenu = React.lazy(() =>
     default: m.CommandMenu,
   })),
 );
-const SuperAdminSetupGuide = React.lazy(
-  () => import("#/components/features/setup-guide/super-admin-setup-guide"),
-);
-
 function MobileNavBackgroundContent({
   children,
 }: {
@@ -116,11 +105,7 @@ export function ErrorBoundary() {
 }
 
 export default function MainApp() {
-  return (
-    <CloudOrganizationBoundary>
-      <MainAppContent />
-    </CloudOrganizationBoundary>
-  );
+  return <MainAppContent />;
 }
 
 function DocumentTitle() {
@@ -133,10 +118,6 @@ function MainAppContent() {
   const { data: settings } = useSettings();
   const config = useConfig();
 
-  useSyncAutomationTelemetryConsent();
-
-  useSyncTelemetryConsent();
-  useTelemetryIdentity();
   // Local-mode policy: keep a profile active so a usable LLM is always selected.
   useEnsureActiveProfile();
   // One-shot move from the catalog deny-list to an explicit allow-list.
@@ -161,8 +142,6 @@ function MainAppContent() {
 
   const isConversationRoute = /^\/conversations\/[^/]+/.test(location.pathname);
   const hideMobileSidebarMenuBar = isConversationRoute;
-  const showOnboardingPreview = isOnboardingPreviewActive(location.search);
-
   return (
     <ReactRouterNavigationProvider>
       <CanvasExtensionsRuntimeProvider>
@@ -176,7 +155,6 @@ function MainAppContent() {
 
             <MobileNavBackgroundContent>
               {!hideMobileSidebarMenuBar ? <SidebarMobileMenuBar /> : null}
-              <LicenseBanner />
               {config.data &&
                 (config.data.maintenance_start_time ||
                   (config.data.faulty_models &&
@@ -206,10 +184,6 @@ function MainAppContent() {
             <EnvironmentSwitchOverlay />
             <CommandMenu />
           </React.Suspense>
-          <React.Suspense fallback={null}>
-            <SuperAdminSetupGuide />
-          </React.Suspense>
-          {showOnboardingPreview ? <OnboardingHost /> : null}
         </SidebarMobileNavProvider>
       </CanvasExtensionsRuntimeProvider>
     </ReactRouterNavigationProvider>

@@ -174,7 +174,7 @@ describe("useGitRepositories", () => {
     setupMocks();
     mocks.providers = ["github"];
     mocks.installations = ["installation-a", "installation-b"];
-    mocks.backend = { id: "cloud", kind: "cloud" };
+    mocks.backend = { id: "cloud", kind: "local" };
     const retrieve = vi
       .spyOn(GitService, "retrieveInstallationRepositories")
       .mockResolvedValue(emptyPage("page-2"));
@@ -265,7 +265,7 @@ describe("useGitRepositories", () => {
     "sets enabled=false when %s",
     (_label, enabled, providers, installations, expected) => {
       setupMocks();
-      mocks.backend = { id: "cloud", kind: "cloud" };
+      mocks.backend = { id: "cloud", kind: "local" };
       mocks.providers = providers;
       mocks.installations = installations;
 
@@ -277,7 +277,7 @@ describe("useGitRepositories", () => {
 
   it("passes the enabled flag through to app installation fetching", () => {
     setupMocks();
-    mocks.backend = { id: "cloud", kind: "cloud" };
+    mocks.backend = { id: "cloud", kind: "local" };
     mocks.providers = ["github"];
 
     renderHook(() =>

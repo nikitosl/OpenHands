@@ -33,7 +33,7 @@ const cloudBackend: Backend = {
   name: "Cloud",
   host: "https://openhands.dev",
   apiKey: "cloud-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 beforeEach(() => {

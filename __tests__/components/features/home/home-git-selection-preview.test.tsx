@@ -192,7 +192,7 @@ describe("home git selection preview", () => {
       branch: createBranch({ name: "feature/local" }),
       provider: null,
       workspaceMode: "new_worktree",
-      backendKind: "cloud",
+      backendKind: "local",
     });
 
     render(<HomeGitControlBarPreview {...props} />);
@@ -204,7 +204,7 @@ describe("home git selection preview", () => {
     );
     expect(screen.getByTestId("workspace-mode-preview")).toHaveAttribute(
       "data-backend-kind",
-      "cloud",
+      "local",
     );
     expect(screen.getByTestId("branch-name")).toHaveTextContent(
       "feature/local",

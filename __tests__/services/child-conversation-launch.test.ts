@@ -540,7 +540,7 @@ describe("handleLaunchChildConversationAction", () => {
   describe("cloud target", () => {
     const cloudBackend = {
       id: "cloud-1",
-      kind: "cloud" as const,
+      kind: "local" as const,
       host: "https://app.all-hands.dev",
       apiKey: "secret",
       name: "Cloud",

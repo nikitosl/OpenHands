@@ -32,7 +32,7 @@ export function mountThemeConsumerFixture(
   scope.append(container);
   const root = createRoot(container);
   root.render(
-    <AgentServerUIProviders withStyleRoot={false} analytics={false}>
+    <AgentServerUIProviders withStyleRoot={false}>
       {embeddedContainer &&
         createPortal(
           <AgentServerUIRoot

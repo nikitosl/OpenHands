@@ -2,7 +2,6 @@ import {
   FileClient,
   PluginsClient,
 } from "@openhands/typescript-client/clients";
-import { getActiveBackend } from "./backend-registry/active-store";
 import { getAgentServerClientOptions } from "./agent-server-client-options";
 
 /** Summary of a skill bundled in a plugin (agent-server `PluginSkillSummary`). */
@@ -68,16 +67,10 @@ class PluginsService {
   /**
    * Fetch the dynamic plugins marketplace catalog.
    *
-   * Local backend only for now: the catalog is fetched at run time from the
-   * agent-server via the typed client (no bundled catalog, so the list stays
-   * dynamic). On a cloud backend an empty catalog is returned — there is no
-   * cloud plugins-marketplace endpoint yet (tracked as a follow-up ticket).
+   * The catalog is fetched at run time from the local agent-server via the
+   * typed client, so the list stays dynamic.
    */
   static async getPluginsMarketplace(): Promise<MarketplacePlugin[]> {
-    if (getActiveBackend().backend.kind === "cloud") {
-      return [];
-    }
-
     try {
       const response = await new PluginsClient(
         getAgentServerClientOptions(),
@@ -97,15 +90,9 @@ class PluginsService {
    * `~/.openhands/plugins`, plus enabled installed plugins): the Plugins page is
    * global, so there is no project workspace to scope project plugins to.
    *
-   * Local backend only — a cloud backend has no local plugin directories, so an
-   * empty list is returned. Errors surface as an empty list (mirrors the
-   * catalog) rather than throwing.
+   * Errors surface as an empty list (mirrors the catalog) rather than throwing.
    */
   static async getLocalPlugins(): Promise<LocalPlugin[]> {
-    if (getActiveBackend().backend.kind === "cloud") {
-      return [];
-    }
-
     try {
       const response = await new PluginsClient(
         getAgentServerClientOptions(),
@@ -121,19 +108,12 @@ class PluginsService {
    * the plugin directory reported by the agent-server (`path`/`install_path`)
    * and `relativePath` a POSIX path from the plugin's `files` listing.
    *
-   * Local backend only — plugin files live on the local agent-server's disk.
    * Errors propagate so the caller can render a load-error state.
    */
   static async getPluginFileContent(
     basePath: string,
     relativePath: string,
   ): Promise<PluginFileContent> {
-    if (getActiveBackend().backend.kind === "cloud") {
-      throw new Error(
-        "Reading plugin files is only available on a local backend.",
-      );
-    }
-
     const buffer = await new FileClient(
       getAgentServerClientOptions(),
     ).downloadFile(`${basePath}/${relativePath}`);

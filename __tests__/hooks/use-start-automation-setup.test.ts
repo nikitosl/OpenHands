@@ -111,7 +111,7 @@ describe("starting automation setup", () => {
 });
 
 describe("automation setup conversation handoff", () => {
-  it.each(["local", "cloud"] as const)(
+  it.each(["local"] as const)(
     "opens immediately on %s and carries the selected form through an unmounted launcher",
     async (kind) => {
       setRegisteredBackends([

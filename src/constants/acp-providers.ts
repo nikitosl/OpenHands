@@ -179,11 +179,9 @@ export const ACP_PROVIDERS: ACPProviderConfig[] = Object.entries(
 
 /** The built-in ACP providers a backend of ``kind`` can launch. */
 export function getAcpProvidersForBackend(
-  kind: BackendKind,
+  _kind: BackendKind,
 ): ACPProviderConfig[] {
-  return kind === "cloud"
-    ? ACP_PROVIDERS.filter((provider) => !provider.local_only)
-    : ACP_PROVIDERS;
+  return ACP_PROVIDERS;
 }
 
 export const ACP_CUSTOM_PRESET_KEY = "custom";

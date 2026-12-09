@@ -53,8 +53,7 @@ vi.mock("axios", () => ({
             fn: (
               config: InternalAxiosRequestConfig,
             ) =>
-              | InternalAxiosRequestConfig
-              | Promise<InternalAxiosRequestConfig>,
+              InternalAxiosRequestConfig | Promise<InternalAxiosRequestConfig>,
           ) => {
             capturedInterceptors.push(fn);
           },
@@ -99,7 +98,7 @@ const cloudBackend: Backend = {
   name: "Production",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 /** Build a minimal InternalAxiosRequestConfig for interceptor tests. */
@@ -369,29 +368,6 @@ describe("AutomationService", () => {
     });
   });
 
-  describe("changeRunAs", () => {
-    it("posts the target identity to the run-as endpoint for cloud backends", async () => {
-      mockGetActive.mockReturnValue({ backend: cloudBackend, orgId: "org-1" });
-      mockCallCloudProxy.mockResolvedValue({
-        ...mockAutomation,
-        enabled: false,
-      });
-
-      await AutomationService.changeRunAs("1", {
-        to: "service",
-        service_account_id: "sa-1",
-      });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          method: "POST",
-          path: "/api/automation/v1/1/run-as",
-          body: { to: "service", service_account_id: "sa-1" },
-        }),
-      );
-    });
-  });
-
   describe("deleteAutomation", () => {
     it("deletes an automation by id", async () => {
       mockDelete.mockResolvedValue({});
@@ -483,142 +459,6 @@ describe("AutomationService", () => {
     });
   });
 
-  // When the active backend is cloud the local axios instance must be
-  // bypassed entirely; calls must route through `callCloudProxy`, which
-  // sends them directly to the cloud host from the browser (the automation
-  // service grants permissive CORS to API-key requests, automation#185).
-  describe("cloud routing", () => {
-    beforeEach(() => {
-      mockGetActive.mockReturnValue({ backend: cloudBackend, orgId: null });
-    });
-
-    it("listAutomations routes to callCloudProxy with pagination in the path", async () => {
-      const response: AutomationsResponse = {
-        automations: [mockAutomation],
-        total: 1,
-      };
-      mockCallCloudProxy.mockResolvedValue(response);
-
-      const result = await AutomationService.listAutomations({
-        limit: 10,
-        offset: 5,
-      });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith({
-        backend: cloudBackend,
-        method: "GET",
-        path: "/api/automation/v1?limit=10&offset=5",
-        headers: expectedAutomationTelemetryHeaders,
-      });
-      expect(mockGet).not.toHaveBeenCalled();
-      expect(result).toEqual(response);
-    });
-
-    it("listAutomations adds the owner filter to the path", async () => {
-      mockCallCloudProxy.mockResolvedValue({ automations: [], total: 0 });
-
-      await AutomationService.listAutomations({ runAs: "service" });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: "/api/automation/v1?limit=50&offset=0&run_as=service",
-        }),
-      );
-    });
-
-    it.each([
-      {
-        name: "getAutomation",
-        arrange: () => mockAutomation,
-        act: () => AutomationService.getAutomation("abc"),
-        expectedRequest: { method: "GET", path: "/api/automation/v1/abc" },
-        localMock: mockGet,
-      },
-      {
-        name: "dispatchAutomation",
-        arrange: () => mockRun,
-        act: () => AutomationService.dispatchAutomation("abc"),
-        expectedRequest: {
-          method: "POST",
-          path: "/api/automation/v1/abc/dispatch",
-        },
-        localMock: mockPost,
-      },
-      {
-        name: "updateAutomation",
-        arrange: () => ({ ...mockAutomation, enabled: false }),
-        act: () =>
-          AutomationService.updateAutomation("abc", { enabled: false }),
-        expectedRequest: {
-          method: "PATCH",
-          path: "/api/automation/v1/abc",
-          body: { enabled: false },
-        },
-        localMock: mockPatch,
-      },
-      {
-        name: "deleteAutomation",
-        arrange: () => undefined,
-        act: () => AutomationService.deleteAutomation("abc"),
-        expectedRequest: { method: "DELETE", path: "/api/automation/v1/abc" },
-        localMock: mockDelete,
-      },
-    ])(
-      "$name routes through callCloudProxy on cloud backends",
-      async ({ arrange, act, expectedRequest, localMock }) => {
-        const response = arrange();
-        mockCallCloudProxy.mockResolvedValue(response);
-
-        const result = await act();
-
-        expect(mockCallCloudProxy).toHaveBeenCalledWith({
-          backend: cloudBackend,
-          headers: expectedAutomationTelemetryHeaders,
-          ...expectedRequest,
-        });
-        expect(localMock).not.toHaveBeenCalled();
-        expect(result).toEqual(response);
-      },
-    );
-
-    it("getAutomation exposes preset_metadata repositories from the cloud proxy response", async () => {
-      mockCallCloudProxy.mockResolvedValue({
-        ...mockAutomation,
-        preset_metadata: { repos: [{ url: "acme/repo", ref: "main" }] },
-      });
-
-      const result = await AutomationService.getAutomation("abc");
-
-      expect(result.repositories).toEqual([{ url: "acme/repo", ref: "main" }]);
-    });
-
-    it("checkHealth calls the cloud host with a fail-fast timeout and returns the upstream status", async () => {
-      mockCallCloudProxy.mockResolvedValue({ status: "ok" });
-
-      const result = await AutomationService.checkHealth();
-
-      // Property access (vs whole-object matching) keeps these assertions
-      // resilient to future additive CloudProxyRequest fields.
-      const call = mockCallCloudProxy.mock.calls[0]![0];
-      expect(call.method).toBe("GET");
-      expect(call.path).toBe("/api/automation/health");
-      expect(call.timeoutSeconds).toBe(5);
-      expect(mockGet).not.toHaveBeenCalled();
-      expect(result).toEqual({ status: "ok" });
-    });
-
-    it("checkHealth resolves to an error status instead of throwing when the cloud call fails", async () => {
-      mockCallCloudProxy.mockRejectedValue(new Error("proxy unreachable"));
-
-      const result = await AutomationService.checkHealth();
-
-      expect(result).toEqual({ status: "error" });
-    });
-  });
-
-  // The interceptor must read the session API key from the active backend
-  // registry rather than the build-time VITE_SESSION_API_KEY env var so that
-  // the published npm package picks up the runtime-injected key (issue #829).
   describe("localAutomationAxios interceptor", () => {
     it("sets telemetry headers and X-Session-API-Key from the effective local backend apiKey", async () => {
       const interceptor = capturedInterceptors[0];
@@ -636,10 +476,6 @@ describe("AutomationService", () => {
       expect(config.headers.set).toHaveBeenCalledWith(
         "X-OpenHands-Client",
         "agent_canvas",
-      );
-      expect(config.headers.set).toHaveBeenCalledWith(
-        "X-OpenHands-Telemetry-Distinct-Id",
-        "ph-test-distinct-id",
       );
       expect(config.headers.set).toHaveBeenCalledWith(
         "X-Session-API-Key",
@@ -785,25 +621,6 @@ describe("AutomationService", () => {
       expect(body).not.toHaveProperty("name");
       expect(body).not.toHaveProperty("source_automation_id");
     });
-
-    it("routes to callCloudProxy for cloud backends", async () => {
-      mockGetActive.mockReturnValue({ backend: cloudBackend, orgId: "org-1" });
-      mockCallCloudProxy.mockResolvedValue({ id: "cloud-draft" });
-
-      const result = await AutomationService.createServerDraft({
-        endpoint: "/v1/preset/prompt",
-        draft: {} as never,
-      });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          backend: cloudBackend,
-          method: "POST",
-          path: "/api/automation/v1/drafts",
-        }),
-      );
-      expect(result.id).toBe("cloud-draft");
-    });
   });
 
   describe("updateServerDraft", () => {
@@ -875,28 +692,6 @@ describe("AutomationService", () => {
       expect(result.total).toBe(1);
       expect(result.drafts[0].id).toBe("d1");
     });
-
-    it("routes to callCloudProxy for cloud backends", async () => {
-      mockGetActive.mockReturnValue({ backend: cloudBackend, orgId: "org-1" });
-      mockCallCloudProxy.mockResolvedValue({
-        drafts: [],
-        total: 0,
-      });
-
-      const result = await AutomationService.listServerDrafts({
-        limit: 10,
-        offset: 5,
-      });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          backend: cloudBackend,
-          method: "GET",
-          path: "/api/automation/v1/drafts?limit=10&offset=5",
-        }),
-      );
-      expect(result).toEqual({ drafts: [], total: 0 });
-    });
   });
 
   describe("listCustomWebhooks", () => {
@@ -910,22 +705,6 @@ describe("AutomationService", () => {
       expect(mockGet).toHaveBeenCalledWith("/api/automation/v1/webhooks", {
         params: { limit: 50, offset: 25 },
       });
-    });
-
-    it("fetches cloud webhook sources with authenticated proxy headers", async () => {
-      mockGetActive.mockReturnValue({ backend: cloudBackend, orgId: "org-1" });
-      mockCallCloudProxy.mockResolvedValue({ webhooks: [], total: 0 });
-
-      await AutomationService.listCustomWebhooks({ limit: 50, offset: 0 });
-
-      expect(mockCallCloudProxy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          backend: cloudBackend,
-          method: "GET",
-          path: "/api/automation/v1/webhooks?limit=50&offset=0",
-          headers: expectedAutomationTelemetryHeaders,
-        }),
-      );
     });
   });
 

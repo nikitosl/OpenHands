@@ -420,7 +420,7 @@ describe("MCPPage on an OpenHands Enterprise instance", () => {
     name: "OpenHands Enterprise",
     host: "https://ohe.example.com",
     apiKey: "token",
-    kind: "cloud",
+    kind: "local",
   };
 
   function arrangeInstance(featureFlags: Record<string, unknown>) {

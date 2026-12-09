@@ -176,7 +176,7 @@ describe("conversation runtime commands", () => {
   it("pauses a cloud sandbox without constructing a runtime client", async () => {
     prepareRuntimeConversation({ sandbox_id: "sandbox-cloud-7" });
     mocks.getActiveBackend.mockReturnValueOnce({
-      backend: { kind: "cloud" },
+      backend: { kind: "local" },
     });
     mocks.pauseCloudSandbox.mockResolvedValueOnce(undefined);
 
@@ -194,7 +194,7 @@ describe("conversation runtime commands", () => {
   it("rejects a cloud pause when the conversation has no sandbox", async () => {
     prepareRuntimeConversation({ sandbox_id: null });
     mocks.getActiveBackend.mockReturnValueOnce({
-      backend: { kind: "cloud" },
+      backend: { kind: "local" },
     });
 
     await expect(pauseConversation(CONV_ID)).rejects.toThrow(
@@ -278,7 +278,7 @@ describe("conversation runtime commands", () => {
       session_api_key: null,
       sandbox_status: "PAUSED",
     });
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "cloud" } });
+    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
     mocks.resumeCloudSandbox.mockResolvedValueOnce(undefined);
 
     await expect(resumeConversation(CONV_ID)).resolves.toEqual({
@@ -298,7 +298,7 @@ describe("conversation runtime commands", () => {
       sandbox_id: null,
       sandbox_status: "PAUSED",
     });
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "cloud" } });
+    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
 
     await expect(resumeConversation(CONV_ID)).rejects.toThrow(
       `cloud conversation ${CONV_ID} has no sandbox_id`,
@@ -332,7 +332,7 @@ describe("conversation runtime commands", () => {
   });
 
   it("leaves cloud conversations to resolve secrets server-side", async () => {
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "cloud" } });
+    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
 
     await expect(
       updateConversationSecrets(CONV_ID, [{ name: "GITHUB_TOKEN" }]),

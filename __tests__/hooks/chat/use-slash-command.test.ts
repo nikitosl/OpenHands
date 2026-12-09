@@ -5,13 +5,7 @@ import {
   type SlashCommandItem,
   useSlashCommand,
 } from "#/hooks/chat/use-slash-command";
-import { ActiveBackendProvider } from "#/contexts/active-backend-context";
-import {
-  __resetActiveStoreForTests,
-  setActiveSelection,
-  setRegisteredBackends,
-} from "#/api/backend-registry/active-store";
-import type { Backend } from "#/api/backend-registry/types";
+import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import { useFreeModelsStore } from "#/stores/free-models-store";
 
 const mockSkills = vi.hoisted(() => ({
@@ -122,14 +116,6 @@ const fallbackItem: SlashCommandItem = {
   skill: makeSkill("fallback", ["/fallback"]),
 };
 
-const cloudBackend: Backend = {
-  id: "prod",
-  name: "Production",
-  host: "https://app.all-hands.dev",
-  apiKey: "bearer-token",
-  kind: "cloud",
-};
-
 describe("useSlashCommand", () => {
   afterEach(() => {
     useFreeModelsStore.getState().resetFlags();
@@ -144,7 +130,7 @@ describe("useSlashCommand", () => {
     __resetActiveStoreForTests();
   });
 
-  it("excludes /new from the built-in commands on a local backend", () => {
+  it("includes /new in the built-in commands", () => {
     // Arrange — default active backend is the bundled local one.
     mockConversation.data = { conversation_version: "V1" };
     mockSkills.data = [makeSkill("code-search", ["/code-search"])];
@@ -155,27 +141,8 @@ describe("useSlashCommand", () => {
 
     // Assert
     const commands = result.current.filteredItems.map((i) => i.command);
-    expect(commands).not.toContain("/new");
-    expect(commands).toEqual(expect.arrayContaining(["/btw", "/code-search"]));
-  });
-
-  it("includes /new in the built-in commands on a cloud backend", () => {
-    // Arrange
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    mockConversation.data = { conversation_version: "V1" };
-    mockSkills.data = [];
-
-    const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(ActiveBackendProvider, null, children);
-
-    // Act
-    const ref = makeChatInputRef();
-    const { result } = renderHook(() => useSlashCommand(ref), { wrapper });
-
-    // Assert
-    const commands = result.current.filteredItems.map((i) => i.command);
     expect(commands).toContain("/new");
+    expect(commands).toEqual(expect.arrayContaining(["/btw", "/code-search"]));
   });
 
   it("suggests saved LLM profiles after /model on a local backend", () => {
@@ -250,6 +217,7 @@ describe("useSlashCommand", () => {
     const { result, rerender } = renderHook(() => useSlashCommand(ref));
 
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -262,6 +230,7 @@ describe("useSlashCommand", () => {
     rerender();
 
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -299,6 +268,7 @@ describe("useSlashCommand", () => {
     const { result } = renderHook(() => useSlashCommand(ref));
 
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -437,6 +407,7 @@ describe("useSlashCommand", () => {
 
     expect(result.current.isMenuOpen).toBe(false);
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -484,6 +455,7 @@ describe("useSlashCommand", () => {
 
     expect(result.current.isMenuOpen).toBe(false);
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -543,6 +515,7 @@ describe("useSlashCommand", () => {
     expect(result.current.isMenuOpen).toBe(false);
     expect(result.current.selectedIndex).toBe(0);
     expect(result.current.filteredItems.map((item) => item.command)).toEqual([
+      "/new",
       "/btw",
       "/model",
       "/goal",
@@ -724,14 +697,14 @@ describe("useSlashCommand", () => {
     const { result } = renderHook(() => useSlashCommand(ref));
     act(() => result.current.updateSlashMenu());
 
-    for (const expected of [1, 2, 3, 4, 0]) {
+    for (const expected of [1, 2, 3, 4, 5, 0]) {
       const event = makeKeyboardEvent("ArrowDown");
       act(() => expect(result.current.handleSlashKeyDown(event)).toBe(true));
       expect(event.preventDefault).toHaveBeenCalledOnce();
       expect(result.current.selectedIndex).toBe(expected);
     }
 
-    for (const expected of [4, 3]) {
+    for (const expected of [5, 4]) {
       const event = makeKeyboardEvent("ArrowUp");
       act(() => expect(result.current.handleSlashKeyDown(event)).toBe(true));
       expect(event.preventDefault).toHaveBeenCalledOnce();
@@ -740,8 +713,8 @@ describe("useSlashCommand", () => {
   });
 
   it.each([
-    ["Enter", "/btw "],
-    ["Tab", "/btw "],
+    ["Enter", "/new "],
+    ["Tab", "/new "],
   ])("selects the highlighted command with %s", (key, replacement) => {
     const ref = makeChatInputRef();
     setInputText(ref.current, "/");

@@ -168,7 +168,6 @@ export function useConversationDisplayTitleState() {
             ? conversation.title_generation
             : activeTask?.title_generation;
       const optimisticPending =
-        backend.kind === "cloud" &&
         launch &&
         !activeTask &&
         !active &&
@@ -205,7 +204,6 @@ export function useConversationDisplayTitleState() {
       clock,
       launches,
       backend.id,
-      backend.kind,
       orgId,
       taskId,
       task?.data,

@@ -3,7 +3,6 @@ import EventService from "#/api/event-service/event-service.api";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import type { ResolvedActiveBackend } from "#/api/backend-registry/types";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
-import { isRuntimeUnavailableSandboxStatus } from "#/utils/conversation-archive-status";
 import { getUnreadableEventFileReason } from "#/utils/unreadable-event-file-error";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 
@@ -37,8 +36,7 @@ export interface ConversationHistoryPage {
   /**
    * Session-socket resume cursor for the first connect: the last `seq` on
    * disk *before* this page was read, so nothing appended in between is
-   * missed and nothing older than the page is replayed. On Cloud it is one
-   * page-width further back (see `resumeCursor`). `null` when the count
+   * missed and nothing older than the page is replayed. `null` when the count
    * could not be read.
    */
   afterSeq: number | null;
@@ -47,21 +45,11 @@ export interface ConversationHistoryPage {
 /**
  * First-connect `after_seq` from the runtime's event count.
  *
- * Locally the count and the page are the same log, so the socket resumes at
- * the count's tail. On Cloud the page comes from the App API's webhook-fed
- * copy of the log (`EventService.searchEvents`), which can lag the runtime:
- * resuming at the runtime's tail would skip every event the page does not yet
- * hold — the first user message's echo among them (#18717). There the socket
- * replays the newest page-width of the runtime log instead; the event store
- * dedupes what the page already has by id (both logs share event ids). Only
- * a lag of more than a page could still leave a hole; the whole log is not
- * replayed because that would load every older event of a long conversation
- * past pagination and re-run their socket side effects.
+ * The count and the page are the same local log, so the socket resumes at the
+ * count's tail.
  */
-function resumeCursor(count: number, isCloud: boolean): number {
-  const lastSeq = count - 1;
-  if (!isCloud) return lastSeq;
-  return Math.max(-1, lastSeq - INITIAL_HISTORY_PAGE_SIZE);
+function resumeCursor(count: number): number {
+  return count - 1;
 }
 
 /**
@@ -79,11 +67,7 @@ export function conversationHistoryQueryOptions(
   active: Pick<ResolvedActiveBackend, "backend" | "orgId">,
 ) {
   const scope = getConversationHistoryScope(active);
-  const isCloud = active.backend.kind === "cloud";
-  const runtimeUnavailable =
-    isCloud &&
-    (conversation?.sandbox_status === "PAUSED" ||
-      isRuntimeUnavailableSandboxStatus(conversation?.sandbox_status));
+  const runtimeUnavailable = false;
 
   return queryOptions<ConversationHistoryPage>({
     queryKey: [
@@ -95,7 +79,6 @@ export function conversationHistoryQueryOptions(
       conversation?.session_api_key ?? null,
       scope,
       runtimeUnavailable,
-      isCloud,
     ],
     enabled: !!conversationId && !!conversation,
     queryFn: async ({ signal }) => {
@@ -127,7 +110,7 @@ export function conversationHistoryQueryOptions(
           // log at all. Stop here: only this response is sure to carry its
           // reason (through the ingress, a request sent right after a 500
           // comes back as a bare 502).
-          if (!isCloud && getUnreadableEventFileReason(error)) throw error;
+          if (getUnreadableEventFileReason(error)) throw error;
           // Not fatal: without a cursor the socket replays the whole log.
           count = null;
         }
@@ -160,14 +143,12 @@ export function conversationHistoryQueryOptions(
         hasMore:
           !!page.next_page_id || page.items.length >= INITIAL_HISTORY_PAGE_SIZE,
         nextPageId: page.next_page_id ?? null,
-        afterSeq:
-          typeof count === "number" ? resumeCursor(count, isCloud) : null,
+        afterSeq: typeof count === "number" ? resumeCursor(count) : null,
       };
     },
-    // Reuse a just-completed Cloud click preload; later visits refresh the tail.
-    staleTime: isCloud ? HISTORY_NAVIGATION_FRESHNESS_MS : 0,
+    staleTime: 0,
     gcTime: 30 * 60 * 1000,
-    refetchOnMount: isCloud ? true : "always",
+    refetchOnMount: "always",
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     // An unreadable event file fails the same way every time.

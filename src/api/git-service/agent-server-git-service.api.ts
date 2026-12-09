@@ -6,8 +6,6 @@ import type {
   GitChangeDiff,
   GitCommitsPage,
 } from "../open-hands.types";
-import { getActiveBackend } from "../backend-registry/active-store";
-import { callCloudProxy } from "../cloud/proxy";
 import { getAgentServerClientOptions } from "../agent-server-client-options";
 import { isSdkHttpStatusError } from "../agent-server-compatibility";
 
@@ -69,12 +67,6 @@ async function getFromRuntime<T>(
   apiPath: string,
   params: { path: string } & Record<string, string>,
 ): Promise<T> {
-  if (getActiveBackend().backend.kind === "cloud" && !conversationUrl) {
-    throw new Error(
-      "AgentServerGitService.getFromRuntime requires a conversation URL on cloud backends",
-    );
-  }
-
   const response = await new RemoteWorkspace(
     getAgentServerClientOptions({ conversationUrl, sessionApiKey }),
   ).client.get<T>(apiPath, {
@@ -104,31 +96,6 @@ class AgentServerGitService {
     sessionApiKey: string | null | undefined,
     path: string,
   ): Promise<GitChange[]> {
-    const active = getActiveBackend().backend;
-
-    if (active.kind === "cloud" && conversationId) {
-      const params = new URLSearchParams();
-      params.set("path", toAbsoluteRuntimePath(path));
-      const data = await callCloudProxy<AgentServerGitChange[]>({
-        backend: active,
-        method: "GET",
-        path: `/api/v1/app-conversations/${conversationId}/git/changes?${params.toString()}`,
-      });
-      if (!Array.isArray(data)) {
-        throw new Error(
-          "Invalid response from runtime - runtime may be unavailable",
-        );
-      }
-      return data.map((change) => ({
-        status: mapAnyGitStatusToClientStatus(
-          String(change.status) as Parameters<
-            typeof mapAnyGitStatusToClientStatus
-          >[0],
-        ),
-        path: change.path,
-      }));
-    }
-
     // No `ref`: let the server auto-detect the base (origin branch /
     // merge-base), so changes the agent has already committed still show
     // up. `ref: "HEAD"` would go blank after every `git commit` — and the
@@ -238,23 +205,6 @@ class AgentServerGitService {
         modified: commitDiff?.modified ?? "",
         original: commitDiff?.original ?? "",
         ...(commitDiff?.diff ? { diff: commitDiff.diff } : {}),
-      } as GitChangeDiff;
-    }
-
-    const active = getActiveBackend().backend;
-
-    if (active.kind === "cloud" && conversationId) {
-      const params = new URLSearchParams();
-      params.set("path", toAbsoluteRuntimePath(path));
-      const diff = await callCloudProxy<GitChangeDiff & { diff?: string }>({
-        backend: active,
-        method: "GET",
-        path: `/api/v1/app-conversations/${conversationId}/git/diff?${params.toString()}`,
-      });
-      return {
-        modified: diff?.modified ?? "",
-        original: diff?.original ?? "",
-        ...(diff?.diff ? { diff: diff.diff } : {}),
       } as GitChangeDiff;
     }
 

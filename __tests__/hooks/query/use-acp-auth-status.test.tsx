@@ -92,27 +92,6 @@ describe("useAcpAuthStatus", () => {
     expect(result.current.status).toBe("unknown");
   });
 
-  it("does not probe on a cloud backend", async () => {
-    backendMock.current = {
-      backend: { id: "cloud-1", kind: "cloud" },
-      orgId: null,
-    };
-
-    const { result } = renderHook(() => useAcpAuthStatus("claude-code"), {
-      wrapper,
-    });
-
-    await Promise.resolve();
-    expect(result.current.status).toBe("unknown");
-    expect(result.current.isSupported).toBe(false);
-    // The probe is gated off, so it never enters a "checking" state — the
-    // banner consumer (resolveAcpAuthDisplay) can fall straight through to the
-    // credentials-configured signal instead of spinning on a probe that will
-    // never run. This is the behaviour the Docker/cloud banner state relies on.
-    expect(result.current.isChecking).toBe(false);
-    expect(getAuthStatus).not.toHaveBeenCalled();
-  });
-
   it("probes credential-less providers too (e.g. gemini-cli, OAuth login)", async () => {
     // Eligibility is not tied to having API-key fields — the server can detect
     // subscription/OAuth providers like Gemini, so the hook must still probe.

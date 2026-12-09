@@ -1,7 +1,5 @@
 import type { TFunction } from "i18next";
 import {
-  isCloudBackendApiKeyOrNetworkHealthError,
-  isCloudBackendLoggedOutHealthError,
   isInvalidBackendApiKeyHealthError,
   isMissingBackendApiKeyHealthError,
 } from "#/hooks/query/use-backends-health";
@@ -27,12 +25,6 @@ export function getBackendStatusLabel(
   health: BackendStatusLabelHealth | undefined,
 ): string {
   const lastError = health?.lastError ?? null;
-  const isCloud = backend?.kind === "cloud";
-
-  if (isCloud && !backend?.apiKey?.trim()) {
-    return t(I18nKey.BACKEND$STATUS_DISCONNECTED_ADD_API_KEY);
-  }
-
   if (isMissingBackendApiKeyHealthError(lastError)) {
     return t(I18nKey.BACKEND$STATUS_DISCONNECTED_ADD_API_KEY);
   }
@@ -41,21 +33,8 @@ export function getBackendStatusLabel(
     return t(I18nKey.BACKEND$STATUS_DISCONNECTED_CHECK_API_KEY);
   }
 
-  if (isCloudBackendLoggedOutHealthError(lastError)) {
-    return t(I18nKey.BACKEND$LOGGED_OUT);
-  }
-
   if (health?.isConnected === true) {
     return t(I18nKey.ONBOARDING$BACKEND_STATUS_CONNECTED);
-  }
-
-  if (
-    isCloud &&
-    health?.isConnected === false &&
-    (isCloudBackendApiKeyOrNetworkHealthError(lastError) ||
-      isCorsOrNetworkErrorMessage(lastError))
-  ) {
-    return t(I18nKey.BACKEND$STATUS_DISCONNECTED_CHECK_CLOUD_ACCESS);
   }
 
   if (

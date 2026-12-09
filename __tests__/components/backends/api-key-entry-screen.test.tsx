@@ -208,8 +208,6 @@ describe("ApiKeyEntryScreen", () => {
         host: `${window.location.origin}/mars/sessions/test-session`,
         apiKey: "",
         kind: "local",
-        marsSessionId: "test-session",
-        marsConfigId: "test-config",
         connectionRevision: 3,
       };
       const otherBackends: Backend[] = [
@@ -287,7 +285,6 @@ describe("ApiKeyEntryScreen", () => {
       host: `${window.location.origin}/mars/sessions/test-session`,
       apiKey: "",
       kind: "local",
-      marsSessionId: "test-session",
     };
     window.localStorage.setItem(BACKENDS_STORAGE_KEY, JSON.stringify([guest]));
     writeStoredActiveBackend({ backendId: guest.id });
@@ -404,7 +401,6 @@ describe("ApiKeyEntryScreen", () => {
       host: window.location.origin,
       apiKey: "stale-key",
       kind: "local",
-      marsSessionId: "test-session",
     };
 
     const { stored, activeAfter } = await recoverWith(
@@ -413,7 +409,7 @@ describe("ApiKeyEntryScreen", () => {
     );
 
     expect(activeAfter).toMatchObject({ apiKey: "new-key", kind: "local" });
-    expect(activeAfter?.marsSessionId).toBeUndefined();
+    expect(activeAfter?.id).not.toBe(rewritten.id);
     expect(new URL(activeAfter!.host).origin).toBe(window.location.origin);
     expect(stored.find((backend) => backend.id === rewritten.id)).toEqual(
       rewritten,

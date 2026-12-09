@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useActiveAgentKind } from "#/hooks/use-active-agent-profile";
 import { I18nKey } from "#/i18n/declaration";
@@ -31,7 +30,6 @@ export interface AcpModelContext {
  */
 export function useAcpModelContext(): AcpModelContext {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const activeAgentKind = useActiveAgentKind();
 
@@ -43,11 +41,7 @@ export function useAcpModelContext(): AcpModelContext {
     ? AGENT_SETTINGS_PATH
     : LLM_SETTINGS_PATH;
   const destinationLabel = t(
-    isAcpContext
-      ? I18nKey.SETTINGS$NAV_AGENT
-      : backend.kind === "cloud"
-        ? I18nKey.SETTINGS$LLM_SETTINGS
-        : I18nKey.SETTINGS$LLM_PROFILES,
+    isAcpContext ? I18nKey.SETTINGS$NAV_AGENT : I18nKey.SETTINGS$LLM_PROFILES,
   );
 
   return {

@@ -18,7 +18,7 @@ vi.mock("#/hooks/mutation/use-activate-llm-profile", () => ({
 }));
 
 const local = { backend: { id: "b1", kind: "local" }, orgId: null };
-const cloud = { backend: { id: "c1", kind: "cloud" }, orgId: null };
+const cloud = { backend: { id: "c1", kind: "local" }, orgId: null };
 const profile = (name: string, api_key_set = true) => ({
   name,
   model: "m",
@@ -70,15 +70,6 @@ describe("useEnsureActiveProfile", () => {
   it("does nothing when there are no profiles", () => {
     mockUseLlmProfiles.mockReturnValue({
       data: { profiles: [], active_profile: "dangling" },
-    });
-    renderHook(() => useEnsureActiveProfile());
-    expect(mockActivate).not.toHaveBeenCalled();
-  });
-
-  it("does nothing on a cloud backend", () => {
-    mockUseActiveBackend.mockReturnValue(cloud);
-    mockUseLlmProfiles.mockReturnValue({
-      data: { profiles: [profile("a")], active_profile: null },
     });
     renderHook(() => useEnsureActiveProfile());
     expect(mockActivate).not.toHaveBeenCalled();

@@ -21,21 +21,15 @@ export const useConversationHistory = (conversationId?: string) => {
   );
 };
 
-/** Display-only Cloud history; the runtime cursor still comes from the ordered preload. */
+/** Compatibility hook retained for callers; local conversations use runtime history. */
 export const usePersistedConversationHistory = (
   conversationId?: string,
-  enabled = true,
+  _enabled = true,
 ) => {
-  const { data: conversation } = useUserConversation(conversationId ?? null);
   const { backend, orgId } = getActiveBackend();
 
   return useQuery({
     ...persistedHistoryQueryOptions(conversationId ?? "", { backend, orgId }),
-    enabled:
-      enabled &&
-      backend.kind === "cloud" &&
-      !!orgId &&
-      !!conversationId &&
-      !!conversation,
+    enabled: false,
   });
 };

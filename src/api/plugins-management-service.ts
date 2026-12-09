@@ -1,5 +1,4 @@
 import { PluginsClient } from "@openhands/typescript-client/clients";
-import { getActiveBackend } from "./backend-registry/active-store";
 import { getAgentServerClientOptions } from "./agent-server-client-options";
 import type { PluginBundledSkill } from "./plugins-service";
 
@@ -52,10 +51,6 @@ interface PluginsManagementClient {
   ): Promise<{ message: string; plugin: InstalledPluginInfo }>;
 }
 
-function isCloudBackend(): boolean {
-  return getActiveBackend().backend.kind === "cloud";
-}
-
 function getManagementClient(): PluginsManagementClient {
   return new PluginsClient(
     getAgentServerClientOptions(),
@@ -68,17 +63,10 @@ function getManagementClient(): PluginsManagementClient {
  * service (`plugins-service.ts`), exactly as skills separate the marketplace
  * catalog from install actions.
  *
- * Local backend only for now (per Appendix C Q5): installed plugins live on the
- * local agent-server's `~/.openhands/plugins/installed/`. A cloud backend has no
- * per-user installed store yet, so reads return an empty list and mutating
- * actions throw (the UI also disables them on cloud).
+ * Installed plugins live on the local agent-server's plugin store.
  */
 class PluginsManagementService {
   static async listInstalledPlugins(): Promise<InstalledPluginInfo[]> {
-    if (isCloudBackend()) {
-      return [];
-    }
-
     try {
       const response = await getManagementClient().listInstalledPlugins();
       return response.plugins ?? [];
@@ -92,11 +80,6 @@ class PluginsManagementService {
   static async installPlugin(
     request: InstallPluginRequest,
   ): Promise<InstalledPluginInfo> {
-    if (isCloudBackend()) {
-      throw new Error(
-        "Installing plugins is only available on a local backend.",
-      );
-    }
     return getManagementClient().installPlugin(request);
   }
 
@@ -104,31 +87,16 @@ class PluginsManagementService {
     name: string,
     enabled: boolean,
   ): Promise<{ name: string; enabled: boolean }> {
-    if (isCloudBackend()) {
-      throw new Error(
-        "Enabling and disabling plugins is only available on a local backend.",
-      );
-    }
     return getManagementClient().setPluginEnabled(name, enabled);
   }
 
   static async uninstallPlugin(name: string): Promise<{ message: string }> {
-    if (isCloudBackend()) {
-      throw new Error(
-        "Uninstalling plugins is only available on a local backend.",
-      );
-    }
     return getManagementClient().uninstallPlugin(name);
   }
 
   static async refreshPlugin(
     name: string,
   ): Promise<{ message: string; plugin: InstalledPluginInfo }> {
-    if (isCloudBackend()) {
-      throw new Error(
-        "Refreshing plugins is only available on a local backend.",
-      );
-    }
     return getManagementClient().refreshPlugin(name);
   }
 }

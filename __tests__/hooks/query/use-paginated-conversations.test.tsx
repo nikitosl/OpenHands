@@ -107,7 +107,7 @@ describe("usePaginatedConversations — interval polling", () => {
 
   it("does not search Cloud conversations before an org is selected", async () => {
     useActiveBackendMock.mockReturnValue({
-      backend: { id: "cloud-backend", kind: "cloud" },
+      backend: { id: "cloud-backend", kind: "local" },
       orgId: null,
     });
 

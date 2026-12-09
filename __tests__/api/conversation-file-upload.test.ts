@@ -40,7 +40,7 @@ const cloudBackend: Backend = {
   name: "Cloud",
   host: "https://app.all-hands.dev",
   apiKey: "cloud-token",
-  kind: "cloud",
+  kind: "local",
 };
 
 function makeFile(name: string) {

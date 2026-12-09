@@ -18,7 +18,7 @@ vi.mock("#/api/settings-service/settings-service.api", () => ({
 
 const snapshots = {
   local: { active: { backend: { id: "local", kind: "local" }, orgId: null } },
-  cloud: { active: { backend: { id: "cloud", kind: "cloud" }, orgId: null } },
+  cloud: { active: { backend: { id: "cloud", kind: "local" }, orgId: null } },
 };
 let backend: keyof typeof snapshots = "local";
 vi.mock("#/api/backend-registry/active-store", () => ({

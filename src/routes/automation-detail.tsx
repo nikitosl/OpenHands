@@ -21,7 +21,6 @@ import {
   useServiceAccounts,
 } from "#/hooks/query/use-service-accounts";
 import { useAutomationHealth } from "#/hooks/query/use-automation-health";
-import { useCloudOrgMember } from "#/hooks/query/use-cloud-org-member";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useNavigation } from "#/context/navigation-context";
 import { factoryPath, withFactoryContext } from "#/constants/factories";
@@ -62,7 +61,7 @@ import type {
   AutomationExportFile,
   ChangeRunAsRequest,
 } from "#/types/automation";
-import { isDraftAutomation, isKeepAliveForced } from "#/utils/automation-state";
+import { isDraftAutomation } from "#/utils/automation-state";
 import { getAutomationTemplateOverview } from "#/utils/automation-catalog";
 import { buildAutomationFlowDiagram } from "#/utils/automation-flow-diagram";
 import {
@@ -175,10 +174,6 @@ export default function AutomationDetail() {
   // service account (not an org member, so it has no member lookup).
   // Disabled until the automation has loaded, and on non-cloud backends.
   const runsAsService = automation?.run_as_kind === "service";
-  const personId = runsAsService
-    ? automation?.created_by_user_id
-    : automation?.user_id;
-  const personQuery = useCloudOrgMember(personId);
 
   const is404 = isError && getErrorStatus(error) === 404;
 
@@ -338,25 +333,14 @@ export default function AutomationDetail() {
   // show the person's email once resolved, fall back to the raw user id when
   // the lookup fails (they left the org, or an app-server without
   // GET /members/{user_id}), nothing while loading.
-  let person: string | null = null;
-  if (active.backend.kind === "cloud" && personId) {
-    person = personQuery.data?.email ?? (personQuery.isError ? personId : null);
-  }
+  const person: string | null = null;
   const isDraft = isDraftAutomation(automation);
   // Without its own description, an automation shows what the template it
   // was created from says about it.
   const templateOverview = automation.description
     ? null
     : getAutomationTemplateOverview(automation);
-  // `keep_alive` only matters on cloud, where each run gets its own sandbox.
-  // An automation service that does not return it would reject it in a PATCH.
-  // Changing it is an edit, so it follows canEdit.
-  const canToggleKeepAlive =
-    active.backend.kind === "cloud" &&
-    canEdit &&
-    !isDraft &&
-    automation.keep_alive !== undefined &&
-    !isKeepAliveForced(automation);
+  const canToggleKeepAlive = false;
   // An automation that runs as a service account shows the account's name
   // from the enterprise service account list (managers only). A manager falls
   // back to the raw id when the list is unavailable. A member sees a generic

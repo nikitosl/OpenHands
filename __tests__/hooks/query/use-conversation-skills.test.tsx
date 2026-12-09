@@ -29,7 +29,7 @@ const cloudBackend: Backend = {
   name: "Production",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 const CONVERSATION_ID = "conv-1";
@@ -121,48 +121,6 @@ afterEach(() => {
 });
 
 describe("useConversationSkills", () => {
-  it("lists the conversation's own skills on a cloud backend once its sandbox runs", async () => {
-    // Arrange
-    setActiveSelection({ backendId: cloudBackend.id, orgId: "org-a" });
-    const { wrapper } = makeWrapper(CONVERSATION_ID);
-
-    // Act
-    const { result } = renderHook(() => useConversationSkills(), { wrapper });
-
-    // Assert
-    await waitFor(() =>
-      expect(result.current.data).toEqual([makeSkill("release-notes")]),
-    );
-    expect(SkillsService.getConversationSkills).toHaveBeenCalledWith(
-      CONVERSATION_ID,
-    );
-    expect(SkillsService.getSkills).not.toHaveBeenCalled();
-  });
-
-  it("does not request skills for a cloud conversation whose sandbox is not running yet", async () => {
-    // Arrange
-    setActiveSelection({ backendId: cloudBackend.id, orgId: "org-a" });
-    vi.mocked(
-      AgentServerConversationService.batchGetAppConversations,
-    ).mockResolvedValue([makeConversation({ sandbox_status: "STARTING" })]);
-    const { wrapper, queryClient } = makeWrapper(CONVERSATION_ID);
-
-    // Act
-    const { result } = renderHook(() => useConversationSkills(), { wrapper });
-
-    // Assert — even once the conversation itself has loaded.
-    await waitFor(() => {
-      const [entry] = queryClient.getQueriesData<AppConversation | null>({
-        queryKey: ["user", "conversation"],
-      });
-      expect(entry?.[1]?.sandbox_status).toBe("STARTING");
-    });
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(result.current.data).toBeUndefined();
-    expect(SkillsService.getConversationSkills).not.toHaveBeenCalled();
-    expect(SkillsService.getSkills).not.toHaveBeenCalled();
-  });
-
   it("keeps the workspace-scoped catalog on a local backend", async () => {
     // Arrange
     setActiveSelection({ backendId: localBackend.id });
@@ -178,22 +136,6 @@ describe("useConversationSkills", () => {
     await waitFor(() =>
       expect(result.current.data).toEqual([makeSkill("catalog-only")]),
     );
-    expect(SkillsService.getConversationSkills).not.toHaveBeenCalled();
-  });
-
-  it("falls back to the global catalog on a cloud backend without a conversation route", async () => {
-    // Arrange
-    setActiveSelection({ backendId: cloudBackend.id, orgId: "org-a" });
-    const { wrapper } = makeWrapper(null);
-
-    // Act
-    const { result } = renderHook(() => useConversationSkills(), { wrapper });
-
-    // Assert
-    await waitFor(() =>
-      expect(result.current.data).toEqual([makeSkill("catalog-only")]),
-    );
-    expect(SkillsService.getSkills).toHaveBeenCalledWith(undefined);
     expect(SkillsService.getConversationSkills).not.toHaveBeenCalled();
   });
 });

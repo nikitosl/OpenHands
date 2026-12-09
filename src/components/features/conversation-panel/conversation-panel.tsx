@@ -1,26 +1,19 @@
 import { formatTimeDelta } from "#/utils/format-time-delta";
 import { usePrefetchUserConversation } from "#/hooks/query/use-user-conversation";
 import { useConversationDisplayTitleState } from "#/hooks/use-conversation-display-title";
-import { usePendingTaskAttachmentsStore } from "#/stores/pending-task-attachments-store";
-import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
 import React from "react";
-import { Link2, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
 import { useActiveBackend } from "#/contexts/active-backend-context";
-import { useAutomationPermissions } from "#/hooks/use-automation-permissions";
-import { useSharedConversationDiscovery } from "#/hooks/query/use-shared-conversation-discovery";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
 import { usePaginatedConversations } from "#/hooks/query/use-paginated-conversations";
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
 import { useResolvedWorkspaces } from "#/hooks/query/use-resolved-workspaces";
-import { useStartTasks } from "#/hooks/query/use-start-tasks";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useUnifiedPauseConversation } from "#/hooks/mutation/use-unified-stop-conversation";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
 import { ConfirmStopModal } from "./confirm-stop-modal";
-import { NavigationLink } from "#/components/shared/navigation-link";
 import { ExitConversationModal } from "./exit-conversation-modal";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import {
@@ -39,10 +32,7 @@ import {
 import { isExecutionActive } from "#/utils/status";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation";
-import { ConversationCard } from "./conversation-card/conversation-card";
-import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { ConversationPanelRow } from "./conversation-panel-row";
-import { StartTaskCard } from "./start-task-card/start-task-card";
 import { ConversationCardSkeleton } from "./conversation-card/conversation-card-skeleton";
 import { CompactConversationRow } from "./compact-conversation-row";
 import { BrokenConversationRow } from "./broken-conversation-row";
@@ -53,8 +43,6 @@ import { ConversationActiveTagFilters } from "./conversation-active-tag-filters"
 import { ConversationPanelNewThreadPicker } from "./conversation-panel-new-thread-picker";
 import { ConversationGroupFolderList } from "./conversation-group-folder-list";
 import { ConversationPanelPinnedSection } from "./conversation-panel-pinned-section";
-import { SharedConversationList } from "./shared-conversation-list";
-import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { ConversationSubConversationGroup } from "./conversation-sub-conversation-group";
 import {
   applyAutomationConversationFilter,
@@ -112,22 +100,6 @@ export function ConversationPanel({
   const { t } = useTranslation("openhands");
   const { conversationId: currentConversationId, navigate } = useNavigation();
   const { backend: activeBackend, orgId } = useActiveBackend();
-  const { userId } = useAutomationPermissions();
-  const isSharedConversationDiscoveryEnabled = useSharedConversationDiscovery();
-  // Members share conversations with a cloud team workspace only: a personal
-  // one's org id is the user id, and it has no other members to list for.
-  // An Org Admin can also hide the list from the org's members.
-  const canShowSharedList =
-    !compact &&
-    activeBackend.kind === "cloud" &&
-    !!orgId &&
-    !!userId &&
-    orgId !== userId &&
-    isSharedConversationDiscoveryEnabled;
-  const [listScope, setListScope] = React.useState<"private" | "shared">(
-    "private",
-  );
-  const showSharedList = canShowSharedList && listScope === "shared";
   const backendScopedPath = useBackendScopedPath();
   const prefetchConversation = usePrefetchUserConversation();
   // Click-outside is only relevant in the legacy drawer mode where an
@@ -367,10 +339,6 @@ export function ConversationPanel({
   } = usePaginatedConversations();
   const { workspaces: knownWorkspaces } = useResolvedWorkspaces();
 
-  const pendingLaunches = useConversationLaunchStore((state) => state.launches);
-  const pendingAttachments = usePendingTaskAttachmentsStore(
-    (state) => state.byTaskId,
-  );
   // The hovercard names the launched agent profile: one cached list lookup
   // (shared with the chat input), never a fetch per hover.
   const { data: agentProfilesData } = useAgentProfiles();
@@ -394,16 +362,6 @@ export function ConversationPanel({
     return uniqueById(all);
   }, [data]);
 
-  const listedConversationIds = React.useMemo(
-    () => allLoadedConversations.map((conversation) => conversation.id),
-    [allLoadedConversations],
-  );
-  // Fetch in-progress start tasks
-  const {
-    data: startTasks,
-    unresolvedTaskIds = [],
-    failedTaskIds = [],
-  } = useStartTasks(10, listedConversationIds);
   const getTitle = useConversationDisplayTitleState();
 
   // Grouped pagination is folder-oriented. Record the first backend page for
@@ -1085,27 +1043,6 @@ export function ConversationPanel({
     [createConversation, isCreatingConversationFlow, navigate],
   );
 
-  // Mirrors the `/new` command: the new conversation reuses the row's sandbox
-  // and nothing else. No parent id, so it shows up in this list; no
-  // repository, so the backend doesn't touch the shared working tree's branch.
-  const handleNewConversationInSandbox = React.useCallback(
-    (sandboxId: string) => {
-      if (isCreatingConversationRef.current) return;
-      createConversation(
-        {
-          sandboxId,
-          entryPoint: "sidebar_new_conversation_in_sandbox",
-        },
-        {
-          onSuccess: (data) => {
-            navigate(`/conversations/${data.conversation_id}`);
-          },
-        },
-      );
-    },
-    [createConversation, navigate],
-  );
-
   const handleDeleteProject = React.useCallback(
     (conversationId: string, title: string) => {
       setConfirmDeleteModalVisible(true);
@@ -1458,7 +1395,6 @@ export function ConversationPanel({
           handleArchiveProject={handleArchiveProject}
           handleUnarchiveProject={handleUnarchiveProject}
           handleStopConversation={handleStopConversation}
-          handleNewConversationInSandbox={handleNewConversationInSandbox}
           handleEditTags={handleEditTags}
           handleConversationTitleChange={handleConversationTitleChange}
           handleTogglePin={handleTogglePin}
@@ -1481,7 +1417,6 @@ export function ConversationPanel({
       handleConversationTitleChange,
       handleDeleteProject,
       handleEditTags,
-      handleNewConversationInSandbox,
       handleStopConversation,
       handleTogglePin,
       handleUnarchiveProject,
@@ -1518,7 +1453,6 @@ export function ConversationPanel({
     !compact &&
     listIsEffectivelyEmpty &&
     !showPinnedSection &&
-    !startTasks?.length &&
     !hasVisibleGroups;
 
   // The Conversations header doubles as a bulk control for the grouped view:
@@ -1568,7 +1502,7 @@ export function ConversationPanel({
             data-testid="older-conversations-summary"
             className="flex min-w-0 flex-nowrap items-center gap-x-2 py-2 pl-4 pr-2.5 text-muted"
           >
-            {hasVisibleGroups && !showSharedList ? (
+            {hasVisibleGroups ? (
               <button
                 type="button"
                 data-testid="conversations-header-toggle"
@@ -1591,50 +1525,24 @@ export function ConversationPanel({
               <ConversationPanelNewThreadPicker
                 backendKind={activeBackend.kind}
               />
-              {/* Its filters and "Delete all" act on the private list only. */}
-              {!showSharedList && (
-                <ConversationLayoutsMenu
-                  menuOpen={filterMenuOpen}
-                  setMenuOpen={setFilterMenuOpen}
-                  menuRef={filterMenuRef}
-                  backendKind={activeBackend.kind}
-                  tagFacets={tagFacets}
-                  automationNameFacets={automationNameFacets}
-                  totalConversationsCount={allLoadedConversations.length}
-                  onRequestDeleteAll={handleRequestDeleteAll}
-                />
-              )}
-            </div>
-          </div>
-          {canShowSharedList && (
-            <div className="pb-2 pl-4 pr-2.5">
-              <SegmentedToggle
-                value={listScope}
-                options={[
-                  {
-                    value: "private",
-                    label: t(I18nKey.CONVERSATION_PANEL$PRIVATE),
-                    icon: <Lock className="size-3" aria-hidden />,
-                  },
-                  {
-                    value: "shared",
-                    label: t(I18nKey.CONVERSATION_PANEL$SHARED),
-                    icon: <Link2 className="size-3" aria-hidden />,
-                  },
-                ]}
-                onChange={setListScope}
-                ariaLabel={t(I18nKey.SIDEBAR$CONVERSATIONS)}
-                testId="conversation-list-scope"
-                equalWidth
+              <ConversationLayoutsMenu
+                menuOpen={filterMenuOpen}
+                setMenuOpen={setFilterMenuOpen}
+                menuRef={filterMenuRef}
+                backendKind={activeBackend.kind}
+                tagFacets={tagFacets}
+                automationNameFacets={automationNameFacets}
+                totalConversationsCount={allLoadedConversations.length}
+                onRequestDeleteAll={handleRequestDeleteAll}
               />
             </div>
-          )}
+          </div>
         </div>
       )}
 
       {/* Sits above the list, not inside the scroll container: a filter that
           scrolls out of view is a filter the user can't see. */}
-      {!compact && !showSharedList && (
+      {!compact && (
         <ConversationActiveTagFilters
           selectedFacets={selectedTagFacets}
           onToggleFacet={toggleTagFacet}
@@ -1644,10 +1552,6 @@ export function ConversationPanel({
         />
       )}
 
-      {showSharedList && <SharedConversationList onClose={onClose} />}
-
-      {/* Hidden, not unmounted, while the shared list shows, so the private
-          list keeps its scroll position and loaded pages. */}
       <div
         ref={scrollContainerRef}
         data-testid="conversation-panel-list-scroll"
@@ -1657,7 +1561,6 @@ export function ConversationPanel({
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar-always",
           !compact && "conversation-panel-list-scroll",
-          showSharedList && "hidden",
         )}
       >
         {showInitialSkeleton && <ConversationCardSkeleton compact={compact} />}
@@ -1693,120 +1596,6 @@ export function ConversationPanel({
             }
           />
         ) : null}
-
-        {!compact &&
-          Object.values(pendingLaunches)
-            .filter(
-              (launch) =>
-                (!launch.targetId ||
-                  (launch.targetId.startsWith("task-") &&
-                    unresolvedTaskIds.includes(launch.targetId.slice(5)) &&
-                    !pendingAttachments[launch.targetId.slice(5)]?.error &&
-                    !pendingAttachments[launch.targetId.slice(5)]
-                      ?.readError)) &&
-                launch.backendId === activeBackend.id &&
-                launch.orgId === orgId,
-            )
-            .map((launch) => (
-              <NavigationLink
-                key={launch.id}
-                to={backendScopedPath(`/conversations/${launch.id}`)}
-                onClick={onClose}
-                className="block"
-              >
-                <ConversationCard
-                  title={getTitle(launch.id).title}
-                  titlePending={getTitle(launch.id).pending}
-                  isStarting
-                  selectedRepository={null}
-                  lastUpdatedAt=""
-                  showRepositoryMetadata={false}
-                  isActive={
-                    currentConversationId === launch.id ||
-                    currentConversationId === launch.targetId
-                  }
-                  executionStatus={
-                    launch.error ||
-                    (launch.targetId?.startsWith("task-") &&
-                      failedTaskIds.includes(launch.targetId.slice(5)))
-                      ? ExecutionStatus.ERROR
-                      : null
-                  }
-                />
-              </NavigationLink>
-            ))}
-
-        {!compact &&
-          Object.entries(pendingAttachments)
-            .filter(
-              ([, pending]) =>
-                (pending.error || pending.readError) &&
-                pending.backendId === activeBackend.id &&
-                pending.orgId === orgId,
-            )
-            .map(([taskId, pending]) => (
-              <NavigationLink
-                key={taskId}
-                to={backendScopedPath(
-                  `/conversations/${pending.error && pending.conversationId ? pending.conversationId : `task-${taskId}`}`,
-                )}
-                onClick={onClose}
-                className="block"
-              >
-                <ConversationCard
-                  title={pending.content || t(I18nKey.CONVERSATION$UNTITLED)}
-                  selectedRepository={null}
-                  lastUpdatedAt=""
-                  showRepositoryMetadata={false}
-                  isActive={
-                    currentConversationId === `task-${taskId}` ||
-                    currentConversationId === pending.conversationId
-                  }
-                  executionStatus={ExecutionStatus.ERROR}
-                />
-              </NavigationLink>
-            ))}
-
-        {/* Keep pending conversations available while their sandboxes start. */}
-        {!compact &&
-          startTasks
-            ?.filter(
-              (task) =>
-                !pendingAttachments[task.id]?.error &&
-                !pendingAttachments[task.id]?.readError,
-            )
-            .map((task) => (
-              <NavigationLink
-                key={task.id}
-                to={backendScopedPath(`/conversations/task-${task.id}`)}
-                onClick={onClose}
-                className="block"
-              >
-                <StartTaskCard
-                  task={task}
-                  title={getTitle(`task-${task.id}`, task.request.title).title}
-                  titlePending={
-                    getTitle(`task-${task.id}`, task.request.title).pending
-                  }
-                  initialMessage={
-                    pendingAttachments[task.id]?.content ||
-                    Object.values(pendingLaunches).find(
-                      (launch) => launch.targetId === `task-${task.id}`,
-                    )?.message
-                  }
-                  isActive={
-                    currentConversationId === task.app_conversation_id ||
-                    currentConversationId === `task-${task.id}` ||
-                    Object.values(pendingLaunches).some(
-                      (launch) =>
-                        launch.id === currentConversationId &&
-                        launch.targetId === `task-${task.id}`,
-                    )
-                  }
-                  showRepositoryMetadata={showRepoBranchMetadata}
-                />
-              </NavigationLink>
-            ))}
 
         {!showInitialSkeleton && compact
           ? compactVisibleConversations.map((conversation) =>

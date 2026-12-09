@@ -19,7 +19,7 @@ const uninstallPlugin = vi.fn();
 const refreshPlugin = vi.fn();
 const close = vi.fn();
 
-function useBackend(kind: "local" | "cloud"): void {
+function useBackend(kind: "local"): void {
   const backend: Backend = {
     id: kind,
     name: kind,
@@ -71,15 +71,6 @@ describe("PluginsManagementService", () => {
 
     expect(result).toEqual([installedPlugin]);
     expect(listInstalledPlugins).toHaveBeenCalledTimes(1);
-  });
-
-  it("returns an empty installed list on a cloud backend without calling the client", async () => {
-    useBackend("cloud");
-
-    const result = await PluginsManagementService.listInstalledPlugins();
-
-    expect(result).toEqual([]);
-    expect(PluginsClient).not.toHaveBeenCalled();
   });
 
   it("returns an empty installed list when the local request fails", async () => {

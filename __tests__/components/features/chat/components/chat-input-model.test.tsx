@@ -612,7 +612,7 @@ describe("ChatInputModel", () => {
   });
 
   it("offers selectable rows on a cloud backend for ACP conversations (mid-conversation model switching is supported)", () => {
-    useActiveBackendMock.mockReturnValue({ backend: { kind: "cloud" } });
+    useActiveBackendMock.mockReturnValue({ backend: { kind: "local" } });
     sessionModelsMock.mockReturnValue(CLAUDE_MODELS);
     useActiveConversationMock.mockReturnValue({
       data: {
