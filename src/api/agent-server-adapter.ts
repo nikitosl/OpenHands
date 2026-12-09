@@ -1,11 +1,7 @@
 import i18n, { OPENHANDS_I18N_NAMESPACE } from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import { hasPluginParameters } from "#/utils/plugin-parameters";
-import {
-  HOOK_EVENT_FIELDS,
-  HookType,
-  HttpError,
-} from "@openhands/typescript-client";
+import { HOOK_EVENT_FIELDS, HookType } from "@openhands/typescript-client";
 import type {
   ACPEffortOption,
   ACPModelInfo,
@@ -55,19 +51,13 @@ import {
 import {
   buildSkillEnablementFilter,
   findInvokedCatalogSkill,
-  profileSkillEnablement,
   toSkillEnablement,
   type SkillEnablement,
 } from "#/utils/skill-enablement";
-import type { StoredOpenHandsProfile } from "./agent-profiles-service/profile-behavior";
 import SettingsService from "./settings-service/settings-service.api";
 import { getStoredConversationMetadata } from "./conversation-metadata-store";
 import LLMSubscriptionService from "./llm-subscription-service";
-import {
-  LLM_AUTH_TYPE_SUBSCRIPTION,
-  OPENAI_SUBSCRIPTION_VENDOR,
-  isSubscriptionLlmConfig,
-} from "#/constants/llm-subscription";
+import { isSubscriptionLlmConfig } from "#/constants/llm-subscription";
 import {
   CANVAS_UI_CLIENT_TOOL,
   CANVAS_UI_CLIENT_TOOL_NAME,
@@ -89,8 +79,6 @@ import {
   LOCAL_PLANNER_PARENT_TAG_KEY,
   PLAN_STRUCTURE_TEXT,
   PLANNING_AGENT_INSTRUCTION,
-  PLANNING_FILE_EDITOR_TOOL_NAME,
-  PLANNING_SYSTEM_PROMPT_FILENAME,
 } from "#/utils/plan-file";
 
 export interface DirectConversationInfo {
@@ -799,53 +787,6 @@ function toRecord(value: unknown): SettingsRecord {
   return structuredClone(value as SettingsRecord);
 }
 
-function normalizeSecretString(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function buildNormalizedLlmSettings(value: unknown): SettingsRecord {
-  const llm = toRecord(value);
-
-  llm.model =
-    typeof llm.model === "string" && llm.model.trim().length > 0
-      ? llm.model
-      : DEFAULT_SETTINGS.llm_model;
-
-  const apiKey = normalizeSecretString(llm.api_key);
-  if (apiKey) {
-    llm.api_key = apiKey;
-  } else {
-    delete llm.api_key;
-  }
-
-  const baseUrl = normalizeSecretString(llm.base_url);
-  if (baseUrl) {
-    llm.base_url = baseUrl;
-  } else {
-    delete llm.base_url;
-  }
-
-  if (isSubscriptionLlmConfig(llm)) {
-    llm.auth_type = LLM_AUTH_TYPE_SUBSCRIPTION;
-    llm.subscription_vendor = OPENAI_SUBSCRIPTION_VENDOR;
-    delete llm.api_key;
-  } else {
-    delete llm.auth_type;
-    delete llm.subscription_vendor;
-  }
-
-  return llm;
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function getConversationConfirmationPolicy(
   conversationSettings: SettingsRecord,
 ) {
@@ -994,56 +935,6 @@ function buildBundledSkills(): BundledSkill[] {
   });
 }
 
-function buildAgentContext(
-  agentSettings: SettingsRecord,
-  enablement: SkillEnablement = {},
-): SettingsRecord {
-  const existingContext = toRecord(agentSettings.agent_context);
-
-  // Merge bundled public skills with any skills already present in the
-  // agent context (e.g. user-defined skills set via the settings API).
-  const existingSkills = Array.isArray(existingContext.skills)
-    ? (existingContext.skills as SettingsRecord[])
-    : [];
-  const disabledSkills = enablement.disabledSkills ?? [];
-  const disabledSkillNames = new Set(disabledSkills);
-  const isSkillEnabled = buildSkillEnablementFilter(enablement);
-
-  // The bundled catalog is allow-listed, not deny-listed: it is a build-time
-  // snapshot of ~60 skills, so a deny-list puts every future addition into
-  // every system prompt (OpenHands#16302). Skills the agent context already
-  // carries are user-authored and stay opt-out.
-  const mergedSkills = [
-    ...existingSkills.filter(
-      (skill) =>
-        typeof skill.name !== "string" || !disabledSkillNames.has(skill.name),
-    ),
-    ...buildBundledSkills().filter((skill) => isSkillEnabled(skill.name)),
-  ];
-
-  return {
-    ...existingContext,
-    // Public skills are bundled at build time from the @openhands/extensions
-    // npm package and passed directly in agent_context.skills. Setting
-    // load_public_skills to false tells the agent-server SDK to skip its own
-    // extensions-repo clone — the frontend is the sole source of public
-    // skills now.
-    //
-    // Migration: the former VITE_LOAD_PUBLIC_SKILLS env var was removed
-    // because bundled skills have no clone latency. Users who previously set
-    // VITE_LOAD_PUBLIC_SKILLS=false to avoid clone delays no longer need it.
-    skills: mergedSkills,
-    load_public_skills: false,
-    load_user_skills: true,
-    load_project_skills: true,
-    // The backend also auto-loads user/project skills; the deny-list must
-    // travel with the context so those skills are excluded from the system
-    // prompt too. The allow-list has no counterpart to send: the backend
-    // loads no catalog skills of its own (`load_public_skills` is false).
-    disabled_skills: disabledSkills,
-  };
-}
-
 function buildConfiguredConversationSettings(options: {
   settings: Settings;
   query?: string;
@@ -1137,6 +1028,7 @@ type ProfileStartConversationPayload = StartConversationPayloadBase & {
   agent_launch_additions?: {
     // Appended to the profile-resolved agent's system-message suffix.
     system_message_suffix_append?: string;
+    acp_session_mode?: "plan";
     // Runs the profile with this LLM profile instead of its own.
     llm_profile_ref?: string;
     // Merged into the profile-resolved agent's skills by name.
@@ -1144,15 +1036,6 @@ type ProfileStartConversationPayload = StartConversationPayloadBase & {
   };
   agent?: never;
   agent_settings?: never;
-};
-
-// The local planner bypasses agent assembly entirely and sends a raw agent
-// spec, so neither of the two managed agent sources applies.
-type RawAgentStartConversationPayload = StartConversationPayloadBase & {
-  agent: SettingsRecord;
-  agent_settings?: never;
-  agent_profile_id?: never;
-  parent_conversation_id?: string;
 };
 
 export interface StartConversationOptions {
@@ -1402,80 +1285,27 @@ export function buildStartConversationRequest(
 }
 
 export function buildStartPlanningConversationRequest(options: {
-  encryptedAgentSettings: Record<string, SettingsValue>;
+  agentProfileId: string;
   workingDir: string;
   parentConversationId: string;
   initialMessage?: string;
-  secretsEncrypted?: boolean;
-  customSecrets?: CustomSecretInput[];
-  /** Mirrors the parent's configured `conversation_settings.max_iterations` — see DEFAULT_MAX_ITERATIONS. */
   maxIterations?: number;
-  /** The skills the parent's agent profile selects. */
-  skillEnablement?: SkillEnablement;
-  /** Mirrors the main conversation's workspace selection — see buildConfiguredConversationSettings. */
   executionRuntime?: AgentServerInfo["execution_runtime"];
-}): RawAgentStartConversationPayload {
-  const agentSettings = toRecord(options.encryptedAgentSettings);
-  const llm = buildNormalizedLlmSettings(agentSettings.llm);
-  // Stream assistant tokens, matching the code agent (see
-  // buildConfiguredOpenHandsAgentSettings) — otherwise the agent-server never
-  // emits StreamingDeltaEvents for the planner and its replies would appear
-  // all at once instead of token-by-token.
-  llm.stream = true;
-
-  const planPath = buildPlanPath(options.workingDir);
-
-  // Put the planner's directive + boundaries in the system prompt (matching the
-  // OpenHands app-server's PLANNING_AGENT_INSTRUCTION), preserving any saved
-  // suffix.
-  const agentContext = buildAgentContext(
-    agentSettings,
-    options.skillEnablement,
-  );
-  const existingSuffix = agentContext.system_message_suffix;
-  agentContext.system_message_suffix =
-    typeof existingSuffix === "string"
-      ? `${PLANNING_AGENT_INSTRUCTION}\n\n${existingSuffix}`
-      : PLANNING_AGENT_INSTRUCTION;
-
-  // Idle planner: "Create a Plan" only switches to plan mode and provisions
-  // this conversation; the user sends the first message themselves, so nothing
-  // is injected into the chat. An explicit initialMessage is still honored.
+}): ProfileStartConversationPayload {
+  const workingDir =
+    options.executionRuntime === "docker"
+      ? DOCKER_EXECUTION_WORKING_DIR
+      : options.workingDir;
   const initialMessage = buildInitialMessage(options.initialMessage);
-
-  const payload: RawAgentStartConversationPayload = {
-    agent: {
-      kind: "Agent",
-      llm,
-      tools: [
-        { name: "glob", params: {} },
-        { name: "grep", params: {} },
-        {
-          name: PLANNING_FILE_EDITOR_TOOL_NAME,
-          params: { plan_path: planPath },
-        },
-      ],
-      system_prompt_filename: PLANNING_SYSTEM_PROMPT_FILENAME,
-      system_prompt_kwargs: { plan_structure: PLAN_STRUCTURE_TEXT },
-      // agent_context (skills + project context) is intentionally included so
-      // the planner shares the code agent's project context. This goes beyond
-      // the bare SDK `get_planning_agent()` preset (which sets no context); it
-      // mirrors how the frontend builds every agent, so the local planner is
-      // not context-starved relative to the code agent.
-      agent_context: agentContext,
-      // Mirror the SDK planning preset's condenser (openhands-tools preset
-      // `get_planning_condenser`): a larger rolling window and more pinned
-      // initial context than the default, with its own usage_id so its
-      // summarization LLM calls are attributed separately. The planning
-      // conversation is sent as a raw agent spec (it bypasses the agent-server's
-      // default agent assembly), so without this it would never condense —
-      // diverging from the canonical planning agent on long sessions.
-      condenser: {
-        kind: "LLMSummarizingCondenser",
-        llm: { ...llm, usage_id: "planning_condenser" },
-        max_size: 100,
-        keep_first: 6,
-      },
+  return {
+    agent_profile_id: options.agentProfileId,
+    agent_launch_additions: {
+      acp_session_mode: "plan",
+      system_message_suffix_append: [
+        PLANNING_AGENT_INSTRUCTION,
+        buildPlanPath(workingDir),
+        PLAN_STRUCTURE_TEXT,
+      ].join("\n\n"),
     },
     workspace:
       options.executionRuntime === "docker"
@@ -1511,180 +1341,38 @@ export function buildStartPlanningConversationRequest(options: {
     tags: { [LOCAL_PLANNER_PARENT_TAG_KEY]: options.parentConversationId },
     ...(initialMessage ? { initial_message: initialMessage } : {}),
   };
-
-  if (options.secretsEncrypted) {
-    payload.secrets_encrypted = true;
-  }
-
-  const secrets = buildCustomSecrets(options.customSecrets);
-  if (secrets) {
-    payload.secrets = secrets;
-  }
-
-  return payload;
 }
 
-/**
- * Resolve the encrypted LLM config for a named LLM profile, so a planner can
- * run the parent conversation's *current* model (`active_profile`, tracking
- * `/model` and `SwitchLLMTool`) rather than a stale launch-time value.
- * Returns `null` — caller falls back further — if unknown or lookup fails.
- */
-async function resolveLlmProfileSettings(
-  profileName: string,
-): Promise<SettingsRecord | null> {
-  try {
-    const { default: ProfilesService } =
-      await import("./profiles-service/profiles-service.api");
-    // ``encrypted`` matches ``secrets_encrypted`` on the payload: the
-    // agent-server decrypts with the same cipher it encrypted with.
-    const detail = await ProfilesService.getProfile(profileName, "encrypted");
-    return isPlainRecord(detail.config) ? detail.config : null;
-  } catch (error) {
-    console.warn(
-      `Falling back: could not resolve LLM profile ${profileName}`,
-      error,
-    );
-    return null;
-  }
-}
-
-/**
- * Resolve the encrypted LLM config the given AgentProfile launches with, as a
- * fallback for `resolveLlmProfileSettings`. AgentProfiles hold a reference
- * (`llm_profile_ref`), not credentials, so this is a two-hop lookup: profile
- * id -> llm profile name -> encrypted LLM config. Returns `null` — caller
- * falls back to global settings — for an unknown/ACP/dangling-ref profile or
- * a failed lookup, none of which should block plan creation outright.
- */
-async function resolveAgentProfileLlmSettings(
-  agentProfileId: string,
-): Promise<SettingsRecord | null> {
-  try {
-    const { default: AgentProfilesService } =
-      await import("./agent-profiles-service/agent-profiles-service.api");
-
-    const { profiles } = await AgentProfilesService.listAllProfiles();
-    const summary = profiles.find(
-      (profile) => profile.id === agentProfileId && profile.llm_profile_ref,
-    );
-    if (!summary?.llm_profile_ref) return null;
-
-    return await resolveLlmProfileSettings(summary.llm_profile_ref);
-  } catch (error) {
-    console.warn(
-      `Falling back to global agent settings: could not resolve the LLM for agent profile ${agentProfileId}`,
-      error,
-    );
-    return null;
-  }
-}
-
-async function resolveDefaultProfileSkillEnablement(): Promise<SkillEnablement | null> {
-  try {
-    const {
-      default: AgentProfilesService,
-      WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME,
-    } = await import("./agent-profiles-service/agent-profiles-service.api");
-    const { profile } = await AgentProfilesService.getProfile(
-      WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME,
-    );
-    return profile.agent_kind === "openhands"
-      ? profileSkillEnablement(profile as StoredOpenHandsProfile)
-      : null;
-  } catch (error) {
-    if (error instanceof HttpError && error.status === 404) return null;
-    throw error;
-  }
-}
-
-/**
- * The skill selection of the parent's agent profile, or of the active one when
- * the parent recorded none. `null` — caller falls back to the global lists —
- * for an ACP profile or a failed lookup.
- */
-async function resolveAgentProfileSkillEnablement(
-  agentProfileId: string | null | undefined,
-): Promise<SkillEnablement | null> {
-  try {
-    const { default: AgentProfilesService } =
-      await import("./agent-profiles-service/agent-profiles-service.api");
-    const { profiles, active_agent_profile_id: activeId } =
-      await AgentProfilesService.listAllProfiles();
-    const summary = profiles.find(
-      (profile) => profile.id === (agentProfileId ?? activeId),
-    );
-    if (summary?.agent_kind !== "openhands") return null;
-    const { profile } = await AgentProfilesService.getProfile(summary.name);
-    return profile.agent_kind === "openhands"
-      ? profileSkillEnablement(profile as StoredOpenHandsProfile)
-      : null;
-  } catch (error) {
-    console.warn(
-      "Falling back to global skill settings for the planner",
-      error,
-    );
-    return null;
-  }
-}
-
-export async function buildStartPlanningConversationRequestWithEncryptedSettings(options: {
+export async function buildPlanningConversationRequest(options: {
   workingDir: string;
   parentConversationId: string;
-  /**
-   * The parent conversation's current LLM profile (`AppConversation.active_profile`,
-   * tracking `/model` and `SwitchLLMTool`). Takes priority over
-   * `parentAgentProfileId` so a model switch on the parent carries over to a
-   * planner created afterward, without a *different* conversation's global
-   * profile activation repointing it.
-   */
-  parentActiveProfileName?: string | null;
-  /**
-   * `launched_agent_profile.agent_profile_id` of the parent, when started
-   * from an AgentProfile. Fallback for when `parentActiveProfileName` can't
-   * be resolved (e.g. an ACP parent, whose `active_profile` is a stale
-   * launch-time snapshot rather than anything the ACP agent itself runs).
-   */
   parentAgentProfileId?: string | null;
   initialMessage?: string;
-  /** The server's `execution_runtime` — threads through to workspace selection. */
   executionRuntime?: AgentServerInfo["execution_runtime"];
-}): Promise<RawAgentStartConversationPayload> {
-  const { SecretsService } = await import("./secrets-service");
-
-  const [settingsResult, customSecrets, profileSkillSelection] =
-    await Promise.all([
-      SettingsService.getSettingsForConversation(),
-      SecretsService.getSecrets(),
-      resolveAgentProfileSkillEnablement(options.parentAgentProfileId),
-    ]);
-
-  const profileLlm =
-    (options.parentActiveProfileName
-      ? await resolveLlmProfileSettings(options.parentActiveProfileName)
-      : null) ??
-    (options.parentAgentProfileId
-      ? await resolveAgentProfileLlmSettings(options.parentAgentProfileId)
-      : null);
-  const encryptedAgentSettings: Record<string, SettingsValue> = profileLlm
-    ? { ...settingsResult.agentSettings, llm: profileLlm as SettingsValue }
-    : settingsResult.agentSettings;
-
-  await assertSubscriptionAuthReady(encryptedAgentSettings);
-
-  // Mirror the code agent's configured cap (see DEFAULT_MAX_ITERATIONS) rather
-  // than hardcoding a different value the planner could silently stop against.
-  const maxIterations = resolveMaxIterations(
-    settingsResult.conversationSettings.max_iterations,
-  );
-
+}): Promise<ProfileStartConversationPayload> {
+  const { default: AgentProfilesService } =
+    await import("./agent-profiles-service/agent-profiles-service.api");
+  const [list, settings] = await Promise.all([
+    AgentProfilesService.listProfiles(),
+    SettingsService.getSettingsForConversation(),
+  ]);
+  const agentProfileId =
+    options.parentAgentProfileId ?? list.active_agent_profile_id;
+  if (
+    !agentProfileId ||
+    !list.profiles.some(
+      (profile) =>
+        profile.id === agentProfileId && profile.agent_kind === "acp",
+    )
+  ) {
+    throw new Error("Select an ACP agent profile to start planning.");
+  }
   return buildStartPlanningConversationRequest({
     ...options,
-    encryptedAgentSettings,
-    secretsEncrypted: settingsResult.secretsEncrypted,
-    customSecrets,
-    maxIterations,
-    skillEnablement: profileSkillSelection ?? settingsResult.skillEnablement,
+    agentProfileId,
+    maxIterations: resolveMaxIterations(
+      settings.conversationSettings.max_iterations,
+    ),
   });
 }
 
@@ -1737,27 +1425,19 @@ export async function buildStartConversationRequestWithEncryptedSettings(options
     import("./hooks-service"),
   ]);
 
-  const [
-    settingsResult,
-    customSecrets,
-    serverInfo,
-    workspaceHookConfig,
-    skillEnablement,
-  ] = await Promise.all([
-    SettingsService.getSettingsForConversation(),
-    SecretsService.getSecrets(),
-    fetchBackendServerInfo(),
-    options.hooksProjectDir === null
-      ? Promise.resolve(null)
-      : HooksService.loadWorkspaceHooks(options.hooksProjectDir),
-    options.agentProfileKind === "acp"
-      ? resolveDefaultProfileSkillEnablement()
-      : Promise.resolve(null),
-  ]);
+  const [settingsResult, customSecrets, serverInfo, workspaceHookConfig] =
+    await Promise.all([
+      SettingsService.getSettingsForConversation(),
+      SecretsService.getSecrets(),
+      fetchBackendServerInfo(),
+      options.hooksProjectDir === null
+        ? Promise.resolve(null)
+        : HooksService.loadWorkspaceHooks(options.hooksProjectDir),
+    ]);
 
   return buildStartConversationRequest({
     ...options,
-    skillEnablement,
+    skillEnablement: settingsResult.skillEnablement,
     encryptedConversationSettings: settingsResult.conversationSettings,
     customSecrets,
     runtimeServicesInfo: parseRuntimeServicesInfo(
