@@ -13,7 +13,6 @@ export type ConversationTab =
   | "planner"
   | "tasklist"
   | "usage"
-  | "project"
   | "context";
 
 export type ConversationMode = "code" | "plan";

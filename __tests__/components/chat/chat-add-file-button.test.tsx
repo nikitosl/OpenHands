@@ -13,15 +13,10 @@ const state = vi.hoisted(() => ({
   canConfigure: false,
   canInstall: false,
   canRoute: false,
-  projectsEnabled: false,
 }));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
   useActiveConversation: () => ({ data: state.conversation }),
-}));
-
-vi.mock("#/hooks/query/use-projects", () => ({
-  useProjectsEnabled: () => state.projectsEnabled,
 }));
 
 // This isolated menu test has no QueryClient; capability fetching is covered by integration tests.
@@ -29,12 +24,6 @@ vi.mock("#/hooks/query/use-conversation-configuration-capability", () => ({
   useConversationConfigurationCapability: () => ({ data: state.canConfigure }),
   useConversationMcpCapabilities: () => ({ canInstall: state.canInstall }),
   useConversationLlmCapabilities: () => ({ canRoute: state.canRoute }),
-}));
-
-vi.mock("#/components/features/projects/project-file-picker", () => ({
-  ProjectFilePicker: ({ projectId }: { projectId: string }) => (
-    <div data-testid="project-file-picker">{projectId}</div>
-  ),
 }));
 
 vi.mock("#/hooks/use-conversation-id", () => ({
@@ -82,7 +71,6 @@ describe("ChatAddFileButton", () => {
     state.canConfigure = false;
     state.canInstall = false;
     state.canRoute = false;
-    state.projectsEnabled = false;
   });
 
   it("offers additions only for a supported live OpenHands conversation", async () => {
@@ -208,29 +196,4 @@ describe("ChatAddFileButton", () => {
     expect(screen.queryByTestId("tools-context-menu")).not.toBeInTheDocument();
     expect(handleFileIconClick).not.toHaveBeenCalled();
   });
-
-  it.each([
-    [true, { project: "aa01" }, true],
-    [false, { project: "aa01" }, false],
-    [true, {}, false],
-  ])(
-    "with Projects %s and tags %j, offers a project file: %s",
-    async (enabled, tags, offered) => {
-      state.projectsEnabled = enabled;
-      state.conversation = { tags };
-      const user = userEvent.setup();
-      render(<ChatAddFileButton handleFileIconClick={vi.fn()} />);
-
-      await user.click(screen.getByTestId("chat-plus-button"));
-      const item = screen.queryByTestId("add-project-file-button");
-      expect(!!item).toBe(offered);
-      if (!item) return;
-
-      await user.click(item);
-      expect(screen.getByTestId("project-file-picker")).toHaveTextContent(
-        "aa01",
-      );
-      expect(screen.queryByTestId("tools-context-menu")).toBeNull();
-    },
-  );
 });

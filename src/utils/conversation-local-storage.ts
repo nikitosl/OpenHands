@@ -84,7 +84,6 @@ const VALID_CONVERSATION_TABS: ReadonlySet<ConversationTab> = new Set([
   "planner",
   "tasklist",
   "usage",
-  "project",
   "context",
 ]);
 
@@ -98,6 +97,7 @@ const VALID_CONVERSATION_TABS: ReadonlySet<ConversationTab> = new Set([
 // the app legitimately store arbitrary tab keys in it (sub-conversation
 // tab ids etc.).
 const REMOVED_CONVERSATION_TABS: ReadonlySet<string> = new Set([
+  "project",
   "editor",
   "served",
   "app",
