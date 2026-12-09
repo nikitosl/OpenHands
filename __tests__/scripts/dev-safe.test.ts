@@ -729,12 +729,15 @@ describe("buildAgentServerCommand", () => {
     const sdk = "/abs/path/to/software-agent-sdk";
     const cmd = buildAgentServerCommand({ OH_AGENT_SERVER_LOCAL_PATH: sdk });
 
+    // The agent-server is editable too: a built copy is cached by uv and
+    // survives restarts even with --reinstall, hiding source changes.
     expect(cmd.command).toBe("uvx");
     expect(cmd.args).toEqual([
       "--python",
       ">=3.12,<3.15",
-      "--reinstall",
       "--from",
+      "openhands-agent-server",
+      "--with-editable",
       path.join(sdk, "openhands-agent-server"),
       "--with-editable",
       path.join(sdk, "openhands-sdk"),
