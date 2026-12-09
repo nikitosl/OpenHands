@@ -16,9 +16,13 @@ import { Typography } from "#/ui/typography";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import type { AgentProfileSummary } from "#/api/agent-profiles-service/agent-profiles-service.api";
+import { AgentSwitchConfirmModal } from "./agent-switch-confirm-modal";
 
 interface ChatInputProfileMenuContentProps {
   onClose: () => void;
+  /** Replaces the default switch, e.g. to confirm it first. */
+  onSelect?: (profile: AgentProfileSummary) => void;
   dividerInset?: "menu";
   settingsLinkClassName?: string;
   settingsIconClassName?: string;
@@ -34,6 +38,7 @@ interface ChatInputProfileMenuContentProps {
  */
 export function ChatInputProfileMenuContent({
   onClose,
+  onSelect,
   dividerInset,
   settingsLinkClassName,
   settingsIconClassName,
@@ -51,7 +56,7 @@ export function ChatInputProfileMenuContent({
   const showSettingsLink = getLockedCloudHost() === null;
 
   const handleSelect = (profile: (typeof profiles)[number]) => {
-    selectProfile(profile);
+    (onSelect ?? selectProfile)(profile);
     onClose();
   };
 
@@ -141,12 +146,27 @@ export function ChatInputProfileMenuContent({
   );
 }
 
-/** Names the agent profile a new conversation will run, and switches it. */
-export function ChatInputAgentProfilePicker() {
+interface ChatInputAgentProfilePickerProps {
+  /** Once started, switching moves the task to a new conversation after a
+   * confirmation. */
+  hasStartedConversation?: boolean;
+}
+
+/** Names the conversation's agent profile, and switches it. */
+export function ChatInputAgentProfilePicker({
+  hasStartedConversation = false,
+}: ChatInputAgentProfilePickerProps) {
   const { t } = useTranslation("openhands");
-  const { profiles, currentProfileName, isLoading, isSwitching } =
-    useChatInputProfileState();
+  const {
+    profiles,
+    currentProfileName,
+    isLoading,
+    isSwitching,
+    moveToProfile,
+  } = useChatInputProfileState();
   const [isOpen, setIsOpen] = React.useState(false);
+  const [confirmProfile, setConfirmProfile] =
+    React.useState<AgentProfileSummary | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const popoverRef = useClickOutsideElement<HTMLUListElement>(
     () => setIsOpen(false),
@@ -192,8 +212,23 @@ export function ChatInputAgentProfilePicker() {
           spacing="none"
           className="z-60 mb-2 min-w-50 max-w-80 profile-menu-height overflow-y-auto"
         >
-          <ChatInputProfileMenuContent onClose={() => setIsOpen(false)} />
+          <ChatInputProfileMenuContent
+            onClose={() => setIsOpen(false)}
+            onSelect={hasStartedConversation ? setConfirmProfile : undefined}
+          />
         </ContextMenu>
+      )}
+      {confirmProfile && (
+        <AgentSwitchConfirmModal
+          fromAgent={currentProfileName ?? ""}
+          toAgent={confirmProfile.name}
+          onCancel={() => setConfirmProfile(null)}
+          onConfirm={() => {
+            const profile = confirmProfile;
+            setConfirmProfile(null);
+            void moveToProfile(profile);
+          }}
+        />
       )}
     </div>
   );

@@ -13,6 +13,11 @@ const deleteConversationMock = vi.spyOn(
   "deleteConversation",
 );
 
+const runAgentSwitchMock = vi.fn();
+vi.mock("#/stores/agent-switch-store", () => ({
+  runAgentSwitch: (options: unknown) => runAgentSwitchMock(options),
+}));
+
 vi.mock("#/hooks/query/use-agent-profiles", () => ({
   useAgentProfiles: () => useAgentProfilesMock(),
 }));
@@ -337,5 +342,82 @@ describe("ChatInputAgentProfilePicker", () => {
     expect(
       screen.queryByTestId("chat-input-agent-profile"),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("ChatInputAgentProfilePicker in a started conversation", () => {
+  const navigate = vi.fn();
+
+  beforeEach(() => {
+    activateProfileMutate.mockReset();
+    createConversationMutate.mockReset();
+    runAgentSwitchMock.mockReset().mockResolvedValue(undefined);
+    navigate.mockReset();
+    useAgentProfilesMock.mockReturnValue({
+      data: { profiles: PROFILES, active_agent_profile_id: "id-default" },
+      isLoading: false,
+    });
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        id: "conv-1",
+        title: "Fix the export",
+        selected_workspace: "/work/repo",
+        launched_agent_profile: { agent_profile_id: "id-default", revision: 1 },
+      },
+      isLoading: false,
+    });
+  });
+
+  const pickCodex = async () => {
+    renderWithProviders(
+      <ChatInputAgentProfilePicker hasStartedConversation />,
+      {
+        navigation: { conversationId: "conv-1", navigate },
+      },
+    );
+    fireEvent.click(screen.getByTestId("chat-input-agent-profile"));
+    fireEvent.click(
+      await screen.findByTestId("chat-input-agent-profile-option-Codex"),
+    );
+  };
+
+  it("asks for confirmation before moving the task to another agent", async () => {
+    await pickCodex();
+
+    expect(
+      await screen.findByTestId("agent-switch-confirm"),
+    ).toBeInTheDocument();
+    expect(runAgentSwitchMock).not.toHaveBeenCalled();
+    expect(createConversationMutate).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the confirmation is cancelled", async () => {
+    await pickCodex();
+    fireEvent.click(await screen.findByTestId("agent-switch-cancel"));
+
+    expect(
+      screen.queryByTestId("agent-switch-confirm"),
+    ).not.toBeInTheDocument();
+    expect(runAgentSwitchMock).not.toHaveBeenCalled();
+  });
+
+  it("moves the task to the chosen agent in the same workspace on confirm", async () => {
+    await pickCodex();
+    fireEvent.click(await screen.findByTestId("agent-switch-confirm"));
+
+    await waitFor(() =>
+      expect(runAgentSwitchMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: "conv-1",
+          sourceTitle: "Fix the export",
+          fromAgent: "Default",
+          toAgent: "Codex",
+          variables: expect.objectContaining({
+            agentProfileId: "id-codex",
+            workingDir: "/work/repo",
+          }),
+        }),
+      ),
+    );
   });
 });

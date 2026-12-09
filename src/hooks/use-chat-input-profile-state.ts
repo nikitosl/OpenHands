@@ -15,6 +15,8 @@ import {
   ACTIVATE_AGENT_PROFILE_MUTATION_KEY,
 } from "#/hooks/mutation/use-activate-agent-profile";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
+import { runAgentSwitch } from "#/stores/agent-switch-store";
+import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
 export interface ChatInputProfileState {
   profiles: AgentProfileSummary[];
@@ -24,6 +26,37 @@ export interface ChatInputProfileState {
   isLoading: boolean;
   isSwitching: boolean;
   selectProfile: (profile: AgentProfileSummary) => void;
+  /** Moves a started conversation's task to another agent profile. */
+  moveToProfile: (profile: AgentProfileSummary) => Promise<void>;
+}
+
+/** Start variables for a conversation that replaces `conversationId` with
+ * another agent profile in the same repository, workspace and plugins. */
+function buildReplacementVariables(
+  conversationId: string,
+  conversation: ReturnType<typeof useActiveConversation>["data"],
+  agentProfileId: string,
+  entryPoint: string,
+): CreateConversationVariables {
+  const metadata = getStoredConversationMetadata(conversationId);
+  const variables: CreateConversationVariables = { agentProfileId, entryPoint };
+  if (conversation?.selected_repository) {
+    variables.repository = {
+      name: conversation.selected_repository,
+      gitProvider: conversation.git_provider ?? "github",
+      branch: conversation.selected_branch ?? undefined,
+    };
+  }
+  if (conversation?.selected_workspace) {
+    variables.workingDir = conversation.selected_workspace;
+    variables.workspaceMode = metadata?.workspace_mode ?? "local_repo";
+  } else if (metadata?.workspace_mode === "docker_container") {
+    variables.workspaceMode = "docker_container";
+  }
+  if (metadata?.plugins?.length) {
+    variables.plugins = metadata.plugins;
+  }
+  return variables;
 }
 
 export function useChatInputProfileState(): ChatInputProfileState {
@@ -64,27 +97,12 @@ export function useChatInputProfileState(): ChatInputProfileState {
         return;
       }
 
-      const metadata = getStoredConversationMetadata(conversationId);
-      const variables: CreateConversationVariables = {
-        agentProfileId: profile.id,
-        entryPoint: "blank_conversation_profile_picker",
-      };
-      if (conversation?.selected_repository) {
-        variables.repository = {
-          name: conversation.selected_repository,
-          gitProvider: conversation.git_provider ?? "github",
-          branch: conversation.selected_branch ?? undefined,
-        };
-      }
-      if (conversation?.selected_workspace) {
-        variables.workingDir = conversation.selected_workspace;
-        variables.workspaceMode = metadata?.workspace_mode ?? "local_repo";
-      } else if (metadata?.workspace_mode === "docker_container") {
-        variables.workspaceMode = "docker_container";
-      }
-      if (metadata?.plugins?.length) {
-        variables.plugins = metadata.plugins;
-      }
+      const variables = buildReplacementVariables(
+        conversationId,
+        conversation,
+        profile.id,
+        "blank_conversation_profile_picker",
+      );
 
       // mutateAsync, not mutate-scoped callbacks: this hook lives inside the
       // tools-menu content, which unmounts as soon as a profile is picked, and
@@ -112,6 +130,38 @@ export function useChatInputProfileState(): ChatInputProfileState {
     ],
   );
 
+  const moveToProfile = useCallback(
+    async (profile: AgentProfileSummary) => {
+      if (!conversationId || !profile.id) return;
+      try {
+        await runAgentSwitch({
+          conversationId,
+          sourceTitle: conversation?.title ?? conversationId,
+          fromAgent: currentProfileName ?? "",
+          toAgent: profile.name,
+          variables: buildReplacementVariables(
+            conversationId,
+            conversation,
+            profile.id,
+            "started_conversation_agent_switch",
+          ),
+          createConversation: (variables) =>
+            createConversation.mutateAsync(variables),
+          navigate,
+        });
+      } catch (error) {
+        displayErrorToast(error instanceof Error ? error.message : null);
+      }
+    },
+    [
+      conversation,
+      conversationId,
+      createConversation,
+      currentProfileName,
+      navigate,
+    ],
+  );
+
   return {
     profiles,
     currentProfileId,
@@ -123,5 +173,6 @@ export function useChatInputProfileState(): ChatInputProfileState {
       (isInConversation && isLoadingConversation),
     isSwitching,
     selectProfile,
+    moveToProfile,
   };
 }

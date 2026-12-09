@@ -107,13 +107,15 @@ export function ChatInputActions({
   // route, and only when the backend has profiles (#1571 fallback). Fetch is
   // limited to the pre-start window.
   const isPreStart = !conversationId || hasStartedConversation === false;
-  const agentProfilesForStart = useAgentProfiles({ enabled: isPreStart });
+  const agentProfiles = useAgentProfiles();
   const agentProfilesAvailable = useAgentProfileAvailability();
-  const showAgentProfileSwitch =
-    isPreStart &&
+  // The pill stays after the first message: switching then moves the task to
+  // a new conversation with the other agent (see AgentSwitchConfirmModal).
+  const showAgentProfilePill =
     agentProfilesAvailable &&
     !(conversationId?.startsWith("task-") ?? false) &&
-    (agentProfilesForStart.data?.profiles?.length ?? 0) > 0;
+    (agentProfiles.data?.profiles?.length ?? 0) > 0;
+  const showAgentProfileSwitch = isPreStart && showAgentProfilePill;
   // Code/Plan mode switching is a cloud OpenHands feature — it doesn't apply
   // to ACP conversations (which have no "plan" mode), so hide it when ACP.
   const showChangeAgentButton = isCloud && !modelState.isAcpContext;
@@ -239,7 +241,7 @@ export function ChatInputActions({
     syncWidths();
 
     return () => observer.disconnect();
-  }, [showChangeAgentButton, showAgentProfileSwitch]);
+  }, [showChangeAgentButton, showAgentProfilePill]);
 
   const handlePauseAgent = () => {
     if (!conversationId) return;
@@ -278,7 +280,7 @@ export function ChatInputActions({
       }
 
       // Drops first: the "+" menu also switches the agent profile.
-      if (showAgentProfileSwitch && remaining >= agentProfileWidth) {
+      if (showAgentProfilePill && remaining >= agentProfileWidth) {
         next.showAgentProfileInline = true;
       }
 
@@ -288,7 +290,7 @@ export function ChatInputActions({
       showChangeAgentButton,
       codeWidth,
       modelWidth,
-      showAgentProfileSwitch,
+      showAgentProfilePill,
       agentProfileWidth,
     ],
   );
@@ -610,12 +612,14 @@ export function ChatInputActions({
               <ChangeAgentButton />
             </div>
           )}
-          {showAgentProfileSwitch && (
+          {showAgentProfilePill && (
             <div
               ref={agentProfileRef}
               className={cn(!showAgentProfileInline && "hidden")}
             >
-              <ChatInputAgentProfilePicker />
+              <ChatInputAgentProfilePicker
+                hasStartedConversation={hasStartedConversation === true}
+              />
             </div>
           )}
           <div ref={modelRef} className={cn(!showModelInline && "hidden")}>
