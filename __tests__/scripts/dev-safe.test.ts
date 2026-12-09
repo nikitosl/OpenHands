@@ -740,8 +740,6 @@ describe("buildAgentServerCommand", () => {
       path.join(sdk, "openhands-sdk"),
       "--with-editable",
       path.join(sdk, "openhands-tools"),
-      "--with-editable",
-      path.join(sdk, "openhands-workspace"),
       "--with",
       "posthog>=6,<7",
       "agent-server",

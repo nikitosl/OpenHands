@@ -468,7 +468,7 @@ export function buildUvxPythonArgs(env = process.env) {
  * Environment variables (highest precedence first):
  * - OH_AGENT_SERVER_LOCAL_PATH: Absolute path to a software-agent-sdk checkout.
  *   Runs the local checkout via uvx with editable installs of the workspace
- *   packages (openhands-sdk, openhands-tools, openhands-workspace) so source
+ *   packages (openhands-sdk, openhands-tools) so source
  *   edits are picked up without a manual reinstall. The agent-server itself
  *   is rebuilt from local source on each invocation (--reinstall).
  * - OH_AGENT_SERVER_GIT_REF: Git commit SHA or branch name
@@ -506,8 +506,6 @@ export function buildAgentServerCommand(env = process.env) {
       path.join(localPath, "openhands-sdk"),
       "--with-editable",
       path.join(localPath, "openhands-tools"),
-      "--with-editable",
-      path.join(localPath, "openhands-workspace"),
       "--with",
       AGENT_SERVER_POSTHOG_CONSTRAINT,
       "agent-server",
