@@ -713,32 +713,16 @@ describe("AgentSettingsScreen", () => {
     });
   });
 
-  it("drops the ACP fields when switching back to OpenHands", async () => {
-    const user = userEvent.setup();
+  it("edits an ACP profile without offering the retired runtime", async () => {
     const { control } = renderAgentSettingsScreen({
       agentSettingsOverride: CLAUDE_PROFILE,
     });
     await screen.findByTestId("agent-command-input");
-
-    await user.click(screen.getByTestId("agent-type-selector"));
-    await user.click(
-      await screen.findByRole("option", {
-        name: "SETTINGS$AGENT_TYPE_OPENHANDS",
-      }),
-    );
-
-    const fields = control().buildAgentProfileFields();
-    expect(fields).not.toHaveProperty("acp_server");
-    expect(fields).toMatchObject({
-      agent_kind: "openhands",
-      mcp_server_refs: null,
-      secret_refs: null,
-      tools: null,
-      tool_concurrency_limit: 1,
+    expect(screen.queryByTestId("agent-type-selector")).not.toBeInTheDocument();
+    expect(control().buildAgentProfileFields()).toMatchObject({
+      agent_kind: "acp",
+      acp_server: "claude-code",
     });
-    // Like a new profile, the OpenHands variant starts from the global values.
-    expect(fields).toHaveProperty("condenser");
-    expect(fields).toHaveProperty("verification");
   });
 
   it.each(["", "   \t   "])(
@@ -1484,7 +1468,7 @@ describe("AgentSettingsScreen — MCP scope dirty tracking", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("moves an ACP default switched to OpenHands onto the MCP page's switches", async () => {
+    it("preserves an ACP default profile's own MCP and secret scope", async () => {
       vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
         buildSettings({
           agent_settings: {
@@ -1520,28 +1504,8 @@ describe("AgentSettingsScreen — MCP scope dirty tracking", () => {
       await screen.findByTestId("agent-command-input");
       expect(control!.buildAgentProfileFields()).toMatchObject({
         mcp_server_refs: ["slack"],
+        secret_refs: ["PROD_DB_URL"],
       });
-
-      const user = userEvent.setup();
-      await user.click(screen.getByTestId("agent-type-selector"));
-      await user.click(
-        await screen.findByRole("option", {
-          name: "SETTINGS$AGENT_TYPE_OPENHANDS",
-        }),
-      );
-
-      await waitFor(() =>
-        expect(control!.buildAgentProfileFields()).toMatchObject({
-          agent_kind: "openhands",
-          mcp_server_refs: ["github"],
-        }),
-      );
-      expect(
-        screen.queryByTestId("agent-settings-secrets-mode"),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.getByTestId("agent-settings-mcp-default-note"),
-      ).toBeInTheDocument();
     });
 
     it("gives the default profile every secret, with no picker", async () => {

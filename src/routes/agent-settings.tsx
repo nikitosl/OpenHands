@@ -1151,41 +1151,43 @@ export function AgentSettingsScreen({
       data-testid="agent-settings-screen"
       className="flex flex-col gap-6 pb-8 max-w-2xl"
     >
-      <SettingsDropdownInput
-        testId="agent-type-selector"
-        name="agent-type"
-        label={t(I18nKey.SETTINGS$NAV_AGENT)}
-        items={[
-          {
-            key: "openhands",
-            label: t(I18nKey.SETTINGS$AGENT_TYPE_OPENHANDS),
-          },
-          { key: "acp", label: t(I18nKey.SETTINGS$AGENT_TYPE_ACP) },
-        ]}
-        selectedKey={agentType}
-        onSelectionChange={(key) => {
-          if (!key) return;
-          const newType = key as AgentType;
-          setAgentType(newType);
-          if (newType === "acp" && !commandText) {
-            const preferred = acpProviders[0];
-            if (preferred) {
-              setCommandText(formatCommand(preferred.default_command));
-              setAcpModel(getAcpPreferredDefaultModel(preferred.key) ?? "");
+      {agentSettingsOverride?.agent_kind !== "acp" && (
+        <SettingsDropdownInput
+          testId="agent-type-selector"
+          name="agent-type"
+          label={t(I18nKey.SETTINGS$NAV_AGENT)}
+          items={[
+            {
+              key: "openhands",
+              label: t(I18nKey.SETTINGS$AGENT_TYPE_OPENHANDS),
+            },
+            { key: "acp", label: t(I18nKey.SETTINGS$AGENT_TYPE_ACP) },
+          ]}
+          selectedKey={agentType}
+          onSelectionChange={(key) => {
+            if (!key) return;
+            const newType = key as AgentType;
+            setAgentType(newType);
+            if (newType === "acp" && !commandText) {
+              const preferred = acpProviders[0];
+              if (preferred) {
+                setCommandText(formatCommand(preferred.default_command));
+                setAcpModel(getAcpPreferredDefaultModel(preferred.key) ?? "");
+                setIsCustomAcpModel(false);
+                if (secretsMode === "custom") addProviderSecrets(preferred.key);
+              }
+            } else if (
+              newType === "acp" &&
+              agentType !== "acp" &&
+              secretsMode === "custom"
+            ) {
+              addProviderSecrets(selectedPreset);
+            } else if (newType === "openhands") {
               setIsCustomAcpModel(false);
-              if (secretsMode === "custom") addProviderSecrets(preferred.key);
             }
-          } else if (
-            newType === "acp" &&
-            agentType !== "acp" &&
-            secretsMode === "custom"
-          ) {
-            addProviderSecrets(selectedPreset);
-          } else if (newType === "openhands") {
-            setIsCustomAcpModel(false);
-          }
-        }}
-      />
+          }}
+        />
+      )}
 
       {isAcp ? null : llmPicker}
 

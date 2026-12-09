@@ -5,7 +5,6 @@ import { ensureDefaultAgentProfileMigrated } from "#/hooks/use-migrate-default-a
 import { useTranslation } from "react-i18next";
 import { AgentProfilesManager } from "./agent-profiles-manager";
 import { mergeAgentProfileSaveInput } from "./merge-agent-profile-save-input";
-import { newProfileSeed } from "./new-profile-seed";
 import { ProfileNameInput } from "#/components/features/settings/llm-profiles/profile-name-input";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { SettingsDropdownInput } from "#/components/features/settings/settings-dropdown-input";
@@ -36,11 +35,6 @@ import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { Typography } from "#/ui/typography";
 import { useSettingsSectionHeader } from "#/contexts/settings-section-header-context";
 import { parseCommand } from "#/utils/acp-command";
-import { agentProfileSupportsSkills } from "#/api/agent-profiles-service/profile-field-support";
-import {
-  defaultSkillEnablement,
-  toProfileSkillFields,
-} from "#/utils/skill-enablement";
 import {
   applyDefaultAgentProfileToGlobal,
   enabledMcpServerRefs,
@@ -146,7 +140,6 @@ export function AgentProfilesLocalView() {
   const [editingProfile, setEditingProfile] = useState<AgentProfile | null>(
     null,
   );
-  const [seedProfile, setSeedProfile] = useState<AgentProfile | null>(null);
   const [override, setOverride] = useState<Record<
     string,
     SettingsValue
@@ -181,36 +174,14 @@ export function AgentProfilesLocalView() {
       (viewMode === "edit" && profileName !== editingProfile?.name));
   const isNameValid = isNameFormatValid && !isDuplicateName;
 
-  const handleAddProfile = useCallback(async () => {
-    let seed: AgentProfile | null = null;
-    if (backend.kind === "local") {
-      try {
-        await waitForMigration();
-        const { profile } = await AgentProfilesService.getProfile(
-          WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME,
-        );
-        seed = newProfileSeed(profile);
-      } catch {
-        // Without a readable `default`, the editor starts from its own values.
-      }
-    }
+  const handleAddProfile = useCallback(() => {
     setProfileName("");
     setNameTouched(false);
     setEditingProfile(null);
-    setSeedProfile(seed);
-    // A new profile copies an OpenHands `default`, skills included.
-    setOverride({
-      ...(seed
-        ? toAgentSettingsOverride(seed)
-        : agentProfileSupportsSkills()
-          ? toProfileSkillFields(defaultSkillEnablement(settings ?? {}))
-          : {}),
-      agent_kind: "openhands",
-    });
-    setLlmProfileRef(defaultLlmProfileRef);
+    setOverride({ agent_kind: "acp", acp_server: "claude-code" });
     setSaveControl(null);
     setViewMode("create");
-  }, [backend.kind, waitForMigration, defaultLlmProfileRef, settings]);
+  }, []);
 
   const handleEditProfile = useCallback(
     async (summary: AgentProfileSummary) => {
@@ -278,7 +249,6 @@ export function AgentProfilesLocalView() {
   const handleBackToList = useCallback(() => {
     setViewMode("list");
     setEditingProfile(null);
-    setSeedProfile(null);
     setProfileName("");
     setNameTouched(false);
     setOverride(null);
@@ -345,7 +315,7 @@ export function AgentProfilesLocalView() {
       // the edited fields so the fields this editor doesn't model survive an
       // edit (kind-aware — a kind switch stays a clean variant replacement).
       const profile = mergeAgentProfileSaveInput(
-        viewMode === "edit" ? editingProfile : seedProfile,
+        editingProfile,
         savesDefault ? sharedDefaultProfileFields(input) : input,
       );
       await saveProfile.mutateAsync({ name: trimmedName, profile });
@@ -371,7 +341,6 @@ export function AgentProfilesLocalView() {
     profileName,
     viewMode,
     editingProfile,
-    seedProfile,
     saveProfile,
     renameProfile,
     t,
