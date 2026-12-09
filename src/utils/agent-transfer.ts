@@ -1,3 +1,5 @@
+import { AgentServerClient } from "@openhands/typescript-client/clients";
+import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import EventService from "#/api/event-service/event-service.api";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import type { SendMessageRequest } from "#/api/conversation-service/agent-server-conversation-service.types";
@@ -7,6 +9,10 @@ import { isMessageEvent } from "#/types/agent-server/type-guards";
 /** How long the old agent gets to refresh its handoff before the switch. */
 export const HANDOFF_WAIT_TIMEOUT_MS = 3 * 60_000;
 const HANDOFF_POLL_MS = 2000;
+/** The server's cli-continues run may download and build the tool first. */
+const SESSION_SUMMARY_TIMEOUT_MS = 150_000;
+/** Keeps a long session summary from crowding out the rest of the message. */
+const SESSION_SUMMARY_MAX_CHARS = 40_000;
 /** Statuses in which the old agent is still working on the handoff request. */
 const BUSY_STATUSES = new Set(["running", "waiting_for_confirmation"]);
 
@@ -41,6 +47,8 @@ export function buildAgentTransferMessage(input: {
   toAgent: string;
   handoffReply: string | null;
   userMessages: MessageEvent[];
+  /** cli-continues summary of the old agent's own session, if available. */
+  sessionSummary?: string | null;
 }): SendMessageRequest {
   const imageUrls: string[] = [];
   const messages = input.userMessages.map((event, index) => {
@@ -58,10 +66,21 @@ export function buildAgentTransferMessage(input: {
     ? `The previous agent updated the handoff and replied:\n\n${input.handoffReply}`
     : "The previous agent did not confirm a handoff update. Find the task's handoff under `.agent/tasks/*/handoff.md` and check it against the workspace.";
 
+  const summary = input.sessionSummary
+    ? input.sessionSummary.length > SESSION_SUMMARY_MAX_CHARS
+      ? `${input.sessionSummary.slice(0, SESSION_SUMMARY_MAX_CHARS)}\n\n[summary truncated]`
+      : input.sessionSummary
+    : null;
+
   const text = [
     `Continue the task from the previous session "${input.sourceTitle}" (${input.fromAgent} → ${input.toAgent}).`,
     "The previous session has been stopped. Read the handoff, reconcile it with the workspace, and continue from the recorded next step.",
     `## Handoff\n\n${handoff}`,
+    ...(summary
+      ? [
+          `## Previous session summary (tool activity, files, decisions)\n\n${summary}`,
+        ]
+      : []),
     `## User messages from the previous session (verbatim, oldest first)\n\n${messages.join("\n\n")}`,
   ].join("\n\n");
 
@@ -73,6 +92,36 @@ export function buildAgentTransferMessage(input: {
     message.content.push({ type: "image", image_urls: imageUrls });
   }
   return message;
+}
+
+/**
+ * The agent server's cli-continues summary of the conversation's own agent
+ * session (Claude Code, Codex, OpenCode), or null when it has none.
+ */
+export async function loadAgentSessionSummary(
+  conversationId: string,
+): Promise<string | null> {
+  const { host, apiKey } = getAgentServerClientOptions();
+  const client = new AgentServerClient({
+    host,
+    apiKey,
+    timeout: SESSION_SUMMARY_TIMEOUT_MS,
+  });
+  try {
+    const data = await client.get<{ markdown?: unknown }>(
+      `/api/conversations/${conversationId}/agent_handoff`,
+      {
+        acceptableStatusCodes: new Set([200]),
+        responseType: "json",
+        timeoutSeconds: Math.floor(SESSION_SUMMARY_TIMEOUT_MS / 1000),
+      },
+    );
+    return typeof data?.markdown === "string" && data.markdown.trim()
+      ? data.markdown
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Every user message of a conversation, oldest first, across all pages. */

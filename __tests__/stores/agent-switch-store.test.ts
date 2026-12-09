@@ -41,6 +41,9 @@ describe("runAgentSwitch", () => {
       .mockResolvedValue({ conversation_id: "new" });
     navigate.mockReset();
     useAgentSwitchStore.setState({ pending: null });
+    vi.spyOn(agentTransfer, "loadAgentSessionSummary").mockResolvedValue(
+      "## Files Modified from cli-continues",
+    );
     vi.spyOn(agentTransfer, "loadUserMessages").mockResolvedValue(
       USER_MESSAGES,
     );
@@ -79,6 +82,9 @@ describe("runAgentSwitch", () => {
       "handoff at .agent/tasks/x/handoff.md",
     );
     expect(JSON.stringify(transfer[1])).toContain("do it");
+    expect(JSON.stringify(transfer[1])).toContain(
+      "Files Modified from cli-continues",
+    );
     expect(navigate).toHaveBeenCalledWith("/conversations/new");
     expect(useAgentSwitchStore.getState().pending).toBeNull();
   });

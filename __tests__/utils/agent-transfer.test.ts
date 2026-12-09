@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import EventService from "#/api/event-service/event-service.api";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import type { MessageEvent } from "#/types/agent-server/core";
+import { AgentServerClient } from "@openhands/typescript-client/clients";
 import {
   buildAgentTransferMessage,
+  loadAgentSessionSummary,
   loadUserMessages,
   waitForHandoffReply,
 } from "#/utils/agent-transfer";
@@ -86,6 +88,73 @@ describe("buildAgentTransferMessage", () => {
     expect(text).toContain("did not confirm");
     expect(text).toContain(".agent/tasks/");
     expect(result.content).toHaveLength(1);
+  });
+});
+
+describe("buildAgentTransferMessage session summary", () => {
+  const base = {
+    sourceTitle: "Task",
+    fromAgent: "OpenCode",
+    toAgent: "Codex",
+    handoffReply: null,
+    userMessages: [],
+  };
+  const textOf = (message: ReturnType<typeof buildAgentTransferMessage>) =>
+    message.content[0].type === "text" ? message.content[0].text : "";
+
+  it("adds the previous session summary when there is one", () => {
+    const text = textOf(
+      buildAgentTransferMessage({
+        ...base,
+        sessionSummary: "## Files Modified\n- src/a.ts",
+      }),
+    );
+
+    expect(text).toContain("## Previous session summary");
+    expect(text).toContain("- src/a.ts");
+  });
+
+  it("caps a long summary and says it was cut", () => {
+    const text = textOf(
+      buildAgentTransferMessage({
+        ...base,
+        sessionSummary: "x".repeat(50_000),
+      }),
+    );
+
+    expect(text.length).toBeLessThan(45_000);
+    expect(text).toContain("summary truncated");
+  });
+
+  it("leaves the section out without a summary", () => {
+    const text = textOf(
+      buildAgentTransferMessage({ ...base, sessionSummary: null }),
+    );
+
+    expect(text).not.toContain("## Previous session summary");
+  });
+});
+
+describe("loadAgentSessionSummary", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("returns the server's markdown", async () => {
+    const get = vi
+      .spyOn(AgentServerClient.prototype, "get")
+      .mockResolvedValue({ markdown: "# Handoff" });
+
+    await expect(loadAgentSessionSummary("conv-1")).resolves.toBe("# Handoff");
+    expect(get.mock.calls[0][0]).toBe(
+      "/api/conversations/conv-1/agent_handoff",
+    );
+  });
+
+  it("returns null when the server has no summary", async () => {
+    vi.spyOn(AgentServerClient.prototype, "get").mockRejectedValue(
+      Object.assign(new Error("Not Implemented"), { status: 501 }),
+    );
+
+    await expect(loadAgentSessionSummary("conv-1")).resolves.toBeNull();
   });
 });
 
