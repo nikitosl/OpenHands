@@ -91,13 +91,12 @@ describe("active agent profile after a failed refetch", () => {
     backendKind.value = "local";
   });
 
-  it("keeps cached data across a failed refetch, and the launch agrees", async () => {
+  it("rejects a cached archived profile and accepts the newly active ACP profile", async () => {
     const queryClient = new QueryClient();
     listProfilesMock.mockResolvedValue(listWithActive("oh-1"));
     const { result } = renderActiveAgent(queryClient);
-    await waitFor(() =>
-      expect(result.current.active.activeProfile?.id).toBe("oh-1"),
-    );
+    await waitFor(() => expect(result.current.active.isLoading).toBe(false));
+    expect(result.current.active.activeProfile).toBeNull();
 
     // Activating ACP invalidates the list, and that refetch fails.
     settingsKind.value = "acp";
@@ -109,12 +108,9 @@ describe("active agent profile after a failed refetch", () => {
     );
 
     expect(result.current.active.isError).toBe(false);
-    expect(result.current.active.agentKind).toBe("openhands");
+    expect(result.current.active.agentKind).toBeUndefined();
     expect(result.current.acp.isHomeAcp).toBe(false);
-    await expect(launch(queryClient)).resolves.toMatchObject({
-      agentProfileId: "oh-1",
-      agentProfileKind: "openhands",
-    });
+    await expect(launch(queryClient)).rejects.toThrow();
 
     listProfilesMock.mockResolvedValue(listWithActive("acp-1"));
     await act(() =>
@@ -155,7 +151,7 @@ describe("active agent profile after a failed refetch", () => {
     await expect(launch(queryClient)).rejects.toThrow();
   });
 
-  it("uses global settings on Cloud when no profile is active", async () => {
+  it("requires a saved ACP profile on Cloud too", async () => {
     const queryClient = new QueryClient();
     backendKind.value = "cloud";
     settingsKind.value = "acp";
@@ -166,10 +162,8 @@ describe("active agent profile after a failed refetch", () => {
     const { result } = renderActiveAgent(queryClient);
 
     await waitFor(() => expect(result.current.active.isLoading).toBe(false));
-    expect(result.current.active.agentKind).toBe("acp");
-    expect(result.current.acp.isHomeAcp).toBe(true);
-    await expect(launch(queryClient)).resolves.not.toHaveProperty(
-      "agentProfileId",
-    );
+    expect(result.current.active.agentKind).toBeUndefined();
+    expect(result.current.acp.isHomeAcp).toBe(false);
+    await expect(launch(queryClient)).rejects.toThrow();
   });
 });

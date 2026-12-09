@@ -7,26 +7,10 @@ import {
 } from "#/hooks/mutation/resolve-conversation-launch";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import AutomationService from "#/api/automation-service/automation-service.api";
-import { SUBSCRIPTION_LOGIN_REQUIRED_ERROR } from "#/api/agent-server-adapter";
 
-const {
-  listAgentProfiles,
-  getAgentProfile,
-  listLlmProfiles,
-  getLlmProfile,
-  getOpenAIStatus,
-  migrate,
-} = vi.hoisted(() => ({
+const { listAgentProfiles, getAgentProfile } = vi.hoisted(() => ({
   listAgentProfiles: vi.fn(),
   getAgentProfile: vi.fn(),
-  listLlmProfiles: vi.fn(),
-  getLlmProfile: vi.fn(),
-  getOpenAIStatus: vi.fn(),
-  migrate: vi.fn(),
-}));
-
-vi.mock("#/hooks/use-migrate-default-agent-profile", () => ({
-  ensureDefaultAgentProfileMigrated: migrate,
 }));
 
 vi.mock("#/api/agent-profiles-service/agent-profiles-service.api", () => ({
@@ -34,26 +18,9 @@ vi.mock("#/api/agent-profiles-service/agent-profiles-service.api", () => ({
   default: { listProfiles: listAgentProfiles, getProfile: getAgentProfile },
   WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME: "default",
 }));
-vi.mock("#/api/profiles-service/profiles-service.api", () => ({
-  __esModule: true,
-  default: { listProfiles: listLlmProfiles, getProfile: getLlmProfile },
-}));
-vi.mock("#/api/llm-subscription-service", () => ({
-  __esModule: true,
-  default: { getOpenAIStatus },
-}));
-
 const REVIEWER = {
   id: "profile-1",
   name: "reviewer",
-  agent_kind: "openhands",
-  revision: 1,
-  llm_profile_ref: "slow",
-  mcp_server_refs: null,
-};
-const DEFAULT = {
-  id: "profile-default",
-  name: "default",
   agent_kind: "openhands",
   revision: 1,
   llm_profile_ref: "slow",
@@ -70,26 +37,16 @@ const CLAUDE = {
 
 function arrange({
   activeId = null as string | null,
-  activeLlm = "slow" as string | null,
   detail = {} as Record<string, unknown>,
 } = {}) {
   listAgentProfiles.mockResolvedValue({
-    profiles: [REVIEWER, CLAUDE, DEFAULT],
+    profiles: [REVIEWER, CLAUDE],
     active_agent_profile_id: activeId,
   });
-  listLlmProfiles.mockResolvedValue({
-    profiles: [{ name: "slow" }, { name: "fast" }],
-    active_profile: activeLlm,
-  });
-  getLlmProfile.mockResolvedValue({
-    name: activeLlm ?? "slow",
-    config: { model: "openai/gpt-5", auth_type: "api_key" },
-  });
-  migrate.mockResolvedValue(true);
   getAgentProfile.mockImplementation(async (name: string) => ({
     name,
     profile: {
-      ...[REVIEWER, CLAUDE, DEFAULT].find((p) => p.name === name),
+      ...[REVIEWER, CLAUDE].find((p) => p.name === name),
       ...detail,
     },
   }));
@@ -114,58 +71,15 @@ function launch(
 describe("resolveConversationLaunch", () => {
   afterEach(() => vi.resetAllMocks());
 
-  it("runs the requested LLM on the picked profile", async () => {
-    arrange();
-
-    await expect(
-      launch({ agentProfileId: "profile-1", llmProfile: "fast" }),
-    ).resolves.toMatchObject({
-      agentProfileId: "profile-1",
-      llmProfileOverride: "fast",
-      llmProfile: "fast",
-    });
-  });
-
-  it("runs the active agent profile's own LLM on an implicit launch", async () => {
-    arrange({ activeId: "profile-1", activeLlm: "fast" });
-
-    const result = await launch();
-
-    expect(result).toMatchObject({
-      agentProfileId: "profile-1",
-      llmProfile: "slow",
-    });
-    expect(result.llmProfileOverride).toBeUndefined();
-  });
-
-  it("runs default on the active LLM profile on an implicit launch", async () => {
-    arrange({ activeId: "profile-default", activeLlm: "fast" });
-
-    await expect(launch()).resolves.toMatchObject({
-      llmProfileOverride: "fast",
-      llmProfile: "fast",
-    });
-  });
-
-  it("keeps an explicit pick on its own LLM", async () => {
-    arrange({ activeLlm: "fast" });
-
-    const result = await launch({ agentProfileId: "profile-1" });
-
-    expect(result).toMatchObject({ llmProfile: "slow" });
-    expect(result.llmProfileOverride).toBeUndefined();
-  });
-
-  it("runs default on the active LLM profile even when picked", async () => {
-    arrange({ activeLlm: "fast" });
-
-    await expect(
-      launch({ agentProfileId: "profile-default" }),
-    ).resolves.toMatchObject({
-      llmProfileOverride: "fast",
-      llmProfile: "fast",
-    });
-  });
+  it.each(["profile-1", "missing"])(
+    "rejects a missing or archived agent profile %s",
+    async (agentProfileId) => {
+      arrange({ activeId: "profile-2" });
+      await expect(launch({ agentProfileId })).rejects.toThrow(
+        "CONVERSATION$NO_ACTIVE_AGENT_PROFILE",
+      );
+    },
+  );
 
   it("refuses a local launch when no profile is active", async () => {
     arrange();
@@ -175,36 +89,6 @@ describe("resolveConversationLaunch", () => {
     );
   });
 
-  it.each([
-    [
-      "enabled with a router",
-      { enable_classify_and_switch_llm_tool: true, meta_profile_ref: "router" },
-      true,
-    ],
-    [
-      "enabled without a name, so the first router",
-      { enable_classify_and_switch_llm_tool: true, meta_profile_ref: null },
-      true,
-    ],
-    [
-      "disabled",
-      {
-        enable_classify_and_switch_llm_tool: false,
-        meta_profile_ref: "router",
-      },
-      false,
-    ],
-  ])(
-    "reports the profile's router when the routing tool is %s",
-    async (_case, detail, expected) => {
-      arrange({ activeId: "profile-1", detail });
-
-      await expect(launch()).resolves.toMatchObject({
-        profileHasRouter: expected,
-      });
-    },
-  );
-
   it("reports the ACP profile's server for the conversation tag", async () => {
     arrange({ activeId: "profile-2", detail: { acp_server: "claude-code" } });
 
@@ -212,36 +96,15 @@ describe("resolveConversationLaunch", () => {
       agentProfileId: "profile-2",
       agentProfileKind: "acp",
       acpServer: "claude-code",
-      profileHasRouter: false,
-    });
-  });
-
-  it("reads the profiles only after the default-profile migration settles", async () => {
-    arrange({ activeId: "profile-1" });
-    let finishMigration = () => {};
-    migrate.mockReturnValue(
-      new Promise<true>((resolve) => {
-        finishMigration = () => resolve(true);
-      }),
-    );
-
-    const pending = launch();
-    await Promise.resolve();
-    expect(listAgentProfiles).not.toHaveBeenCalled();
-
-    finishMigration();
-    await expect(pending).resolves.toMatchObject({
-      agentProfileId: "profile-1",
     });
   });
 
   it("still launches the profile when its detail cannot be read", async () => {
-    arrange({ activeId: "profile-1" });
+    arrange({ activeId: "profile-2" });
     getAgentProfile.mockRejectedValue(new Error("boom"));
 
     await expect(launch()).resolves.toMatchObject({
-      agentProfileId: "profile-1",
-      profileHasRouter: false,
+      agentProfileId: "profile-2",
     });
   });
 });
@@ -250,14 +113,14 @@ describe("launchConversation", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("does not create in a different environment after awaiting profiles", async () => {
-    arrange({ activeId: "profile-1" });
+    arrange({ activeId: "profile-2" });
     const original = activeStore.getActiveBackend();
     const active = vi
       .spyOn(activeStore, "getActiveBackend")
       .mockReturnValue(original);
     let finish!: (value: {
-      profiles: [];
-      active_agent_profile_id: "profile-1";
+      profiles: (typeof CLAUDE)[];
+      active_agent_profile_id: "profile-2";
     }) => void;
     listAgentProfiles.mockReturnValue(
       new Promise((resolve) => {
@@ -277,36 +140,10 @@ describe("launchConversation", () => {
       {},
     );
     active.mockReturnValue({ ...original, orgId: "different-org" });
-    finish({ profiles: [], active_agent_profile_id: "profile-1" });
+    finish({ profiles: [CLAUDE], active_agent_profile_id: "profile-2" });
     await expect(result).rejects.toThrow(
       "CONVERSATION$START_ENVIRONMENT_CHANGED",
     );
-    expect(create).not.toHaveBeenCalled();
-  });
-
-  it("refuses to launch on a subscription LLM that isn't connected", async () => {
-    arrange({ activeId: "profile-1", activeLlm: "slow" });
-    getLlmProfile.mockResolvedValue({
-      name: "slow",
-      config: { model: "openai/gpt-5", auth_type: "subscription" },
-    });
-    getOpenAIStatus.mockResolvedValue({ connected: false });
-    const create = vi.spyOn(
-      AgentServerConversationService,
-      "createConversation",
-    );
-
-    await expect(
-      launchConversation(
-        {
-          queryClient: new QueryClient(),
-          backendId: "local-1",
-          orgId: null,
-        },
-        {},
-      ),
-    ).rejects.toThrow(SUBSCRIPTION_LOGIN_REQUIRED_ERROR);
-    expect(getLlmProfile).toHaveBeenCalledWith("slow");
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -325,7 +162,7 @@ describe("launchConversation", () => {
     };
 
     function arrangeAutomationSetupLaunch() {
-      arrange({ activeId: "profile-1" });
+      arrange({ activeId: "profile-2" });
       const active = activeStore.getActiveBackend();
       const create = vi
         .spyOn(AgentServerConversationService, "createConversation")
