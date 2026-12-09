@@ -65,6 +65,7 @@ import {
   type MessagesHandle,
 } from "#/components/conversation-events/chat/messages";
 import { PendingUserMessages } from "./pending-user-messages";
+import { AgentSwitchBanner } from "./agent-switch-banner";
 import { QueuedMessagesShelf } from "./queued-messages-shelf";
 import { useUnifiedUploadFiles } from "#/hooks/mutation/use-unified-upload-files";
 import { validateFiles } from "#/utils/file-validation";
@@ -787,6 +788,9 @@ export function ChatInterface({
         minimal={isMinimalComposer}
       >
         <QueuedMessagesShelf />
+        {conversationId && (
+          <AgentSwitchBanner conversationId={conversationId} />
+        )}
         {conversationId &&
           !isMinimalComposer &&
           curAgentState !== AgentState.RUNNING && (
