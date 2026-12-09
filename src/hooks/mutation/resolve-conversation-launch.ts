@@ -1,41 +1,26 @@
 import { assertActiveEnvironment } from "#/utils/assert-active-environment";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import type { QueryClient } from "@tanstack/react-query";
-import type { AgentKind } from "@openhands/typescript-client";
 import AgentProfilesService, {
-  WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME,
   type AgentProfileListResponse,
 } from "#/api/agent-profiles-service/agent-profiles-service.api";
-import { profileHasRouter } from "#/api/agent-profiles-service/profile-behavior";
-import ProfilesService from "#/api/profiles-service/profiles-service.api";
-import { assertSubscriptionAuthReady } from "#/api/agent-server-adapter";
 import AgentServerConversationService, {
   type CreateConversationOptions,
 } from "#/api/conversation-service/agent-server-conversation-service.api";
 import type { AppConversationStartTask } from "#/api/conversation-service/agent-server-conversation-service.types";
-import { mergeStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import {
   AGENT_PROFILES_QUERY_KEYS,
   AGENT_PROFILES_RETRY_OPTIONS,
-  LLM_PROFILES_QUERY_KEYS,
   SETUP_QUERY_KEYS,
 } from "#/hooks/query/query-keys";
 import type { DeploymentCapabilities } from "#/manifests/types";
-import { ensureDefaultAgentProfileMigrated } from "#/hooks/use-migrate-default-agent-profile";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 
 export interface ConversationLaunch {
   agentProfileId: string;
-  agentProfileKind?: AgentKind;
-  /** Runs the agent profile with this LLM profile instead of its own. */
-  llmProfileOverride?: string;
-  /** The LLM profile the launch runs, when Canvas can tell. */
-  llmProfile?: string;
-  /** Local only: the launched profile carries a Model Router. */
-  profileHasRouter?: boolean;
-  /** Local only: the launched ACP profile's server, for the conversation tag. */
+  agentProfileKind: "acp";
   acpServer?: string;
 }
 
@@ -53,10 +38,7 @@ export interface ResolveConversationLaunchOptions {
 export async function resolveConversationLaunch(
   options: ResolveConversationLaunchOptions,
 ): Promise<ConversationLaunch> {
-  const { queryClient, backendId, orgId, agentProfileId, llmProfile } = options;
-  // `default` must carry the global settings it used to launch from before
-  // it launches by id; a failed migration fails the launch and retries next time.
-  await ensureDefaultAgentProfileMigrated(queryClient, backendId);
+  const { queryClient, backendId, orgId, agentProfileId } = options;
   // Await the list from the shared query cache: a send fired before the home
   // query resolves must still launch from the active profile.
   const agentProfiles: AgentProfileListResponse =
@@ -70,82 +52,32 @@ export async function resolveConversationLaunch(
 
   const requestedAgentProfileId =
     agentProfileId ?? agentProfiles.active_agent_profile_id ?? undefined;
-  if (!requestedAgentProfileId) {
-    throw new Error(i18n.t(I18nKey.CONVERSATION$NO_ACTIVE_AGENT_PROFILE));
-  }
-  const profile = agentProfiles.profiles?.find(
+  const profile = agentProfiles.profiles.find(
     (p) => p.id === requestedAgentProfileId,
   );
-  let llmProfileOverride: string | undefined;
-  if (profile?.agent_kind === "openhands" && profile.llm_profile_ref) {
-    // Await the list rather than a render snapshot: a send fired before the
-    // LLM-profile query loads must still validate the ref.
-    const llm = await queryClient
-      .ensureQueryData({
-        queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
-        queryFn: ProfilesService.listProfiles,
-        retry: false,
-        meta: { disableToast: true },
-      })
-      .catch(() => null);
-    const llmProfileExists =
-      llm?.profiles.some((p) => p.name === profile.llm_profile_ref) ?? false;
-    // A profile runs its own LLM, which the home pill shows; `default`'s is the
-    // active LLM profile. A ref that's gone falls back to the active profile.
-    const preferredLlmProfile =
-      llmProfile ||
-      (!llmProfileExists ||
-      profile.name === WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME
-        ? llm?.active_profile
-        : null);
-    if (
-      preferredLlmProfile &&
-      preferredLlmProfile !== profile.llm_profile_ref
-    ) {
-      llmProfileOverride = preferredLlmProfile;
-    }
+  if (!profile?.id || profile.agent_kind !== "acp") {
+    throw new Error(i18n.t(I18nKey.CONVERSATION$NO_ACTIVE_AGENT_PROFILE));
   }
-
-  const detail = profile
-    ? await queryClient
-        .fetchQuery({
-          queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
-            backendId,
-            orgId,
-            profile.name,
-          ),
-          queryFn: () => AgentProfilesService.getProfile(profile.name),
-          ...AGENT_PROFILES_RETRY_OPTIONS,
-          meta: { disableToast: true },
-        })
-        // Router and tag are extras: the server still launches the profile.
-        .catch(() => null)
-    : null;
-  const stored = detail?.profile;
-
+  const detail = await queryClient
+    .fetchQuery({
+      queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
+        backendId,
+        orgId,
+        profile.name,
+      ),
+      queryFn: () => AgentProfilesService.getProfile(profile.name),
+      ...AGENT_PROFILES_RETRY_OPTIONS,
+      meta: { disableToast: true },
+    })
+    .catch(() => null);
   return {
-    agentProfileId: requestedAgentProfileId,
-    agentProfileKind: profile?.agent_kind,
-    llmProfileOverride,
-    llmProfile:
-      profile?.agent_kind === "openhands"
-        ? (llmProfileOverride ?? profile.llm_profile_ref ?? undefined)
+    agentProfileId: profile.id,
+    agentProfileKind: "acp",
+    acpServer:
+      detail?.profile.agent_kind === "acp"
+        ? detail.profile.acp_server
         : undefined,
-    profileHasRouter:
-      stored?.agent_kind === "openhands" && profileHasRouter(stored),
-    acpServer: stored?.agent_kind === "acp" ? stored.acp_server : undefined,
   };
-}
-
-/** Fail before creating a conversation whose subscription LLM isn't connected. */
-async function assertLaunchLlmReady(llmProfile: string): Promise<void> {
-  let config: unknown;
-  try {
-    ({ config } = await ProfilesService.getProfile(llmProfile));
-  } catch {
-    return;
-  }
-  await assertSubscriptionAuthReady({ llm: config });
 }
 
 /**
@@ -180,9 +112,6 @@ export async function launchConversation(
     agentProfileId,
     llmProfile,
   });
-  if (launch.llmProfile) {
-    await assertLaunchLlmReady(launch.llmProfile);
-  }
   const setupCapabilities = options.automationSetup
     ? {
         automationSetupCapabilities:
@@ -190,32 +119,9 @@ export async function launchConversation(
       }
     : {};
   assertActiveEnvironment(requestedEnvironment);
-  const task = await AgentServerConversationService.createConversation({
+  return AgentServerConversationService.createConversation({
     ...options,
     ...setupCapabilities,
-    ...launchProfileOptions(launch),
+    ...launch,
   });
-  // The chat LLM picker names this profile even when several share a model.
-  if (task.app_conversation_id && launch.llmProfile) {
-    mergeStoredConversationMetadata(task.app_conversation_id, {
-      active_profile: launch.llmProfile,
-    });
-  }
-  return task;
-}
-
-function launchProfileOptions(
-  launch: ConversationLaunch,
-): Partial<CreateConversationOptions> {
-  return {
-    agentProfileId: launch.agentProfileId,
-    agentProfileKind: launch.agentProfileKind,
-    // Title generation uses the same LLM as the agent (#16885).
-    agentLlmProfileRef: launch.llmProfile,
-    ...(launch.llmProfileOverride
-      ? { agentLlmProfileOverride: launch.llmProfileOverride }
-      : {}),
-    ...(launch.profileHasRouter ? { profileHasRouter: true } : {}),
-    ...(launch.acpServer ? { acpServer: launch.acpServer } : {}),
-  };
 }
