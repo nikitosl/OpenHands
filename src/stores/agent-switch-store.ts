@@ -5,6 +5,7 @@ import { pauseConversation } from "#/hooks/mutation/conversation-mutation-utils"
 import {
   buildAgentTransferMessage,
   buildHandoffRequestPrompt,
+  loadAgentSessionSummary,
   loadUserMessages,
   waitForHandoffReply,
 } from "#/utils/agent-transfer";
@@ -72,6 +73,9 @@ export async function runAgentSwitch(options: {
       signal: wait.signal,
     });
     if (isCancelled) return;
+    // Read after the handoff wait so the summary covers the handoff reply.
+    const sessionSummary = await loadAgentSessionSummary(conversationId);
+    if (isCancelled) return;
 
     const created = await options.createConversation(options.variables);
     // The old agent has normally answered and gone idle; a failed stop must
@@ -85,6 +89,7 @@ export async function runAgentSwitch(options: {
         toAgent,
         handoffReply,
         userMessages,
+        sessionSummary,
       }),
     );
     options.navigate(`/conversations/${created.conversation_id}`);
