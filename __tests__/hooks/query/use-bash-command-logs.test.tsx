@@ -56,7 +56,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function setActiveBackend(kind: "cloud" | "local") {
+function setActiveBackend(kind: "local" | "local") {
   useActiveBackendMock.mockReturnValue({
     backend: { id: "bk-1", kind },
     orgId: null,
@@ -112,7 +112,7 @@ afterEach(() => {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("useBashCommandLogs — cloud sandbox state handling", () => {
-  beforeEach(() => setActiveBackend("cloud"));
+  beforeEach(() => setActiveBackend("local"));
 
   it.each([
     { status: "MISSING" as const, issue: "missing" },
@@ -431,7 +431,7 @@ describe("useBashCommandLogs — local backend", () => {
 
 describe("useBashCommandLogs — cloud runs without a conversation (script automations)", () => {
   beforeEach(() => {
-    setActiveBackend("cloud");
+    setActiveBackend("local");
     setNoConversation();
   });
 

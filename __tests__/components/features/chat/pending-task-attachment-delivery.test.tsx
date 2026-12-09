@@ -46,7 +46,7 @@ beforeEach(() => {
       name: "Cloud",
       host: "https://example.test",
       apiKey: "",
-      kind: "cloud",
+      kind: "local",
     },
   ]);
   setActiveSelection({ backendId: "cloud", orgId: "org-1" });

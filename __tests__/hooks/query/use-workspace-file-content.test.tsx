@@ -303,7 +303,7 @@ describe("useWorkspaceFileContent", () => {
       getActiveBackendMock.mockReturnValue({
         backend: {
           id: "cloud-1",
-          kind: "cloud",
+          kind: "local",
           host: "https://app.all-hands.dev",
         },
         orgId: "org-1",

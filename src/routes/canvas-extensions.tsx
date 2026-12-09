@@ -234,11 +234,7 @@ export default function CanvasExtensionsScreen() {
               <p className="mt-2 text-sm text-tertiary-light">
                 {isCanvasExtensionsUnsupportedError(query.error)
                   ? query.error.message
-                  : backend.kind === "cloud"
-                    ? new CanvasExtensionsUnsupportedError("cloud-backend")
-                        .message
-                    : new CanvasExtensionsUnsupportedError("no-backend")
-                        .message}
+                  : new CanvasExtensionsUnsupportedError("no-backend").message}
               </p>
             </div>
           ) : support.isLoading || query.isLoading ? (
@@ -285,11 +281,7 @@ export default function CanvasExtensionsScreen() {
                         setPendingAction({ type: "enable", extension });
                       }
                     }}
-                    onRefresh={
-                      backend.kind === "cloud"
-                        ? undefined
-                        : () => refresh.mutate(extension)
-                    }
+                    onRefresh={() => refresh.mutate(extension)}
                     onUninstall={
                       canManage
                         ? () =>

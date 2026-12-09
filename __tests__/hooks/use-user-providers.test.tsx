@@ -18,7 +18,7 @@ const cloudBackend: Backend = {
   name: "OpenHands Enterprise",
   host: "https://ohe.example.com",
   apiKey: "cloud-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 const wrapper = ({ children }: { children: React.ReactNode }) => {

@@ -13,7 +13,6 @@ import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import { getApiErrorBody } from "#/utils/api-error-message";
 import { useTracking } from "#/hooks/use-tracking";
-import { notifySuperAdminSetupStep } from "#/components/features/setup-guide/super-admin-setup-step-event";
 import { useSetupCapabilities } from "#/hooks/query/use-manifest-capabilities";
 import { useSetupPrerequisites } from "#/hooks/query/use-manifest-prerequisites";
 import { useNativeGitIntegrations } from "#/hooks/query/use-native-git-integrations";
@@ -84,7 +83,7 @@ const NO_SERVICE_ERRORS: MappedManifestErrors = {
  * that account's token. On an OpenHands Enterprise instance (`self_hosted`)
  * the field therefore has nothing to ask and is not shown while the provider
  * is connected. It keeps its default, so the config still names a secret.
- * OpenHands Cloud and local backends show it as declared.
+ * Local backends show it as declared.
  */
 const CONNECTED_PROVIDER_SECRET_FIELDS: Record<string, Provider> = {
   githubTokenSecret: "github",
@@ -524,7 +523,6 @@ export function SetupDialog({ entry, onClose }: SetupDialogProps) {
         setupMode,
       });
       // An assisted setup only starts the conversation that creates it.
-      if (setupMode === "direct") notifySuperAdminSetupStep("first-automation");
       const destination = getDestination(response);
       if (destination) navigate(destination, { replace: true });
       else onClose();

@@ -34,7 +34,7 @@ const cloudBackend: Backend = {
   name: "Production",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 function renderPinnedHook<T>(hook: () => T) {
@@ -154,26 +154,6 @@ describe("useHomePinnedAutomations on a local backend", () => {
     expect(window.localStorage.getItem(legacyKey)).toBe(
       JSON.stringify(["legacy"]),
     );
-  });
-});
-
-describe("useHomePinnedAutomations on a cloud backend", () => {
-  it("keeps pins in localStorage and never writes them to settings", async () => {
-    // Arrange
-    activate(cloudBackend);
-    const { result } = renderPinnedHook(() => useHomePinnedAutomations());
-
-    // Act
-    act(() => result.current.pin("a"));
-
-    // Assert
-    await waitFor(() => expect(result.current.pinnedIds).toEqual(["a"]));
-    expect(
-      window.localStorage.getItem(
-        getHomePinnedAutomationsKey(cloudBackend.id, null),
-      ),
-    ).toBe(JSON.stringify(["a"]));
-    expect(SettingsService.saveSettings).not.toHaveBeenCalled();
   });
 });
 

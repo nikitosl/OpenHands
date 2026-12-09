@@ -1,16 +1,9 @@
-import React from "react";
 import { Provider } from "#/types/settings";
 import type { BackendKind } from "#/api/backend-registry/types";
 import type { WorkspaceMode } from "#/api/conversation-metadata-store";
-import type { CloudConnectionSource } from "#/services/cloud-funnel-analytics";
-import { getCachedAgentServerVersion } from "#/api/agent-server-compatibility";
-import { useActiveBackend } from "#/contexts/active-backend-context";
-import { useAutomationSdkVersion } from "#/hooks/query/use-automation-sdk-version";
-import {
-  type BackendConnectionMethod,
-  getBackendTelemetryProperties,
-} from "#/services/telemetry-context";
-import { setTelemetryBackendContext, trackEvent } from "#/services/telemetry";
+
+type BackendConnectionMethod = "manual" | "cloud_login";
+type CloudConnectionSource = string;
 
 /**
  * Stable semantic identifier for an onboarding link or CTA. Identifies the
@@ -47,38 +40,8 @@ export type OnboardingLinkSurface = "landing_checklist" | "onboarding_modal";
  * backend settings because they can be stale while a backend changes.
  */
 export const useTracking = () => {
-  const { backend } = useActiveBackend();
-  const automationSdkVersion = useAutomationSdkVersion();
-
-  const getBackendTelemetryContext = React.useCallback(
-    () => ({
-      backendKind: backend.kind,
-      agentServerVersion:
-        backend.kind === "local"
-          ? getCachedAgentServerVersion(backend.host)
-          : null,
-      automationSdkVersion: automationSdkVersion ?? null,
-    }),
-    [automationSdkVersion, backend.host, backend.kind],
-  );
-
-  React.useEffect(() => {
-    setTelemetryBackendContext(getBackendTelemetryContext());
-  }, [getBackendTelemetryContext]);
-
-  // Common properties included in all tracking events
-  const commonProperties = {
-    current_url: window.location.href,
-  };
-
-  /**
-   * PostHog enforces the canonical consent state configured by telemetry.ts.
-   * Backend settings are not a capture gate because they can be stale while a
-   * backend is being added or switched.
-   */
-  const track = (event: string, properties: Record<string, unknown> = {}) => {
-    setTelemetryBackendContext(getBackendTelemetryContext());
-    void trackEvent(event, { ...commonProperties, ...properties });
+  const track = (_event: string, _properties: Record<string, unknown> = {}) => {
+    // Agentic Harness UI does not collect product analytics.
   };
 
   const trackLoginButtonClick = ({ provider }: { provider: Provider }) => {
@@ -407,12 +370,10 @@ export const useTracking = () => {
     backendVersion?: string | null;
   }) => {
     track("backend_added", {
-      ...getBackendTelemetryProperties({
-        backendKind,
-        agentServerVersion,
-        backendVersion,
-        connectionMethod,
-      }),
+      backend_kind: backendKind,
+      connection_method: connectionMethod,
+      agent_server_version: agentServerVersion,
+      backend_version: backendVersion,
       has_api_key: hasApiKey,
       source,
     });

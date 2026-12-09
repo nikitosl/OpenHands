@@ -4,14 +4,12 @@ import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
 import { useSettings } from "#/hooks/query/use-settings";
 import { AvailableLanguages } from "#/i18n";
 import { DEFAULT_SETTINGS } from "#/services/settings";
-import { setTelemetryConsent } from "#/services/telemetry";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { SettingsSwitch } from "#/components/features/settings/settings-switch";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { I18nKey } from "#/i18n/declaration";
 import { LanguageInput } from "#/components/features/settings/app-settings/language-input";
 import { ThemeInput } from "#/components/features/settings/app-settings/theme-input";
-import { GettingStartedChecklistSwitch } from "#/components/features/settings/app-settings/getting-started-checklist-switch";
 import { RecommendedAutomationsSwitch } from "#/components/features/settings/app-settings/recommended-automations-switch";
 import { VoiceInputSettings } from "#/components/features/settings/app-settings/voice-input-settings";
 import {
@@ -26,7 +24,6 @@ import { useLlmProfiles } from "#/hooks/query/use-llm-profiles";
 import { useFreeModels } from "#/hooks/query/use-free-models";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { formatModelNameForDisplay } from "#/utils/format-model-name";
-import { getLockedCloudHost } from "#/api/agent-server-config";
 
 const AUTOMATIC_TITLE_LLM_PROFILE_KEY = "__automatic__";
 
@@ -47,15 +44,11 @@ function AppSettingsForm() {
 
   const { mutate: saveSettings, isPending } = useSaveSettings();
   const { data: settings, isLoading } = useSettings();
-  const activeBackend = useActiveBackend();
-  const isCloudBackend = activeBackend.backend.kind === "cloud";
   const { data: llmProfiles, isLoading: areLlmProfilesLoading } =
     useLlmProfiles();
   const freeModels = useFreeModels();
 
   const [languageInputHasChanged, setLanguageInputHasChanged] =
-    React.useState(false);
-  const [analyticsSwitchHasChanged, setAnalyticsSwitchHasChanged] =
     React.useState(false);
   const [
     soundNotificationsSwitchHasChanged,
@@ -109,9 +102,6 @@ function AppSettingsForm() {
     )?.value;
     const language = languageValue || DEFAULT_SETTINGS.language;
 
-    const enableAnalytics = isCloudBackend
-      ? true
-      : formData.get("enable-analytics-switch")?.toString() === "on";
     const enableSoundNotifications =
       formData.get("enable-sound-notifications-switch")?.toString() === "on";
 
@@ -125,7 +115,6 @@ function AppSettingsForm() {
     saveSettings(
       {
         language,
-        ...(!isCloudBackend && { user_consents_to_analytics: enableAnalytics }),
         enable_sound_notifications: enableSoundNotifications,
         git_user_name: gitUserName,
         git_user_email: gitUserEmail,
@@ -133,10 +122,8 @@ function AppSettingsForm() {
       },
       {
         onSuccess: () => {
-          void setTelemetryConsent(enableAnalytics ? "granted" : "denied");
           displaySuccessToast(t(I18nKey.SETTINGS$SAVED));
           setLanguageInputHasChanged(false);
-          setAnalyticsSwitchHasChanged(false);
           setSoundNotificationsSwitchHasChanged(false);
           setGitUserNameHasChanged(false);
           setGitUserEmailHasChanged(false);
@@ -161,12 +148,6 @@ function AppSettingsForm() {
     setLanguageInputHasChanged(selectedLanguage !== currentLanguage);
   };
 
-  const checkIfAnalyticsSwitchHasChanged = (checked: boolean) => {
-    // Treat null as true since analytics is opt-in by default
-    const currentAnalytics = settings?.user_consents_to_analytics ?? true;
-    setAnalyticsSwitchHasChanged(checked !== currentAnalytics);
-  };
-
   const checkIfSoundNotificationsSwitchHasChanged = (checked: boolean) => {
     const currentSoundNotifications = !!settings?.enable_sound_notifications;
     setSoundNotificationsSwitchHasChanged(
@@ -186,7 +167,6 @@ function AppSettingsForm() {
 
   const formIsClean =
     !languageInputHasChanged &&
-    !analyticsSwitchHasChanged &&
     !soundNotificationsSwitchHasChanged &&
     selectedTitleLlmProfile === storedTitleLlmProfile &&
     !gitUserNameHasChanged &&
@@ -215,23 +195,6 @@ function AppSettingsForm() {
           <ThemeInput />
 
           <SettingsSwitch
-            testId="enable-analytics-switch"
-            name={isCloudBackend ? undefined : "enable-analytics-switch"}
-            defaultIsToggled={
-              isCloudBackend
-                ? true
-                : (settings.user_consents_to_analytics ?? true)
-            }
-            isToggled={isCloudBackend ? true : undefined}
-            isDisabled={isCloudBackend}
-            onToggle={
-              isCloudBackend ? undefined : checkIfAnalyticsSwitchHasChanged
-            }
-          >
-            {t(I18nKey.ANALYTICS$SEND_ANONYMOUS_DATA)}
-          </SettingsSwitch>
-
-          <SettingsSwitch
             testId="enable-sound-notifications-switch"
             name="enable-sound-notifications-switch"
             defaultIsToggled={!!settings.enable_sound_notifications}
@@ -240,8 +203,6 @@ function AppSettingsForm() {
             {t(I18nKey.SETTINGS$SOUND_NOTIFICATIONS)}
           </SettingsSwitch>
 
-          {/* Locked-to-Cloud never shows the checklist (OHE-3683). */}
-          {getLockedCloudHost() === null && <GettingStartedChecklistSwitch />}
           <RecommendedAutomationsSwitch />
 
           <div className="border-t border-border pt-6 mt-2">
@@ -268,15 +229,12 @@ function AppSettingsForm() {
                 );
               }}
             />
-            {/* Locked-to-Cloud blocks the Canvas LLM page (OHE-3457). */}
-            {getLockedCloudHost() === null && (
-              <NavigationLink
-                to="/settings/llm"
-                className="mt-3 inline-block text-sm text-link hover:underline"
-              >
-                {t(I18nKey.SETTINGS$MANAGE_LLM_PROFILES)}
-              </NavigationLink>
-            )}
+            <NavigationLink
+              to="/settings/llm"
+              className="mt-3 inline-block text-sm text-link hover:underline"
+            >
+              {t(I18nKey.SETTINGS$MANAGE_LLM_PROFILES)}
+            </NavigationLink>
           </div>
 
           <VoiceInputSettings />

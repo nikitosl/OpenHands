@@ -1,37 +1,31 @@
-import { useTranslation } from "react-i18next";
-import OpenHandsLogo from "#/assets/branding/openhands-logo.svg?react";
+import AgenticHarnessLogo from "#/assets/branding/agentic-harness-logo.svg?react";
 import { NavigationLink } from "#/components/shared/navigation-link";
-import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 
 const DEFAULT_LOGO_WIDTH = 46;
 const DEFAULT_LOGO_HEIGHT = 30;
+const PRODUCT_NAME = "Agentic Harness UI";
 
-export type OpenHandsLogoButtonProps = {
+export type AgenticHarnessLogoButtonProps = {
   className?: string;
-  /** Applied to the root `<svg>` (e.g. `max-w-none` so Tailwind preflight doesn’t clamp wide marks inside a narrow flex slot). */
   logoClassName?: string;
   logoWidth?: number;
   logoHeight?: number;
 };
 
-export function OpenHandsLogoButton({
+export function AgenticHarnessLogoButton({
   className,
   logoClassName,
   logoWidth = DEFAULT_LOGO_WIDTH,
   logoHeight = DEFAULT_LOGO_HEIGHT,
-}: OpenHandsLogoButtonProps = {}) {
-  const { t } = useTranslation("openhands");
-
-  const ariaLabel = t(I18nKey.BRANDING$OPENHANDS_LOGO);
-
+}: AgenticHarnessLogoButtonProps = {}) {
   return (
     <NavigationLink
       to="/conversations"
-      aria-label={ariaLabel}
+      aria-label={PRODUCT_NAME}
       className={cn(className)}
     >
-      <OpenHandsLogo
+      <AgenticHarnessLogo
         width={logoWidth}
         height={logoHeight}
         className={cn(

@@ -253,7 +253,7 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       {
         id: "history-cloud",
         name: "Cloud",
-        kind: "cloud",
+        kind: "local",
         host: "https://cloud.test",
         apiKey: "test-key",
       },
@@ -313,7 +313,7 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       {
         id: "history-cloud",
         name: "Cloud",
-        kind: "cloud",
+        kind: "local",
         host: "https://cloud.test",
         apiKey: "test-key",
       },
@@ -374,7 +374,7 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       {
         id: "scoped-cloud",
         name: "Cloud",
-        kind: "cloud",
+        kind: "local",
         host: "https://cloud.test",
         apiKey: "test",
       },

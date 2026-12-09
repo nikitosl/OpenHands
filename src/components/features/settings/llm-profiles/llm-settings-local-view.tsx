@@ -11,7 +11,6 @@ import { ProfileNameInput } from "./profile-name-input";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { LlmSettingsScreen } from "#/routes/llm-settings";
 import { LLM_PROVIDER_CONNECTION_KEY } from "#/constants/llm-provider-connection";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useSaveLlmProfile } from "#/hooks/mutation/use-save-llm-profile";
 import { useActivateLlmProfile } from "#/hooks/mutation/use-activate-llm-profile";
 import { useLlmProfiles } from "#/hooks/query/use-llm-profiles";
@@ -149,9 +148,7 @@ export function LlmSettingsLocalView() {
   // Provider connections are available on the local agent-server and on cloud
   // when an org is bound (the org-scoped CRUD routes). A cloud backend without
   // an org (legacy API keys) cannot address them.
-  const { backend, orgId } = useActiveBackend();
-  const supportsConnections =
-    backend.kind === "local" || (backend.kind === "cloud" && !!orgId);
+  const supportsConnections = true;
 
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [profileName, setProfileName] = useState("");
@@ -353,7 +350,6 @@ export function LlmSettingsLocalView() {
       values: saveControl.values,
       view: saveControl.view,
       supportsConnections,
-      isCloud: backend.kind === "cloud",
     });
 
     const model = typeof llmConfig.model === "string" ? llmConfig.model : "";
@@ -434,7 +430,6 @@ export function LlmSettingsLocalView() {
     profileName,
     viewMode,
     editingProfile,
-    backend.kind,
     profilesData?.active_profile,
     saveProfile,
     activateProfile,

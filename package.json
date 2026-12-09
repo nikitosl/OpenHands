@@ -1,20 +1,20 @@
 {
-  "name": "@openhands/agent-canvas",
+  "name": "agentic-harness-ui",
   "version": "1.48.0",
-  "description": "Agent Canvas UI for OpenHands - run AI coding agents with a visual interface",
+  "description": "Local control center for ACP-compatible coding agents",
   "license": "MIT",
   "private": true,
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OpenHands/OpenHands"
+    "url": "https://github.com/nikitosl/agentic-harness-ui"
   },
-  "homepage": "https://github.com/OpenHands/OpenHands#readme",
+  "homepage": "https://github.com/nikitosl/agentic-harness-ui#readme",
   "bugs": {
-    "url": "https://github.com/OpenHands/OpenHands/issues"
+    "url": "https://github.com/nikitosl/agentic-harness-ui/issues"
   },
   "bin": {
-    "agent-canvas": "bin/agent-canvas.mjs"
+    "agentic-harness-ui": "bin/agent-canvas.mjs"
   },
   "engines": {
     "node": ">=24"

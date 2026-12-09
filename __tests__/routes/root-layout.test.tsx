@@ -13,9 +13,6 @@ const changeLanguageMock = vi.fn();
 const ensureActiveProfileMock = vi.fn();
 const migrateEnabledSkillsMock = vi.fn();
 const migrateDefaultAgentProfileMock = vi.fn();
-const syncTelemetryConsentMock = vi.fn();
-const syncAutomationTelemetryConsentMock = vi.fn();
-const telemetryIdentityMock = vi.fn();
 const syncDocumentLanguageMock = vi.fn();
 
 vi.mock("#/hooks/query/use-config", () => ({
@@ -32,18 +29,6 @@ vi.mock("#/hooks/use-migrate-enabled-skills", () => ({
 
 vi.mock("#/hooks/use-migrate-default-agent-profile", () => ({
   useMigrateDefaultAgentProfile: () => migrateDefaultAgentProfileMock(),
-}));
-
-vi.mock("#/hooks/use-sync-telemetry-consent", () => ({
-  useSyncTelemetryConsent: () => syncTelemetryConsentMock(),
-}));
-
-vi.mock("#/hooks/use-sync-automation-telemetry-consent", () => ({
-  useSyncAutomationTelemetryConsent: () => syncAutomationTelemetryConsentMock(),
-}));
-
-vi.mock("#/hooks/use-telemetry-identity", () => ({
-  useTelemetryIdentity: () => telemetryIdentityMock(),
 }));
 
 vi.mock("#/hooks/use-sync-document-language", () => ({
@@ -63,7 +48,7 @@ vi.mock(
 );
 
 vi.mock("#/hooks/use-app-title", () => ({
-  useAppTitle: () => "OpenHands",
+  useAppTitle: () => "Agentic Harness UI",
 }));
 
 vi.mock("#/components/features/sidebar/sidebar", () => ({
@@ -101,10 +86,6 @@ vi.mock("#/components/features/backends/environment-switch-overlay", () => ({
 
 vi.mock("#/components/features/command-menu/command-menu", () => ({
   CommandMenu: () => <div data-testid="command-menu" />,
-}));
-
-vi.mock("#/components/features/onboarding", () => ({
-  OnboardingHost: () => <div data-testid="onboarding-host" />,
 }));
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -289,12 +270,9 @@ describe("root layout", () => {
     expect(changeLanguageMock).toHaveBeenCalledWith("en");
     expect(migrateEnabledSkillsMock).toHaveBeenCalledOnce();
     expect(migrateDefaultAgentProfileMock).toHaveBeenCalledOnce();
-    expect(syncTelemetryConsentMock).toHaveBeenCalledOnce();
-    expect(syncAutomationTelemetryConsentMock).toHaveBeenCalledOnce();
-    expect(telemetryIdentityMock).toHaveBeenCalledOnce();
     expect(ensureActiveProfileMock).toHaveBeenCalledOnce();
     expect(syncDocumentLanguageMock).toHaveBeenCalledOnce();
-    expect(document.title).toBe("OpenHands");
+    expect(document.title).toBe("Agentic Harness UI");
     expect(
       await screen.findByTestId("environment-switch-overlay"),
     ).toBeInTheDocument();
@@ -397,17 +375,6 @@ describe("root layout", () => {
     renderMainApp("/settings/conversations/abc-123");
 
     expect(screen.getByTestId("mobile-menu-bar")).toBeInTheDocument();
-  });
-
-  it("renders the onboarding host only when preview mode is requested", () => {
-    const { unmount } = renderMainApp("/settings");
-
-    expect(screen.queryByTestId("onboarding-host")).not.toBeInTheDocument();
-    unmount();
-
-    renderMainApp("/settings?previewOnboardingStep=2");
-
-    expect(screen.getByTestId("onboarding-host")).toBeInTheDocument();
   });
 
   it("renders the lazy alert banner when the backend reports an error", async () => {

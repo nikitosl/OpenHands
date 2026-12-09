@@ -16,7 +16,6 @@ import { useProviderConnections } from "#/hooks/query/use-provider-connections";
 import { useActivateLlmProfile } from "#/hooks/mutation/use-activate-llm-profile";
 import { useSaveLlmProfile } from "#/hooks/mutation/use-save-llm-profile";
 import { useCanManageOrgProfiles } from "#/hooks/use-can-manage-org-profiles";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import {
   displayErrorToast,
   displaySuccessToast,
@@ -43,9 +42,7 @@ export function LlmProfilesManager({
   // Provider connections exist on the local agent-server and on cloud when an
   // org is bound (the org-scoped CRUD routes). A cloud backend without an org
   // (legacy API keys) cannot address them, so the manager stays hidden there.
-  const { backend, orgId } = useActiveBackend();
-  const supportsConnections =
-    backend.kind === "local" || (backend.kind === "cloud" && !!orgId);
+  const supportsConnections = true;
   const {
     data: connections,
     isLoading: isLoadingConnections,

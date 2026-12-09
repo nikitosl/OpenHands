@@ -4,16 +4,11 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
-import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
-import {
-  getConversationState,
-  setConversationState,
-} from "#/utils/conversation-local-storage";
-import { useActiveBackend } from "#/contexts/active-backend-context";
+import { getConversationState } from "#/utils/conversation-local-storage";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import {
@@ -93,7 +88,6 @@ function restorePlanningConversationIds(options: {
  */
 export const useHandlePlanClick = () => {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const {
     setConversationMode,
     setSubConversationTaskId,
@@ -102,8 +96,6 @@ export const useHandlePlanClick = () => {
     localPlanningConversationId,
   } = useConversationStore();
   const { data: conversation } = useActiveConversation();
-  const { mutate: createConversation, isPending: isCreatingCloudConversation } =
-    useCreateConversation();
   const {
     mutate: createLocalPlanningConversation,
     isPending: isCreatingLocalPlanningConversation,
@@ -123,18 +115,14 @@ export const useHandlePlanClick = () => {
     },
   });
 
-  // On local backends the agent-server reports the planner helper back on the
-  // parent's `sub_conversation_ids` (it was created with
-  // `parent_conversation_id`), so that is the authoritative handle. Cloud
-  // sub-conversations are driven by their own task/socket plumbing.
-  const isLocalBackend = backend.kind !== "cloud";
   const { data: rawSubConversations } = useSubConversations(
-    isLocalBackend ? conversation?.sub_conversation_ids : undefined,
+    conversation?.sub_conversation_ids,
   );
 
-  const serverPlanningConversationId = isLocalBackend
-    ? findPlannerConversationId(rawSubConversations, conversation?.id)
-    : null;
+  const serverPlanningConversationId = findPlannerConversationId(
+    rawSubConversations,
+    conversation?.id,
+  );
 
   // Restore planning conversation ids on conversation load. This handles page
   // refreshes while cloud or local planning conversation creation is in
@@ -159,17 +147,12 @@ export const useHandlePlanClick = () => {
     setSubConversationTaskId,
   ]);
 
-  const hasCloudPlanner = !!(
-    (conversation?.sub_conversation_ids &&
-      conversation.sub_conversation_ids.length > 0) ||
-    subConversationTaskId
-  );
   // Whether a planner helper already exists for this conversation — callers
   // (e.g. the `/plan <task>` interceptor) use this to decide whether they can
   // send a message to the planner immediately, or must wait for creation.
-  const hasPlanner = isLocalBackend
-    ? !!(localPlanningConversationId || serverPlanningConversationId)
-    : hasCloudPlanner;
+  const hasPlanner = !!(
+    localPlanningConversationId || serverPlanningConversationId
+  );
 
   const handlePlanClick = useCallback(
     (
@@ -181,71 +164,35 @@ export const useHandlePlanClick = () => {
 
       setConversationMode("plan");
 
-      if (backend.kind !== "cloud") {
-        // Guard on the server-reported helper, the store, and the mutation's
-        // own in-flight state — the last one stops two rapid invocations
-        // (e.g. a double-click) from both passing before either updates and
-        // creating two planners for the same parent.
-        if (
-          !conversation?.id ||
-          localPlanningConversationId ||
-          serverPlanningConversationId ||
-          isCreatingLocalPlanningConversation
-        ) {
-          return;
-        }
-        createLocalPlanningConversation({
-          parentConversationId: conversation.id,
-          initialMessage,
-        });
+      // Guard on the server-reported helper, the store, and the mutation's
+      // own in-flight state — the last one stops two rapid invocations from
+      // creating two planners for the same parent.
+      if (
+        !conversation?.id ||
+        localPlanningConversationId ||
+        serverPlanningConversationId ||
+        isCreatingLocalPlanningConversation
+      ) {
         return;
       }
-
-      if (hasCloudPlanner || !conversation?.id) {
-        return;
-      }
-
-      createConversation(
-        {
-          parentConversationId: conversation.id,
-          agentType: "plan",
-          entryPoint: "plan_sub_conversation",
-          ...(initialMessage ? { query: initialMessage } : {}),
-        },
-        {
-          onSuccess: (data) => {
-            displaySuccessToast(
-              t(I18nKey.PLANNING_AGENTT$PLANNING_AGENT_INITIALIZED),
-            );
-            if (data.task_id) {
-              setSubConversationTaskId(data.task_id);
-              setConversationState(conversation.id, {
-                subConversationTaskId: data.task_id,
-              });
-            }
-          },
-        },
-      );
+      createLocalPlanningConversation({
+        parentConversationId: conversation.id,
+        initialMessage,
+      });
     },
     [
-      backend.kind,
       conversation,
-      createConversation,
       createLocalPlanningConversation,
-      hasCloudPlanner,
       isCreatingLocalPlanningConversation,
       localPlanningConversationId,
       serverPlanningConversationId,
       setConversationMode,
-      setSubConversationTaskId,
-      t,
     ],
   );
 
   return {
     handlePlanClick,
     hasPlanner,
-    isCreatingConversation:
-      isCreatingCloudConversation || isCreatingLocalPlanningConversation,
+    isCreatingConversation: isCreatingLocalPlanningConversation,
   };
 };

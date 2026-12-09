@@ -5,7 +5,6 @@ import type { AgentKind } from "@openhands/typescript-client";
 import AgentProfilesService, {
   WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME,
   type AgentProfileListResponse,
-  type AgentProfileSummary,
 } from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { profileHasRouter } from "#/api/agent-profiles-service/profile-behavior";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
@@ -28,8 +27,7 @@ import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 
 export interface ConversationLaunch {
-  /** Unset only on cloud, which launches its own default without one. */
-  agentProfileId?: string;
+  agentProfileId: string;
   agentProfileKind?: AgentKind;
   /** Runs the agent profile with this LLM profile instead of its own. */
   llmProfileOverride?: string;
@@ -45,7 +43,6 @@ export interface ResolveConversationLaunchOptions {
   queryClient: QueryClient;
   backendId: string;
   orgId: string | null | undefined;
-  isCloud: boolean;
   /** An explicit profile pick; omitted launches the active profile. */
   agentProfileId?: string;
   /** The LLM profile to run, such as a parent conversation's current model. */
@@ -56,13 +53,10 @@ export interface ResolveConversationLaunchOptions {
 export async function resolveConversationLaunch(
   options: ResolveConversationLaunchOptions,
 ): Promise<ConversationLaunch> {
-  const { queryClient, backendId, orgId, isCloud, agentProfileId, llmProfile } =
-    options;
-  if (!isCloud) {
-    // `default` must carry the global settings it used to launch from before
-    // it launches by id; a failed migration fails the launch and retries next time.
-    await ensureDefaultAgentProfileMigrated(queryClient, backendId);
-  }
+  const { queryClient, backendId, orgId, agentProfileId, llmProfile } = options;
+  // `default` must carry the global settings it used to launch from before
+  // it launches by id; a failed migration fails the launch and retries next time.
+  await ensureDefaultAgentProfileMigrated(queryClient, backendId);
   // Await the list from the shared query cache: a send fired before the home
   // query resolves must still launch from the active profile.
   const agentProfiles: AgentProfileListResponse =
@@ -77,24 +71,11 @@ export async function resolveConversationLaunch(
   const requestedAgentProfileId =
     agentProfileId ?? agentProfiles.active_agent_profile_id ?? undefined;
   if (!requestedAgentProfileId) {
-    if (isCloud) return {};
     throw new Error(i18n.t(I18nKey.CONVERSATION$NO_ACTIVE_AGENT_PROFILE));
   }
   const profile = agentProfiles.profiles?.find(
     (p) => p.id === requestedAgentProfileId,
   );
-  if (isCloud) {
-    if (await cloudFallsBackToDefault(options, profile)) return {};
-    return {
-      agentProfileId: requestedAgentProfileId,
-      agentProfileKind: profile?.agent_kind,
-      llmProfile:
-        profile?.agent_kind === "openhands"
-          ? (profile.llm_profile_ref ?? undefined)
-          : undefined,
-    };
-  }
-
   let llmProfileOverride: string | undefined;
   if (profile?.agent_kind === "openhands" && profile.llm_profile_ref) {
     // Await the list rather than a render snapshot: a send fired before the
@@ -156,48 +137,6 @@ export async function resolveConversationLaunch(
   };
 }
 
-/**
- * Cloud launches its own default instead of an OpenHands profile whose LLM
- * profile is gone, unless the profile restricts secrets, which only a profile
- * launch enforces.
- */
-async function cloudFallsBackToDefault(
-  { queryClient, backendId, orgId }: ResolveConversationLaunchOptions,
-  profile: AgentProfileSummary | undefined,
-): Promise<boolean> {
-  if (profile?.agent_kind !== "openhands" || !profile.llm_profile_ref) {
-    return false;
-  }
-  const llm = await queryClient
-    .ensureQueryData({
-      queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
-      queryFn: ProfilesService.listProfiles,
-      retry: false,
-      meta: { disableToast: true },
-    })
-    .catch(() => null);
-  if (llm?.profiles.some((p) => p.name === profile.llm_profile_ref)) {
-    return false;
-  }
-  try {
-    const detail = await queryClient.fetchQuery({
-      queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
-        backendId,
-        orgId,
-        profile.name,
-      ),
-      queryFn: () => AgentProfilesService.getProfile(profile.name),
-      ...AGENT_PROFILES_RETRY_OPTIONS,
-      meta: { disableToast: true },
-    });
-    return !Array.isArray(
-      (detail.profile as { secret_refs?: unknown }).secret_refs,
-    );
-  } catch {
-    return false;
-  }
-}
-
 /** Fail before creating a conversation whose subscription LLM isn't connected. */
 async function assertLaunchLlmReady(llmProfile: string): Promise<void> {
   let config: unknown;
@@ -241,7 +180,7 @@ export async function launchConversation(
     agentProfileId,
     llmProfile,
   });
-  if (!context.isCloud && launch.llmProfile) {
+  if (launch.llmProfile) {
     await assertLaunchLlmReady(launch.llmProfile);
   }
   const setupCapabilities = options.automationSetup
@@ -256,9 +195,8 @@ export async function launchConversation(
     ...setupCapabilities,
     ...launchProfileOptions(launch),
   });
-  // The chat LLM picker names this profile even when several share a model
-  // (#1082). Cloud conversations don't use local LLM profiles.
-  if (!context.isCloud && task.app_conversation_id && launch.llmProfile) {
+  // The chat LLM picker names this profile even when several share a model.
+  if (task.app_conversation_id && launch.llmProfile) {
     mergeStoredConversationMetadata(task.app_conversation_id, {
       active_profile: launch.llmProfile,
     });
@@ -269,7 +207,6 @@ export async function launchConversation(
 function launchProfileOptions(
   launch: ConversationLaunch,
 ): Partial<CreateConversationOptions> {
-  if (!launch.agentProfileId) return {};
   return {
     agentProfileId: launch.agentProfileId,
     agentProfileKind: launch.agentProfileKind,

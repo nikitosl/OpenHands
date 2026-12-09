@@ -1,9 +1,4 @@
-import { useCloudIntegrationsConfig } from "#/hooks/query/use-cloud-integrations-config";
-
-/** Preserve local/Cloud defaults when the instance has not disabled selection. */
+/** Agent profiles are available on supported local agent servers. */
 export function useAgentProfileAvailability(): boolean {
-  const { data: config } = useCloudIntegrationsConfig();
-  return !(
-    config?.deploymentMode === "self_hosted" && !config.isAgentProfilesEnabled
-  );
+  return true;
 }

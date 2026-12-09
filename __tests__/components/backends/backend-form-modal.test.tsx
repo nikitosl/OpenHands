@@ -313,7 +313,7 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
             name: "OpenHands Cloud",
             host: "https://app.all-hands.dev",
             apiKey: "sk-cloud",
-            kind: "cloud",
+            kind: "local",
           }).id;
         }}
       >
@@ -324,7 +324,7 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
             name: "OpenHands Cloud",
             host: "https://app.all-hands.dev",
             apiKey: "sk-cloud",
-            kind: "cloud",
+            kind: "local",
           }}
           onClose={onClose}
         />
@@ -356,7 +356,7 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
     const updated = stored.find((b: { id: string }) => b.id === backendId);
     expect(updated).toMatchObject({
       id: backendId,
-      kind: "cloud",
+      kind: "local",
     });
   });
 

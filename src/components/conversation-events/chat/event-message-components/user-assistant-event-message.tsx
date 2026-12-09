@@ -21,7 +21,6 @@ import {
 import RepoForkedIcon from "#/icons/repo-forked.svg?react";
 import { I18nKey } from "#/i18n/declaration";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import {
   forkConversationMutationKey,
   useForkConversation,
@@ -46,7 +45,6 @@ function UserAssistantEventMessageComponent({
 }: UserAssistantEventMessageProps) {
   const { t } = useTranslation("openhands");
   const { conversationId } = useOptionalConversationId();
-  const isCloud = useActiveBackend().backend.kind === "cloud";
   const { mutate: forkConversation } = useForkConversation(
     conversationId ?? "",
   );
@@ -118,8 +116,8 @@ function UserAssistantEventMessageComponent({
 
   // "Branch from here": a user message is "edit message" (excludes the message,
   // restores its text to the composer); an assistant message branches
-  // inclusively. Local agent-server only, inside a conversation.
-  const canBranch = !isCloud && !!conversationId;
+  // inclusively, inside a conversation.
+  const canBranch = !!conversationId;
   const handleBranch = () => {
     if (!conversationId || isForking || forkInFlightRef.current) return;
     forkInFlightRef.current = true;

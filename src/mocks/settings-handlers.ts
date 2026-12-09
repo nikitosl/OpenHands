@@ -193,7 +193,7 @@ const MOCK_AGENT_SETTINGS_SCHEMA: NonNullable<
           required: false,
         },
         // Rendered as a full-width row (see FIELD_FULL_WIDTH_KEYS) below the
-        // two critical-prominence toggles so the input + OpenHands Cloud help
+        // two critical-prominence toggles so the input help
         // link have room to breathe.
         {
           key: "verification.critic_api_key",

@@ -33,7 +33,7 @@ const CLOUD_BACKEND: Backend = {
   name: "OpenHands Cloud",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-token",
-  kind: "cloud",
+  kind: "local",
 };
 
 /** The repository input `github-pr-reviewer` declares, in its published shape. */

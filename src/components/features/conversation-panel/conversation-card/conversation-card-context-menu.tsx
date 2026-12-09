@@ -1,6 +1,5 @@
 import React, { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { ContextMenu } from "#/ui/context-menu";
 import { ContextMenuListItem } from "../../context-menu/context-menu-list-item";
@@ -73,15 +72,11 @@ export function ConversationCardContextMenu({
   ignoreOutsideClickRef,
 }: ConversationCardContextMenuProps) {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const ref = useClickOutsideElement<HTMLUListElement>(
     onClose,
     ignoreOutsideClickRef,
   );
-  const stopLabelKey =
-    backend.kind === "cloud"
-      ? I18nKey.COMMON$STOP_SANDBOX
-      : I18nKey.COMMON$STOP_CONVERSATION;
+  const stopLabelKey = I18nKey.COMMON$STOP_CONVERSATION;
 
   const generateSection = useCallback(
     (items: React.ReactNode[], sectionKey: string, isLast?: boolean) => {

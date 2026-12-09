@@ -156,7 +156,7 @@ describe("useAutomationSdkVersion", () => {
         name: "Cloud",
         host: "https://app.all-hands.dev",
         apiKey: "cloud-key",
-        kind: "cloud",
+        kind: "local",
       },
       orgId: "org-1",
     };

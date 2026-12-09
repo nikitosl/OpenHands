@@ -1,7 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigation } from "#/context/navigation-context";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useDeleteConversation } from "./mutation/use-delete-conversation";
 import { useUnifiedPauseConversation } from "./mutation/use-unified-stop-conversation";
 import { useUpdateConversationPublicFlag } from "./mutation/use-update-conversation-public-flag";
@@ -40,7 +39,6 @@ export function useConversationNameContextMenu({
 }: UseConversationNameContextMenuProps) {
   const { t } = useTranslation();
   const { conversationId: currentConversationId, navigate } = useNavigation();
-  const { backend } = useActiveBackend();
   const events = useEventStore((state) => state.events);
   const { mutate: deleteConversation } = useDeleteConversation();
   const { mutate: stopConversation } = useUnifiedPauseConversation();
@@ -162,21 +160,14 @@ export function useConversationNameContextMenu({
 
   const shareUrl = React.useMemo(() => {
     if (!conversationId) return "";
-    // On cloud backends, the shareable URL must point at the cloud
-    // environment's host (e.g. the cloud app domain) rather than the local
-    // dev origin so the link works for anyone the user shares it with.
-    const origin =
-      backend.kind === "cloud"
-        ? backend.host.replace(/\/+$/, "")
-        : window.location.origin;
     // The base path matters here for the same reason it does on anchors: on a
     // host that also serves the enterprise app, a bare `/shared/conversations`
     // link resolves against that app and reports the conversation missing.
     return buildAgentCanvasUrl(
       `/shared/conversations/${conversationId}`,
-      origin,
+      window.location.origin,
     );
-  }, [conversationId, backend.kind, backend.host]);
+  }, [conversationId]);
 
   const handleCopyShareLink = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();

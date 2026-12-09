@@ -175,30 +175,6 @@ describe("SkillInstallRestartBanner", () => {
     removeStoredConversationMetadata(CONVERSATION_ID);
   });
 
-  it("renders nothing on a cloud backend", () => {
-    setRegisteredBackends([
-      {
-        id: "cloud-1",
-        name: "Cloud",
-        host: "https://app.all-hands.dev",
-        apiKey: "key",
-        kind: "cloud",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud-1" });
-    renderWithProviders(
-      <ActiveBackendProvider>
-        <SkillInstallRestartBanner conversationId={CONVERSATION_ID} />
-      </ActiveBackendProvider>,
-    );
-
-    addInstallEvent("evt-1");
-
-    expect(
-      screen.queryByTestId("skill-install-restart-banner"),
-    ).not.toBeInTheDocument();
-  });
-
   it("starts a new conversation in the install workspace and navigates to it", async () => {
     const createConversationSpy = vi
       .spyOn(AgentServerConversationService, "createConversation")

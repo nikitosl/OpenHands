@@ -55,11 +55,12 @@ import {
   TRIGGER_KIND_LABEL_KEY,
   type TemplateFilters,
 } from "./template-filter-chips";
+import type { BackendKind } from "#/api/backend-registry/types";
 
 type GetNativeIntegration = (entryId: string) => NativeGitIntegration | null;
 
 interface RecommendedAutomationsSectionProps {
-  backendKind: "local" | "cloud";
+  backendKind: BackendKind;
   installedServers: MCPServerConfig[];
   /** Catalog entries the active backend's deployment does not offer. */
   hiddenAutomationIds?: ReadonlySet<string>;
@@ -67,7 +68,7 @@ interface RecommendedAutomationsSectionProps {
   unlikelyAutomations?: ReadonlyMap<string, readonly string[]>;
   /** Entries using an integration the instance reports; suggested first. */
   suggestedAutomations?: ReadonlyMap<string, readonly string[]>;
-  /** Resolves an integration's native (cloud) connection; none by default. */
+  /** Resolves a native integration connection; none by default. */
   getNativeIntegration?: GetNativeIntegration;
   query?: string;
   /** Resets the search; with it, a no-match state offers a way back. */

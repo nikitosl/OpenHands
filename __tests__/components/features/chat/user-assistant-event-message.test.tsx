@@ -438,7 +438,7 @@ describe("UserAssistantEventMessage — branch action", () => {
 
   it("hides the branch action on the cloud backend", () => {
     useActiveBackendMock.mockReturnValue({
-      backend: { kind: "cloud" },
+      backend: { kind: "local" },
       orgId: null,
     });
 

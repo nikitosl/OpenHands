@@ -209,7 +209,7 @@ describe("ConversationTabsContextMenu", () => {
       name: "Cloud Test",
       host: "https://app.example.com",
       apiKey: "secret",
-      kind: "cloud",
+      kind: "local",
     });
 
     render(

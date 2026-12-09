@@ -478,7 +478,7 @@ describe("useConversationNameContextMenu", () => {
       name: "Cloud",
       host: "https://app.example.com////",
       apiKey: "token",
-      kind: "cloud",
+      kind: "local",
     };
     rerender();
     expect(result.current.shareUrl).toBe(

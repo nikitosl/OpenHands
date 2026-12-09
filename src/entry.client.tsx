@@ -7,11 +7,7 @@
 import { HydratedRouter } from "react-router/dom";
 import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
-import {
-  AgentServerUIProviders,
-  DEFAULT_AGENT_SERVER_ANALYTICS,
-} from "./components/providers";
-import { installMarsWebBridge } from "./api/mars/mars-web-bridge";
+import { AgentServerUIProviders } from "./components/providers";
 import { waitForI18n } from "./i18n";
 import { shouldStartMockWorker } from "./mocks/should-start-mock-worker";
 import { withBasePathSlash } from "./utils/base-path-url";
@@ -24,10 +20,7 @@ if (slashedUrl) {
 }
 
 async function prepareApp() {
-  // DigitalOcean Managed Agents in the browser: present only when the server
-  // this page came from hosts the MARS bridge (scripts/mars-web-bridge.mjs).
-  // Must settle before render — the UI reads `window.marsBridge` synchronously.
-  await Promise.all([waitForI18n(), installMarsWebBridge()]);
+  await waitForI18n();
 
   if (shouldStartMockWorker()) {
     const { worker } = await import("./mocks/browser");
@@ -49,10 +42,7 @@ prepareApp().then(() =>
     hydrateRoot(
       document,
       <StrictMode>
-        <AgentServerUIProviders
-          analytics={DEFAULT_AGENT_SERVER_ANALYTICS}
-          withStyleRoot={false}
-        >
+        <AgentServerUIProviders withStyleRoot={false}>
           <HydratedRouter />
         </AgentServerUIProviders>
       </StrictMode>,

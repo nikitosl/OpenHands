@@ -33,7 +33,7 @@ const cloudBackend: Backend = {
   name: "OpenHands Cloud",
   host: "https://app.all-hands.dev",
   apiKey: "token",
-  kind: "cloud",
+  kind: "local",
 };
 
 function renderExtensionsNavigation(

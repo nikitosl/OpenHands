@@ -665,56 +665,6 @@ describe("AgentSettingsScreen", () => {
     expect(screen.queryByTestId("settings-acp-auth-detected")).toBeNull();
   });
 
-  it("hides the local-only presets on a cloud backend", async () => {
-    __resetActiveStoreForTests();
-    setRegisteredBackends([
-      {
-        id: "cloud-1",
-        name: "Cloud",
-        host: "https://app.example.com",
-        apiKey: "key",
-        kind: "cloud",
-      },
-    ]);
-    setActiveSelection({ backendId: "cloud-1", orgId: null });
-    try {
-      render(
-        <AgentSettingsScreen
-          agentSettingsOverride={CLAUDE_PROFILE}
-          onSaveControlChange={() => {}}
-        />,
-        {
-          wrapper: ({ children }) => (
-            <MemoryRouter>
-              <QueryClientProvider
-                client={
-                  new QueryClient({
-                    defaultOptions: { queries: { retry: false } },
-                  })
-                }
-              >
-                <ActiveBackendProvider>{children}</ActiveBackendProvider>
-              </QueryClientProvider>
-            </MemoryRouter>
-          ),
-        },
-      );
-      await screen.findByTestId("agent-command-input");
-      await userEvent
-        .setup()
-        .click(screen.getByTestId("agent-preset-selector"));
-
-      expect(
-        await screen.findByRole("option", { name: "Codex" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("option", { name: "Pi" })).toBeNull();
-      expect(screen.queryByRole("option", { name: "OpenCode" })).toBeNull();
-    } finally {
-      window.localStorage.clear();
-      __resetActiveStoreForTests();
-    }
-  });
-
   it("reconciles the model when the command is retyped to a different provider", async () => {
     // The textarea is the other way to change provider, so it must drop the
     // previous provider's model just like the preset dropdown does.
@@ -1764,31 +1714,6 @@ describe("AgentSettingsScreen — skills", () => {
       await screen.findByTestId("agent-settings-skills-beta"),
     ).toBeChecked();
     expect(control!.isDirty).toBe(false);
-    expect(control!.buildAgentProfileFields()).not.toHaveProperty(
-      "public_skills",
-    );
-  });
-
-  it("hides skills and leaves them out of the save on a cloud backend", async () => {
-    profileSupportsSkillsMock.mockReturnValue(false);
-    let control: AgentSettingsSaveControl | null = null;
-    renderAgentSettingsScreen({
-      agentSettingsOverride: {
-        agent_kind: "openhands",
-        public_skills: ["alpha"],
-        disabled_skills: [],
-      },
-      onSaveControlChange: (next) => {
-        control = next;
-      },
-    });
-
-    await screen.findByTestId("agent-settings-screen");
-    await waitFor(() => expect(control).not.toBeNull());
-    expect(
-      screen.queryByTestId("agent-settings-skills-section"),
-    ).not.toBeInTheDocument();
-    expect(SkillsService.getSkillCatalog).not.toHaveBeenCalled();
     expect(control!.buildAgentProfileFields()).not.toHaveProperty(
       "public_skills",
     );

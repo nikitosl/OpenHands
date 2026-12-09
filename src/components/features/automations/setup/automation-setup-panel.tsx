@@ -122,7 +122,6 @@ import {
   useFactories,
   useFactoriesSupported,
 } from "#/hooks/query/use-factories";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { AUTOMATION_DETAIL_QUERY_KEY } from "#/hooks/query/use-automation-detail";
 import {
   AUTOMATIONS_QUERY_KEY,
@@ -182,7 +181,6 @@ const PLUGIN_CONFIG_UPDATE_FEATURE = "pluginConfigUpdate";
 const AGENT_PROFILES_FEATURE = "agentProfiles";
 const PRESET_AGENT_PROFILES_FEATURE = "presetAgentProfiles";
 // Capability feature: an automation that runs as a person can be private.
-const AUTOMATION_VISIBILITY_FEATURE = "automationVisibility";
 /**
  * Used when the deployment has not advertised its event sources yet. These are
  * the automation service's built-in providers, which it reserves as source
@@ -799,19 +797,11 @@ export function AutomationSetupPanel({
   );
   const serviceAccountRunAsEnabled = useServiceAccountRunAsEnabled();
   const serviceAccounts = useServiceAccounts().data;
-  const { backend, orgId } = useActiveBackend();
-  const { userId, canManage } = useAutomationPermissions();
+  const { canManage } = useAutomationPermissions();
   // There is someone to hide an automation from only in a cloud team
   // workspace (a personal one's org id is the user id), and only a service
   // that advertises the feature stores a visibility.
-  const visibilitySupported =
-    backend.kind === "cloud" &&
-    !!orgId &&
-    !!userId &&
-    orgId !== userId &&
-    (deploymentCapabilities.data?.features ?? []).includes(
-      AUTOMATION_VISIBILITY_FEATURE,
-    );
+  const visibilitySupported = false;
   const [eventTestPayload, setEventTestPayload] = useState(() =>
     buildDefaultEventTestPayload(DEFAULT_EVENT_SOURCE, DEFAULT_EVENT_KEY),
   );

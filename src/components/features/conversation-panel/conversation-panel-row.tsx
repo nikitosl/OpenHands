@@ -4,10 +4,7 @@ import type { AppConversation } from "#/api/conversation-service/agent-server-co
 import type { Provider } from "#/types/settings";
 import { NavigationLink } from "#/components/shared/navigation-link";
 import { cn } from "#/utils/utils";
-import {
-  isMissingSandboxStatus,
-  isRuntimeUnavailableSandboxStatus,
-} from "#/utils/conversation-archive-status";
+import { isMissingSandboxStatus } from "#/utils/conversation-archive-status";
 import { ConversationCard } from "./conversation-card/conversation-card";
 import { ConversationCardPreview } from "./conversation-card/conversation-card-preview";
 
@@ -37,7 +34,6 @@ interface ConversationPanelRowProps {
   handleArchiveProject: (id: string, title: string) => void;
   handleUnarchiveProject: (id: string) => void;
   handleStopConversation: (id: string) => void;
-  handleNewConversationInSandbox: (sandboxId: string) => void;
   handleEditTags: (id: string) => void;
   handleConversationTitleChange: (id: string, title: string) => void;
   handleTogglePin: (conversation: AppConversation) => void;
@@ -70,14 +66,12 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
   handleArchiveProject,
   handleUnarchiveProject,
   handleStopConversation,
-  handleNewConversationInSandbox,
   handleEditTags,
   handleConversationTitleChange,
   handleTogglePin,
   setOpenContextMenuId,
 }: ConversationPanelRowProps) {
   const runtimeMissing = isMissingSandboxStatus(conversation.sandbox_status);
-  const sandboxId = conversation.sandbox_id;
   return (
     <Tooltip
       placement={isInMobileDrawer ? "bottom-start" : "right-start"}
@@ -154,12 +148,6 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
               : undefined
           }
           onStop={() => handleStopConversation(conversation.id)}
-          onNewConversationInSandbox={
-            sandboxId &&
-            !isRuntimeUnavailableSandboxStatus(conversation.sandbox_status)
-              ? () => handleNewConversationInSandbox(sandboxId)
-              : undefined
-          }
           onEditTags={
             allowEditTags ? () => handleEditTags(conversation.id) : undefined
           }

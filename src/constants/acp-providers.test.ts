@@ -87,12 +87,10 @@ describe("surfaced ACP providers", () => {
     ]);
   });
 
-  it("offers Pi and OpenCode on local backends only", () => {
-    const keys = (kind: "local" | "cloud") =>
-      getAcpProvidersForBackend(kind).map(({ key }) => key);
-
-    expect(keys("local")).toEqual([...SURFACED_ACP_PROVIDERS]);
-    expect(keys("cloud")).toEqual(["claude-code", "codex", "gemini-cli"]);
+  it("offers every surfaced provider on local backends", () => {
+    expect(getAcpProvidersForBackend("local").map(({ key }) => key)).toEqual([
+      ...SURFACED_ACP_PROVIDERS,
+    ]);
   });
 
   it("surfaces nothing the pinned client registry has dropped", () => {

@@ -19,7 +19,7 @@ const getPlugins = vi.fn();
 const downloadFile = vi.fn();
 const close = vi.fn();
 
-function useBackend(kind: "local" | "cloud"): void {
+function useBackend(kind: "local"): void {
   setRegisteredBackends([
     {
       id: kind,
@@ -58,15 +58,6 @@ describe("PluginsService.getPluginsMarketplace", () => {
     expect(getPluginsMarketplace).toHaveBeenCalledTimes(1);
   });
 
-  it("returns an empty catalog on a cloud backend without calling the client", async () => {
-    useBackend("cloud");
-
-    const result = await PluginsService.getPluginsMarketplace();
-
-    expect(result).toEqual([]);
-    expect(PluginsClient).not.toHaveBeenCalled();
-  });
-
   it("returns an empty catalog when the local request fails", async () => {
     useBackend("local");
     getPluginsMarketplace.mockRejectedValue(new Error("unreachable"));
@@ -101,15 +92,6 @@ describe("PluginsService.getLocalPlugins", () => {
       load_user: true,
       load_project: false,
     });
-  });
-
-  it("returns an empty list on a cloud backend without calling the client", async () => {
-    useBackend("cloud");
-
-    const result = await PluginsService.getLocalPlugins();
-
-    expect(result).toEqual([]);
-    expect(PluginsClient).not.toHaveBeenCalled();
   });
 });
 
@@ -146,14 +128,5 @@ describe("PluginsService.getPluginFileContent", () => {
     );
 
     expect(result).toEqual({ kind: "binary", text: null });
-  });
-
-  it("rejects on a cloud backend without calling the client", async () => {
-    useBackend("cloud");
-
-    await expect(
-      PluginsService.getPluginFileContent("/plugins/demo", "README.md"),
-    ).rejects.toThrow();
-    expect(FileClient).not.toHaveBeenCalled();
   });
 });

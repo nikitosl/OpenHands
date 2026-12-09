@@ -14,7 +14,6 @@ import type { Backend } from "#/api/backend-registry/types";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { useHomeAutomationActions } from "#/hooks/use-home-automation-actions";
 import { createAgentServerQueryClient } from "#/query-client-config";
-import * as telemetry from "#/services/telemetry";
 import {
   AutomationRunStatus,
   type Automation,
@@ -98,10 +97,7 @@ function makeAppClientWrapper() {
 }
 
 let errorToast: ReturnType<typeof vi.spyOn>;
-let trackEvent: ReturnType<typeof vi.spyOn>;
-
 beforeEach(() => {
-  trackEvent = vi.spyOn(telemetry, "trackEvent").mockResolvedValue(undefined);
   errorToast = vi
     .spyOn(ToastHandlers, "displayErrorToast")
     .mockImplementation(() => "toast-id");
@@ -115,7 +111,6 @@ beforeEach(() => {
 
 afterEach(() => {
   errorToast.mockRestore();
-  trackEvent.mockRestore();
   __resetActiveStoreForTests();
 });
 

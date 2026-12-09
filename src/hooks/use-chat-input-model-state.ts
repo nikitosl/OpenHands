@@ -5,8 +5,6 @@ import {
   type AcpModelContext,
   useAcpModelContext,
 } from "#/hooks/use-acp-model-context";
-import { useActiveBackend } from "#/contexts/active-backend-context";
-import { useCanManageOrgProfiles } from "#/hooks/use-can-manage-org-profiles";
 import { useActiveAcpProfileDetail } from "#/hooks/query/use-active-acp-profile-detail";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useAcpModelDiscovery } from "#/hooks/query/use-acp-model-discovery";
@@ -60,8 +58,6 @@ export function useChatInputModelState({
   const { data: conversation } = useActiveConversation();
   const { data: settings } = useSettings();
   const { conversationId } = useOptionalConversationId();
-  const { backend } = useActiveBackend();
-  const canManageOrgProfiles = useCanManageOrgProfiles();
   // The active ACP AgentProfile's own fields are the conversation launch
   // source (activation never writes agent_settings, so the global settings
   // may describe a different provider). Null in a conversation, while
@@ -179,10 +175,7 @@ export function useChatInputModelState({
   // Conversation-scoped switches (blank or started) stay member-allowed.
   const persistsForNewSessions =
     isHomeAcp || (isActiveAcpConversation && hasStartedConversation === false);
-  const canPersistHomeAcpModel =
-    !persistsForNewSessions || backend.kind !== "cloud" || canManageOrgProfiles;
-  const showAcpPicker =
-    isAcpContext && availableAcpModels.length > 0 && canPersistHomeAcpModel;
+  const showAcpPicker = isAcpContext && availableAcpModels.length > 0;
   let agentDefaultLabel: string | null = null;
   if (isHomeAcp && acpProvider && !getAcpPreferredDefaultModel(acpServerKey)) {
     const defaultModelLabel = labelForAcpModel(

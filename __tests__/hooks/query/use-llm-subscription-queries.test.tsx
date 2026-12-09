@@ -39,7 +39,7 @@ const cloudBackend: Backend = {
   name: "Cloud",
   host: "https://app.all-hands.dev",
   apiKey: "cloud-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 const connectedStatus = (accountEmail: string): LLMSubscriptionStatus => ({

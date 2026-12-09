@@ -1,22 +1,11 @@
 import React from "react";
-import axios from "axios";
 import { useQueries } from "@tanstack/react-query";
-import { HttpError } from "@openhands/typescript-client";
-import {
-  getCloudOrganizations,
-  getCurrentCloudApiKey,
-} from "#/api/cloud/organization-service.api";
 import {
   isDefinitiveLocalBackendError,
   validateLocalBackend,
   INVALID_BACKEND_API_KEY_ERROR,
 } from "#/api/agent-server-compatibility";
 import type { Backend } from "#/api/backend-registry/types";
-import { useActiveBackend } from "#/contexts/active-backend-context";
-import {
-  isCorsOrNetworkError,
-  isCorsOrNetworkErrorMessage,
-} from "#/utils/user-facing-error";
 import {
   getHealthSnapshot,
   recordBackendFailure,
@@ -29,16 +18,9 @@ import { MAX_CONSECUTIVE_FAILURES } from "#/api/backend-registry/health-storage"
 // server_info), which on slow links measurably competes with conversation
 // traffic for the browser's per-origin HTTP/1.1 connection pool.
 const REFRESH_INTERVAL_MS = 30000;
-// Cloud health probes hit app-server auth/org endpoints that are shared with the
-// main UI. They do not need local-runtime-level freshness, and a slower cadence
-// avoids competing with conversation, sandbox, and repository requests.
-const CLOUD_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 4000;
 export { INVALID_BACKEND_API_KEY_ERROR } from "#/api/agent-server-compatibility";
 export const MISSING_BACKEND_API_KEY_ERROR = "API key required";
-export const CLOUD_BACKEND_API_KEY_OR_NETWORK_ERROR =
-  "Cloud API key or network issue";
-export const CLOUD_BACKEND_LOGGED_OUT_ERROR = "Logged out";
 
 export function isInvalidBackendApiKeyHealthError(
   error: string | null | undefined,
@@ -52,69 +34,12 @@ export function isMissingBackendApiKeyHealthError(
   return error === MISSING_BACKEND_API_KEY_ERROR;
 }
 
-export function isCloudBackendApiKeyOrNetworkHealthError(
-  error: string | null | undefined,
-): boolean {
-  return error === CLOUD_BACKEND_API_KEY_OR_NETWORK_ERROR;
-}
-
-function hasMissingBackendApiKey(backend: Backend): boolean {
-  return (
-    backend.kind === "cloud" &&
-    backend.authMode !== "cookie" &&
-    !backend.apiKey.trim()
-  );
-}
-
-export function isCloudBackendLoggedOutHealthError(
-  error: string | null | undefined,
-): boolean {
-  return error === CLOUD_BACKEND_LOGGED_OUT_ERROR;
-}
-
 /**
- * Probe a single backend for connectivity. The probe path differs by
- * backend kind:
- *
- *  - Local agent-server: GET `/api/settings`, then `/server_info` via the
- *    typescript-client. The settings call validates the configured session
- *    API key; the server info call validates the version compatibility floor.
- *  - Cloud: GET `/api/keys/current` directly against the cloud host. That
- *    endpoint is lightweight, requires auth, and `getCurrentCloudApiKey`
- *    already absorbs the legacy-key 400 fallback so we treat that as
- *    "connected" too. Missing / rejected keys are reported explicitly instead
- *    of falling through to the browser's opaque CORS/network error shape.
- *
+ * Probe a local agent-server for connectivity and version compatibility.
  * Throws on failure so React Query marks the query as errored — the
  * dropdown reads `isSuccess` to flip the indicator green.
  */
 async function probeBackend(backend: Backend): Promise<true> {
-  if (backend.kind === "cloud") {
-    if (backend.authMode !== "cookie" && !backend.apiKey?.trim()) {
-      throw new Error(MISSING_BACKEND_API_KEY_ERROR);
-    }
-
-    try {
-      if (backend.authMode === "cookie") {
-        await getCloudOrganizations(backend);
-      } else {
-        await getCurrentCloudApiKey(backend);
-      }
-    } catch (error) {
-      if (
-        (axios.isAxiosError(error) && error.response?.status === 401) ||
-        (error instanceof HttpError && error.status === 401)
-      ) {
-        throw new Error(CLOUD_BACKEND_LOGGED_OUT_ERROR);
-      }
-      if (isCorsOrNetworkError(error)) {
-        throw new Error(CLOUD_BACKEND_API_KEY_OR_NETWORK_ERROR);
-      }
-      throw error;
-    }
-    return true;
-  }
-
   await validateLocalBackend(backend, PROBE_TIMEOUT_MS);
   return true;
 }
@@ -143,7 +68,7 @@ const PROBE_RETRY_DELAY_MS = 300;
  * Retrying at the query level instead would call `recordBackendFailure` on
  * every internal attempt and reach the disabled cap several times too fast.
  *
- * Definitive failures (logged out, invalid/missing key, unsupported version)
+ * Definitive failures (invalid/missing key, unsupported version)
  * are NOT retried: they are a decided server response, not a transient miss,
  * so retrying only delays surfacing the correct "disconnected" state (and the
  * recovery UI).
@@ -152,8 +77,7 @@ function isRetryableProbeError(error: unknown): boolean {
   if (!(error instanceof Error)) return true;
   return (
     !isDefinitiveLocalBackendError(error) &&
-    error.message !== MISSING_BACKEND_API_KEY_ERROR &&
-    error.message !== CLOUD_BACKEND_LOGGED_OUT_ERROR
+    error.message !== MISSING_BACKEND_API_KEY_ERROR
   );
 }
 
@@ -223,30 +147,11 @@ export function useBackendsHealth(
     getHealthSnapshot,
   );
 
-  const activeBackendId = useActiveBackend().backend.id;
-
   const results = useQueries({
     queries: backends.map((b) => {
       const entry = healthMap[b.id];
-      const hasMissingCloudApiKey = hasMissingBackendApiKey(b);
-      // Every probe of a MARS session travels its tunnel into the sandbox;
-      // polling sessions the user is not on would keep them from ever
-      // idle-pausing (and billing), so those are probed once on mount and
-      // only the active one is watched.
-      const isIdleMarsSession =
-        Boolean(b.marsSessionId) && b.id !== activeBackendId;
       const isDisabled = entry?.disabled === true;
-      const refreshInterval =
-        b.kind === "cloud" ? CLOUD_REFRESH_INTERVAL_MS : REFRESH_INTERVAL_MS;
-      const shouldReprobeStaleCloudNetworkError =
-        isDisabled &&
-        b.kind === "cloud" &&
-        isCorsOrNetworkErrorMessage(entry?.lastError);
-      const shouldProbe =
-        !hasMissingCloudApiKey &&
-        (!isDisabled ||
-          probeDisabledOnce ||
-          shouldReprobeStaleCloudNetworkError);
+      const shouldProbe = !isDisabled || probeDisabledOnce;
       return {
         queryKey: [
           "backend-health",
@@ -266,26 +171,15 @@ export function useBackendsHealth(
           }
         },
         enabled: shouldProbe,
-        refetchInterval:
-          isDisabled || hasMissingCloudApiKey || isIdleMarsSession
-            ? (false as const)
-            : refreshInterval,
+        refetchInterval: isDisabled ? (false as const) : REFRESH_INTERVAL_MS,
         refetchIntervalInBackground: false,
         refetchOnMount: isDisabled && probeDisabledOnce ? "always" : true,
-        refetchOnReconnect:
-          b.kind !== "cloud" &&
-          !isDisabled &&
-          !hasMissingCloudApiKey &&
-          !isIdleMarsSession,
-        refetchOnWindowFocus:
-          b.kind !== "cloud" &&
-          !isDisabled &&
-          !hasMissingCloudApiKey &&
-          !isIdleMarsSession,
+        refetchOnReconnect: !isDisabled,
+        refetchOnWindowFocus: !isDisabled,
         retry: false,
         // Keep the previous verdict visible while the next probe is in
         // flight so the indicator doesn't flicker on routine polling.
-        staleTime: isDisabled ? 0 : refreshInterval,
+        staleTime: isDisabled ? 0 : REFRESH_INTERVAL_MS,
         meta: { disableToast: true },
       };
     }),
@@ -295,19 +189,12 @@ export function useBackendsHealth(
   backends.forEach((b, i) => {
     const r = results[i];
     const entry = healthMap[b.id];
-    const hasMissingCloudApiKey = hasMissingBackendApiKey(b);
-    const disabled = hasMissingCloudApiKey ? false : entry?.disabled === true;
-    const consecutiveFailures = hasMissingCloudApiKey
-      ? 0
-      : (entry?.consecutiveFailures ?? 0);
-    const lastError = hasMissingCloudApiKey
-      ? MISSING_BACKEND_API_KEY_ERROR
-      : (entry?.lastError ?? null);
+    const disabled = entry?.disabled === true;
+    const consecutiveFailures = entry?.consecutiveFailures ?? 0;
+    const lastError = entry?.lastError ?? null;
 
     let isConnected: boolean | null;
-    if (hasMissingCloudApiKey) {
-      isConnected = false;
-    } else if (disabled) {
+    if (disabled) {
       // Polling stopped after hitting the cap — treat as disconnected
       // so existing consumers (dot, badge) render red without needing
       // to know about the new fields.

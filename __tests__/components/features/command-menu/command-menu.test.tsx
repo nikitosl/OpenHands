@@ -116,7 +116,7 @@ describe("CommandMenu", () => {
       {
         id: "cloud",
         name: "Cloud",
-        kind: "cloud",
+        kind: "local",
         host: "https://cloud.test",
         apiKey: "",
       },

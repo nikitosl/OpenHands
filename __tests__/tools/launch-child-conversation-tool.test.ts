@@ -27,25 +27,37 @@ describe("launch_child_conversation client tool", () => {
       // silently dropped arguments.
       additionalProperties: false,
       properties: {
-        target: { enum: ["local", "cloud"] },
+        target: { enum: ["local"] },
         isolation: { enum: ["worktree", "shared"] },
       },
       required: ["target", "task"],
     });
   });
 
-  it("is annotated as a non-idempotent, outward-reaching tool", () => {
+  it("is annotated as a non-idempotent local tool", () => {
     expect(LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL.annotations).toEqual({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
-      openWorldHint: true,
+      openWorldHint: false,
     });
   });
 
   it("tells the agent the result arrives as a follow-up message", () => {
     expect(LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL.description).toContain(
       "[child-conversation]",
+    );
+  });
+
+  it("does not advertise removed Cloud launch parameters", () => {
+    expect(
+      LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL.parameters.properties,
+    ).not.toHaveProperty("repository");
+    expect(
+      LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL.parameters.properties,
+    ).not.toHaveProperty("branch");
+    expect(LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL.description).not.toContain(
+      "OpenHands Cloud",
     );
   });
 });

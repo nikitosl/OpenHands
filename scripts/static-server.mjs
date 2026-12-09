@@ -39,7 +39,6 @@ import {
   DEFAULT_BIND_HOST,
   isForeignLoopbackRequest,
 } from "./bind-host.mjs";
-import { mountMarsWebBridge } from "./mars-web-bridge.mjs";
 import {
   createProxyHandlers,
   createRouter,
@@ -101,7 +100,6 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
     authRequired: false,
     allowLanSessionKey: false,
     runtimeServicesInfo: null,
-    lockToCloud: null,
     basePath: "/",
     vscodeBasePath: null,
     // Also settable via the --disable-telemetry flag below.
@@ -143,9 +141,6 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
         break;
       case "--runtime-services-info":
         config.runtimeServicesInfo = argv[++i] || null;
-        break;
-      case "--lock-to-cloud":
-        config.lockToCloud = argv[++i] || null;
         break;
       case "--base-path":
         config.basePath = normalizeBasePath(argv[++i]);
@@ -278,9 +273,6 @@ OPTIONS:
                                frontend can populate the agent's
                                <RUNTIME_SERVICES> system-prompt block without
                                VITE_RUNTIME_SERVICES_INFO baked in.
-  --lock-to-cloud <cloud-url>  Lock backend setup to a single OpenHands Cloud
-                               URL. Hides manual/local backend setup and the
-                               custom Cloud URL field in the pre-built frontend.
   --disable-telemetry          Disable all product telemetry (including the
                                anonymous install event) in the pre-built
                                frontend at runtime, without VITE_DO_NOT_TRACK
@@ -349,11 +341,6 @@ ROUTING:
  *   when `VITE_RUNTIME_SERVICES_INFO` is empty, so static builds (Docker /
  *   published binary) still populate the agent's `<RUNTIME_SERVICES>` block.
  *
- * - `lockToCloud`: an OpenHands Cloud URL exposed as
- *   `window.__AGENT_CANVAS_LOCK_TO_CLOUD__`. Read by `getLockedCloudHost()` in
- *   `agent-server-config.ts` so pre-built frontend bundles can hide manual
- *   backend setup and the custom Cloud URL field at runtime.
- *
  * - `basePath`: the path prefix the SPA is mounted under, exposed as
  *   `window.__AGENT_CANVAS_BASE_PATH__` so runtime static assets like locale
  *   files can resolve through the same subpath as the built bundle.
@@ -383,7 +370,6 @@ function makeConfigInjectionScript(
   sessionApiKey,
   authRequired,
   runtimeServicesInfo,
-  lockToCloud,
   basePath,
   vscodeBasePath,
   disableTelemetry,
@@ -424,12 +410,6 @@ function makeConfigInjectionScript(
     );
   }
 
-  if (lockToCloud) {
-    parts.push(
-      `window.__AGENT_CANVAS_LOCK_TO_CLOUD__=${serializeForInlineScript(lockToCloud)};`,
-    );
-  }
-
   if (basePath && basePath !== "/") {
     parts.push(
       `window.__AGENT_CANVAS_BASE_PATH__=${serializeForInlineScript(basePath)};`,
@@ -463,7 +443,6 @@ async function serveInjectedIndexHtml(
     sessionApiKey,
     authRequired,
     runtimeServicesInfo,
-    lockToCloud,
     basePath,
     vscodeBasePath,
     disableTelemetry,
@@ -480,7 +459,6 @@ async function serveInjectedIndexHtml(
     sessionApiKey,
     authRequired,
     runtimeServicesInfo,
-    lockToCloud,
     basePath,
     vscodeBasePath,
     disableTelemetry,
@@ -531,7 +509,6 @@ function needsRuntimeInjection(injectionOpts) {
     injectionOpts.sessionApiKey ||
     injectionOpts.authRequired ||
     injectionOpts.runtimeServicesInfo ||
-    injectionOpts.lockToCloud ||
     injectionOpts.vscodeBasePath ||
     injectionOpts.disableTelemetry ||
     (injectionOpts.basePath && injectionOpts.basePath !== "/"),
@@ -685,7 +662,6 @@ export function startStaticServer(config) {
     sessionApiKey: policy.sessionApiKey,
     authRequired: policy.authRequired,
     runtimeServicesInfo: config.runtimeServicesInfo || null,
-    lockToCloud: config.lockToCloud || null,
     basePath: normalizeBasePath(config.basePath),
     vscodeBasePath: config.vscodeBasePath || null,
     disableTelemetry: config.disableTelemetry || false,
@@ -696,18 +672,6 @@ export function startStaticServer(config) {
   const staticMiddleware = createStaticMiddleware(dirAbs);
 
   const uninstallDiagnostics = proxy.installDiagnostics();
-  // DigitalOcean Managed Agents for the browser: with MARS_WEB=1, host the MARS
-  // bridge and proxies to sessions' tunnel listeners, behind the session key
-  // (see mars-web-bridge.mjs). Deliberately `config.sessionApiKey`, not
-  // `policy.sessionApiKey`: the policy decides whether the key may be baked
-  // into the HTML on a LAN bind (Docker binds `::` and strips it), while the
-  // bridge only ever checks a key the client sends — the one the user types
-  // on the API key screen. A LAN bind with no key at all refuses to mount.
-  const marsWeb = mountMarsWebBridge({
-    host,
-    sessionApiKey: config.sessionApiKey || null,
-  });
-
   const server = createServer((req, res) => {
     if (isForeignLoopbackRequest(req, host)) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
@@ -715,7 +679,6 @@ export function startStaticServer(config) {
       return;
     }
     const url = req.url ?? "/";
-    if (marsWeb?.handleHttp(req, res)) return;
     const backend = route(url);
     if (backend) {
       // The editor is advertised as `<origin><prefix>/?tkn=<token>`, and that
@@ -758,7 +721,6 @@ export function startStaticServer(config) {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    if (marsWeb?.handleUpgrade(req, socket, head)) return;
     const backend = route(req.url ?? "/");
     if (backend) {
       proxy.proxyWebSocket(req, socket, head, backend);
@@ -767,9 +729,6 @@ export function startStaticServer(config) {
     socket.destroy();
   });
   server.on("close", uninstallDiagnostics);
-  server.on("close", () => {
-    void marsWeb?.dispose().catch(() => {});
-  });
 
   return new Promise((resolveListen) => {
     server.listen(config.port, host, () => {
@@ -790,9 +749,6 @@ export function startStaticServer(config) {
         for (const prefix of rejectPrefixes) {
           console.log(`  ${prefix} -> 503 (rejected)`);
         }
-      }
-      if (config.lockToCloud) {
-        console.log(`  Backend setup locked to Cloud: ${config.lockToCloud}`);
       }
       console.log("  * (default) -> static files + SPA fallback");
       console.log("");

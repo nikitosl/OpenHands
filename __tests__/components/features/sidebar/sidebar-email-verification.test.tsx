@@ -38,8 +38,8 @@ vi.mock("#/components/features/backends/backend-selector", () => ({
 vi.mock("#/components/features/command-menu/command-menu-trigger", () => ({
   CommandMenuTrigger: () => <div data-testid="command-menu-trigger" />,
 }));
-vi.mock("#/components/shared/buttons/openhands-logo-button", () => ({
-  OpenHandsLogoButton: () => <div data-testid="logo-button" />,
+vi.mock("#/components/shared/buttons/agentic-harness-logo-button", () => ({
+  AgenticHarnessLogoButton: () => <div data-testid="logo-button" />,
 }));
 
 // The backend-health hook polls each backend over the network to drive a status

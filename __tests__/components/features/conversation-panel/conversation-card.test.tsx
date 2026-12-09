@@ -903,57 +903,6 @@ describe("ConversationCard", () => {
     expect(screen.getByTestId("stop-button")).toBeInTheDocument();
   });
 
-  describe("stop button label by active backend", () => {
-    const cloudBackend: Backend = {
-      id: "prod",
-      name: "Production",
-      host: "https://app.all-hands.dev",
-      apiKey: "bearer-token",
-      kind: "cloud",
-    };
-
-    afterEach(() => {
-      __resetActiveStoreForTests();
-    });
-
-    it("uses COMMON$STOP_CONVERSATION on a local backend", () => {
-      // Default active backend (no provider, no registered backends) is the
-      // bundled local backend.
-      renderWithProviders(
-        <ConversationCardActions
-          contextMenuOpen={true}
-          onContextMenuToggle={vi.fn()}
-          onStop={vi.fn()}
-          executionStatus={ExecutionStatus.RUNNING}
-        />,
-      );
-
-      expect(screen.getByTestId("stop-button")).toHaveTextContent(
-        "COMMON$STOP_CONVERSATION",
-      );
-    });
-
-    it("uses COMMON$STOP_SANDBOX on a cloud backend", () => {
-      setRegisteredBackends([cloudBackend]);
-      setActiveSelection({ backendId: cloudBackend.id });
-
-      renderWithProviders(
-        <ActiveBackendProvider>
-          <ConversationCardActions
-            contextMenuOpen={true}
-            onContextMenuToggle={vi.fn()}
-            onStop={vi.fn()}
-            executionStatus={ExecutionStatus.RUNNING}
-          />
-        </ActiveBackendProvider>,
-      );
-
-      expect(screen.getByTestId("stop-button")).toHaveTextContent(
-        "COMMON$STOP_SANDBOX",
-      );
-    });
-  });
-
   describe("Tag chips", () => {
     // Tag chips surface the agent-server's server-side conversation tags
     // (e.g. ``origin=slack`` stamped by an automation) and are gated by the

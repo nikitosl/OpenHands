@@ -22,7 +22,7 @@ const mockCloudBackend: Backend = {
   name: "Cloud Backend",
   host: "https://app.all-hands.dev",
   apiKey: "test-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 vi.mock("#/hooks/use-can-manage-org-profiles", () => ({

@@ -18,19 +18,8 @@
  */
 import { AgentServerClient } from "@openhands/typescript-client/clients";
 import { getAgentServerClientOptions } from "../agent-server-client-options";
-import { getActiveBackend } from "../backend-registry/active-store";
-import {
-  fetchCloudProviderConnections,
-  createCloudProviderConnection,
-  updateCloudProviderConnection,
-  deleteCloudProviderConnection,
-} from "../cloud/provider-connections-service.api";
 
 const PROVIDER_CONNECTIONS_PATH = "/api/llm/provider-connections";
-
-function isCloudBackend(): boolean {
-  return getActiveBackend().backend.kind === "cloud";
-}
 
 export interface ProviderConnection {
   id: string;
@@ -69,7 +58,6 @@ function createClient(): AgentServerClient {
 
 class ProviderConnectionsService {
   static async list(): Promise<ProviderConnection[]> {
-    if (isCloudBackend()) return fetchCloudProviderConnections();
     const client = createClient();
     try {
       return await client.get<ProviderConnection[]>(PROVIDER_CONNECTIONS_PATH, {
@@ -83,7 +71,6 @@ class ProviderConnectionsService {
   static async create(
     request: CreateProviderConnectionRequest,
   ): Promise<ProviderConnection> {
-    if (isCloudBackend()) return createCloudProviderConnection(request);
     const client = createClient();
     try {
       return await client.post<ProviderConnection>(
@@ -100,7 +87,6 @@ class ProviderConnectionsService {
     id: string,
     request: UpdateProviderConnectionRequest,
   ): Promise<ProviderConnection> {
-    if (isCloudBackend()) return updateCloudProviderConnection(id, request);
     const client = createClient();
     try {
       return await client.patch<ProviderConnection>(
@@ -114,7 +100,6 @@ class ProviderConnectionsService {
   }
 
   static async delete(id: string): Promise<ProviderConnection> {
-    if (isCloudBackend()) return deleteCloudProviderConnection(id);
     const client = createClient();
     try {
       return await client.delete<ProviderConnection>(

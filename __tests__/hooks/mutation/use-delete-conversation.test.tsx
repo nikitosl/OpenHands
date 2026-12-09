@@ -73,7 +73,7 @@ describe("useDeleteConversation", () => {
     ).toHaveLength(1);
   });
 
-  it("invalidates the conversation list and start-tasks queries on settle", async () => {
+  it("invalidates the conversation list on settle", async () => {
     vi.spyOn(
       AgentServerConversationService,
       "deleteConversation",
@@ -96,13 +96,10 @@ describe("useDeleteConversation", () => {
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: ["user", "conversations"],
       });
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: ["start-tasks"],
-      });
     });
   });
 
-  it("still invalidates both queries when the delete request fails", async () => {
+  it("still invalidates the conversation list when the delete request fails", async () => {
     vi.spyOn(
       AgentServerConversationService,
       "deleteConversation",
@@ -128,9 +125,6 @@ describe("useDeleteConversation", () => {
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: ["user", "conversations"],
-      });
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: ["start-tasks"],
       });
     });
   });

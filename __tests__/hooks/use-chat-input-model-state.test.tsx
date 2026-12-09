@@ -428,7 +428,7 @@ describe("useChatInputModelState", () => {
   });
 
   it("home ACP: names the agent's default when no one has reported it yet", () => {
-    useActiveBackendMock.mockReturnValue({ backend: { kind: "cloud" } });
+    useActiveBackendMock.mockReturnValue({ backend: { kind: "local" } });
     useActiveConversationMock.mockReturnValue({ data: undefined });
     useSettingsMock.mockReturnValue({
       data: {
@@ -549,33 +549,8 @@ describe("useChatInputModelState", () => {
     });
   });
 
-  it("home ACP on cloud: hides the selectable rows from members who cannot manage org profiles", () => {
-    // A home pick persists into the org-owned profile; a member's pick would
-    // only 403. The chip and settings link remain (showAcpPicker false).
-    useActiveBackendMock.mockReturnValue({ backend: { kind: "cloud" } });
-    useCanManageOrgProfilesMock.mockReturnValue(false);
-    useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: { agent_kind: "acp", acp_server: "claude-code" },
-      },
-    });
-    useAcpModelContextMock.mockReturnValue(
-      acpContext({ isHomeAcp: true, isAcpContext: true }),
-    );
-    useAcpModelDiscoveryMock.mockReturnValue({
-      models: CLAUDE_MODELS,
-      defaultModelId: null,
-    });
-
-    const { result } = renderHook(() => useChatInputModelState());
-
-    expect(result.current.availableAcpModels.length).toBeGreaterThan(0);
-    expect(result.current.showAcpPicker).toBe(false);
-  });
-
-  it("showAcpPicker: a cloud conversation's session list enables the picker", () => {
-    useActiveBackendMock.mockReturnValue({ backend: { kind: "cloud" } });
+  it("showAcpPicker: a conversation's session list enables the picker", () => {
+    useActiveBackendMock.mockReturnValue({ backend: { kind: "local" } });
     const conversation = {
       conversation_id: "c1",
       agent_kind: "acp",

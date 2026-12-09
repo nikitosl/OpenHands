@@ -163,12 +163,12 @@ describe("AppSettingsScreen", () => {
 
     renderAppSettingsScreen();
 
-    const analyticsSwitch = await screen.findByTestId(
-      "enable-analytics-switch",
+    expect(await screen.findByTestId("git-user-name-input")).toHaveValue(
+      "octocat",
     );
-
-    expect(analyticsSwitch).toBeInTheDocument();
-    expect(screen.getByTestId("git-user-name-input")).toHaveValue("octocat");
+    expect(
+      screen.queryByTestId("enable-analytics-switch"),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("git-user-email-input")).toHaveValue(
       "octocat@example.com",
     );
@@ -236,67 +236,6 @@ describe("AppSettingsScreen", () => {
       "fake-whisper-model",
     );
     expect(screen.getByTestId("submit-button")).toBeDisabled();
-  });
-
-  it("renders the analytics toggle as checked and disabled for cloud backends", async () => {
-    activeBackendState.kind = "cloud";
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
-      buildSettings({ user_consents_to_analytics: false }),
-    );
-
-    renderAppSettingsScreen();
-
-    const analyticsSwitch = await screen.findByTestId(
-      "enable-analytics-switch",
-    );
-    const submitButton = screen.getByTestId("submit-button");
-
-    expect(analyticsSwitch).toBeChecked();
-    expect(analyticsSwitch).toBeDisabled();
-
-    await userEvent.click(analyticsSwitch);
-    expect(submitButton).toBeDisabled();
-  });
-
-  it("hides the Getting Started checklist switch on a canvas locked to its Cloud host", async () => {
-    vi.stubEnv("VITE_LOCK_TO_CLOUD", "https://app.all-hands.dev");
-    activeBackendState.kind = "cloud";
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(buildSettings());
-
-    renderAppSettingsScreen();
-
-    expect(
-      await screen.findByTestId("enable-sound-notifications-switch"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("show-getting-started-checklist-switch"),
-    ).not.toBeInTheDocument();
-  });
-
-  it("does not submit analytics consent for cloud backends", async () => {
-    activeBackendState.kind = "cloud";
-    const saveSettingsSpy = vi
-      .spyOn(SettingsService, "saveSettings")
-      .mockResolvedValue(true);
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
-      buildSettings({ user_consents_to_analytics: false }),
-    );
-
-    renderAppSettingsScreen();
-
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByTestId("enable-sound-notifications-switch"),
-    );
-    await user.click(screen.getByTestId("submit-button"));
-
-    await waitFor(() => {
-      expect(saveSettingsSpy).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          user_consents_to_analytics: expect.anything(),
-        }),
-      );
-    });
   });
 
   it("saves updated git author details in OSS mode", async () => {

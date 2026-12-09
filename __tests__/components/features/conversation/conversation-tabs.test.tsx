@@ -408,7 +408,7 @@ describe("ConversationTabs localStorage behavior", () => {
         name: "Cloud Test",
         host: "https://app.example.com",
         apiKey: "secret",
-        kind: "cloud",
+        kind: "local",
       });
       seedConversationState(REAL_CONVERSATION_ID, {
         selectedTab: "planner",
@@ -439,7 +439,7 @@ describe("ConversationTabs localStorage behavior", () => {
         name: "Cloud Test",
         host: "https://app.example.com",
         apiKey: "secret",
-        kind: "cloud",
+        kind: "local",
       });
       seedConversationState(REAL_CONVERSATION_ID, {
         selectedTab: "files",
@@ -605,7 +605,7 @@ describe("ConversationTabs localStorage behavior", () => {
         name: "Cloud Test",
         host: "https://app.example.com",
         apiKey: "secret",
-        kind: "cloud",
+        kind: "local",
       });
 
       // Act

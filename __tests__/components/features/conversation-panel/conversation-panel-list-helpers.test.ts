@@ -198,7 +198,7 @@ describe("conversation-panel-list-helpers", () => {
     };
     const cloudGroups = groupConversations(
       [dotGit, repoTrailingSlash, repoNoSlash, blankRepo, rootRepo],
-      "cloud",
+      "local",
       "updated",
       { emptyWorkspace: "No workspace", emptyRepository: "No repository" },
     );
@@ -452,7 +452,7 @@ describe("conversation-panel-list-helpers", () => {
       updated_at: "2024-01-03T00:00:00.000Z",
     };
 
-    const groups = groupConversations([r1, r2], "cloud", "updated", {
+    const groups = groupConversations([r1, r2], "local", "updated", {
       emptyWorkspace: "No workspace",
       emptyRepository: "No repository",
     });
@@ -726,7 +726,7 @@ describe("conversation-panel-list-helpers", () => {
     ];
     const groups = groupConversations(
       [],
-      "cloud",
+      "local",
       "updated",
       { emptyWorkspace: "No workspace", emptyRepository: "No repository" },
       knownWorkspaces,
@@ -1022,7 +1022,7 @@ describe("grouping by tag", () => {
       ["p1-both", 1],
     ]);
 
-    const ids = getGroupDiscoveryConversationIds(items, pages, "cloud", {
+    const ids = getGroupDiscoveryConversationIds(items, pages, "local", {
       groupBy: "tag",
     });
 

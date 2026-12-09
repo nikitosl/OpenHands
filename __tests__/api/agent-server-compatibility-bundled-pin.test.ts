@@ -56,7 +56,7 @@ const cloudBackend: Backend = {
   name: "Production",
   host: "https://app.all-hands.dev",
   apiKey: "bearer-token",
-  kind: "cloud",
+  kind: "local",
 };
 
 const localBackend: Backend = {

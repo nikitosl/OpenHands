@@ -8,8 +8,6 @@ import { SettingsScope } from "#/types/settings";
 export const QUERY_KEYS = {
   /** Web client configuration from the server */
   WEB_CLIENT_CONFIG: ["web-client-config"] as const,
-  /** Same-origin OpenHands app cookie authentication status */
-  MAIN_APP_COOKIE_AUTH: ["main-app-cookie-auth"] as const,
 } as const;
 
 export const CONVERSATION_CONFIGURATION_QUERY_KEYS = {
@@ -166,18 +164,6 @@ export const SETUP_QUERY_KEYS = {
 export const AUTOMATION_WEBHOOK_QUERY_KEYS = {
   forScope: (backendId: string, orgId: string | null, revision: number) =>
     ["automation-webhooks", backendId, orgId, revision] as const,
-} as const;
-
-export const MARS_QUERY_KEYS = {
-  all: ["mars"] as const,
-  authState: ["mars", "auth-state"] as const,
-  /** Every connection's agent list, for invalidating after a change. */
-  allAgents: ["mars", "agents"] as const,
-  /** Keyed by connection so switching teams never shows another team's list. */
-  agents: (connectionId: string | null) =>
-    ["mars", "agents", connectionId] as const,
-  /** DigitalOcean's sandbox size catalog; the same for every team. */
-  sandboxSizes: ["mars", "sandbox-sizes"] as const,
 } as const;
 
 export const APP_UPDATE_QUERY_KEYS = {

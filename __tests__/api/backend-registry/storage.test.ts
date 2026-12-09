@@ -9,24 +9,11 @@ import {
 } from "#/api/backend-registry/storage";
 import type { Backend } from "#/api/backend-registry/types";
 
-const ORIGINAL_LOCATION = window.location;
-
-function mockWindowLocation(url: string) {
-  Object.defineProperty(window, "location", {
-    configurable: true,
-    value: new URL(url),
-  });
-}
-
 afterEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   delete (window as unknown as Record<string, unknown>)
     .__AGENT_CANVAS_LOCK_TO_CLOUD__;
-  Object.defineProperty(window, "location", {
-    configurable: true,
-    value: ORIGINAL_LOCATION,
-  });
   window.history.pushState({}, "", "/");
   vi.unstubAllEnvs();
 });
@@ -41,18 +28,43 @@ describe("backend-registry storage", () => {
         apiKey: "key-1",
         kind: "local",
       },
-      {
-        id: "xyz",
-        name: "Production",
-        host: "https://app.all-hands.dev",
-        apiKey: "bearer-2",
-        kind: "cloud",
-      },
     ];
 
     writeStoredBackends(backends);
 
     expect(readStoredBackends()).toEqual(backends);
+  });
+
+  it("drops legacy Cloud backends from local-only storage", () => {
+    window.localStorage.setItem(
+      BACKENDS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "local",
+          name: "Local",
+          host: "http://127.0.0.1:18000",
+          apiKey: "local-key",
+          kind: "local",
+        },
+        {
+          id: "legacy-cloud",
+          name: "Legacy Cloud",
+          host: "https://app.example.test",
+          apiKey: "cloud-key",
+          kind: "local",
+        },
+      ]),
+    );
+
+    expect(readStoredBackends()).toEqual([
+      {
+        id: "local",
+        name: "Local",
+        host: "http://127.0.0.1:18000",
+        apiKey: "local-key",
+        kind: "local",
+      },
+    ]);
   });
 
   it("returns empty list when storage is malformed", () => {
@@ -85,79 +97,16 @@ describe("backend-registry storage", () => {
     expect(readStoredBackends()).toEqual(result);
   });
 
-  it("seeds a cookie-auth Cloud backend when locked to the current origin", () => {
+  it("ignores the legacy Cloud lock flag", () => {
     (
       window as unknown as Record<string, unknown>
     ).__AGENT_CANVAS_LOCK_TO_CLOUD__ = window.location.origin;
-    window.localStorage.setItem(
-      BACKENDS_STORAGE_KEY,
-      JSON.stringify([
-        {
-          id: "stale-local",
-          name: "Stale Local",
-          host: "http://localhost:18000",
-          apiKey: "stale-session",
-          kind: "local",
-        },
-      ]),
-    );
-
-    const result = readStoredBackends();
-
-    expect(result).toEqual([
-      {
-        id: "locked-cloud",
-        name: "OpenHands Cloud",
-        host: window.location.origin,
-        apiKey: "",
-        kind: "cloud",
-        authMode: "cookie",
-      },
-    ]);
-    expect(readStoredActiveBackend()).toEqual({
-      backendId: "locked-cloud",
-      orgId: null,
-    });
-  });
-
-  it("seeds the cookie-auth Cloud backend on the current origin when the locked host is an equivalent transition domain", () => {
-    mockWindowLocation("https://pr-254.staging.openhands.dev/canvas");
-    (
-      window as unknown as Record<string, unknown>
-    ).__AGENT_CANVAS_LOCK_TO_CLOUD__ = "https://pr-254.staging.all-hands.dev";
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "http://localhost:9000");
+    vi.stubEnv("VITE_SESSION_API_KEY", "fresh-session-key");
 
     expect(readStoredBackends()).toEqual([
-      {
-        id: "locked-cloud",
-        name: "OpenHands Cloud",
-        host: "https://pr-254.staging.openhands.dev",
-        apiKey: "",
-        kind: "cloud",
-        authMode: "cookie",
-      },
+      expect.objectContaining({ id: "default-local", kind: "local" }),
     ]);
-  });
-
-  it("preserves an existing locked Cloud org selection while reseeding", () => {
-    (
-      window as unknown as Record<string, unknown>
-    ).__AGENT_CANVAS_LOCK_TO_CLOUD__ = window.location.origin;
-    writeStoredActiveBackend({ backendId: "locked-cloud", orgId: "org-1" });
-
-    expect(readStoredBackends()[0]).toMatchObject({ id: "locked-cloud" });
-    expect(readStoredActiveBackend()).toEqual({
-      backendId: "locked-cloud",
-      orgId: "org-1",
-    });
-  });
-
-  it("does not seed a cookie-auth Cloud backend when locked cross-origin", () => {
-    (
-      window as unknown as Record<string, unknown>
-    ).__AGENT_CANVAS_LOCK_TO_CLOUD__ = "https://app.all-hands.dev";
-    vi.stubEnv("VITE_SESSION_API_KEY", "");
-
-    expect(readStoredBackends()).toEqual([]);
   });
 
   it("re-seeds the default Local backend when storage holds an empty array and launcher details are available", () => {
@@ -176,7 +125,7 @@ describe("backend-registry storage", () => {
     vi.stubEnv("VITE_SESSION_API_KEY", "fresh-session-key");
     window.localStorage.setItem(
       BACKENDS_STORAGE_KEY,
-      JSON.stringify([{ kind: "cloud" }, "not-an-object"]),
+      JSON.stringify([{ kind: "local" }, "not-an-object"]),
     );
 
     const result = readStoredBackends();
@@ -191,7 +140,7 @@ describe("backend-registry storage", () => {
       JSON.stringify([
         { id: "ok", name: "x", host: "y", apiKey: "z", kind: "local" },
         { id: "missing-kind", name: "x", host: "y", apiKey: "z" },
-        { kind: "cloud" },
+        { kind: "local" },
         "not-an-object",
       ]),
     );

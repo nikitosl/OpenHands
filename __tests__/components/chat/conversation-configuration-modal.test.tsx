@@ -23,7 +23,7 @@ const cloudBackend = {
   name: "Cloud",
   host: "https://cloud.example",
   apiKey: "cloud-api-key",
-  kind: "cloud" as const,
+  kind: "local" as const,
 };
 const cloudRuntimeUrl = `https://runtime.example/api/conversations/${conversationId}`;
 

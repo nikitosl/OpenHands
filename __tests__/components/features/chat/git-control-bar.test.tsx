@@ -75,7 +75,7 @@ vi.mock("#/components/features/chat/open-repository-modal", () => ({
   },
 }));
 
-const makeBackend = (kind: "local" | "cloud") => ({
+const makeBackend = (kind: "local") => ({
   backend: {
     id: "backend-id",
     name: kind === "local" ? "Local" : "Cloud",
@@ -177,7 +177,7 @@ describe("GitControlBar repo button visibility", () => {
   });
 
   it("shows the repo button on a cloud backend with no repository connected", () => {
-    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("cloud"));
+    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
 
     renderWithProviders(<GitControlBar onSuggestionsClick={vi.fn()} />);
 
@@ -199,7 +199,7 @@ describe("GitControlBar repo button visibility", () => {
   });
 
   it("renders the repo button as disabled while conversation history is loading", () => {
-    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("cloud"));
+    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
     vi.mocked(useConversationWebSocket).mockReturnValue({
       isLoadingHistory: true,
     } as ReturnType<typeof useConversationWebSocket>);
@@ -214,7 +214,7 @@ describe("GitControlBar repo button visibility", () => {
 describe("GitControlBar - Auto-scroll on clone (issue #817)", () => {
   beforeEach(() => {
     mocks.modalLaunchHandler.current = null;
-    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("cloud"));
+    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
     vi.mocked(useActiveConversation).mockReturnValue({
       data: { id: "test-conversation-id" },
     } as ReturnType<typeof useActiveConversation>);

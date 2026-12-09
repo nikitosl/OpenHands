@@ -33,7 +33,7 @@ const cloudBackend: Backend = {
   name: "Cloud",
   host: "https://app.all-hands.dev",
   apiKey: "cloud-key",
-  kind: "cloud",
+  kind: "local",
 };
 
 /** The endpoint the packaged GitHub integration is installed against. */

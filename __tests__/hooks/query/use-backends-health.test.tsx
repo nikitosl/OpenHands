@@ -16,15 +16,10 @@ import {
   resetBackendHealth,
 } from "#/api/backend-registry/health-store";
 import type { Backend } from "#/api/backend-registry/types";
-import {
-  CLOUD_BACKEND_LOGGED_OUT_ERROR,
-  useBackendsHealth,
-} from "#/hooks/query/use-backends-health";
+import { useBackendsHealth } from "#/hooks/query/use-backends-health";
 
 const getSettingsMock = vi.fn();
 const getServerInfoMock = vi.fn();
-const getCurrentCloudApiKeyMock = vi.fn();
-const getCloudOrganizationsMock = vi.fn();
 
 vi.mock("@openhands/typescript-client/clients", () => ({
   ServerClient: vi.fn(function ServerClientMock() {
@@ -35,27 +30,12 @@ vi.mock("@openhands/typescript-client/clients", () => ({
   }),
 }));
 
-vi.mock("#/api/cloud/organization-service.api", () => ({
-  getCloudOrganizations: (...args: unknown[]) =>
-    getCloudOrganizationsMock(...args),
-  getCurrentCloudApiKey: (...args: unknown[]) =>
-    getCurrentCloudApiKeyMock(...args),
-}));
-
 const localBackend: Backend = {
   id: SEEDED_DEFAULT_BACKEND_ID,
   name: "Local",
   host: "http://localhost:18000",
   apiKey: "",
   kind: "local",
-};
-
-const cloudBackend: Backend = {
-  id: "cloud-1",
-  name: "Production",
-  host: "https://app.all-hands.dev",
-  apiKey: "bearer",
-  kind: "cloud",
 };
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -69,8 +49,6 @@ beforeEach(() => {
   getSettingsMock.mockReset();
   getServerInfoMock.mockReset();
   getServerInfoMock.mockResolvedValue({ version: "1.63.1" });
-  getCurrentCloudApiKeyMock.mockReset();
-  getCloudOrganizationsMock.mockReset();
   vi.mocked(ServerClient).mockClear();
   vi.mocked(SettingsClient).mockClear();
   window.localStorage.clear();
@@ -96,7 +74,6 @@ describe("useBackendsHealth", () => {
     );
     expect(getSettingsMock).toHaveBeenCalled();
     expect(getServerInfoMock).toHaveBeenCalled();
-    expect(getCurrentCloudApiKeyMock).not.toHaveBeenCalled();
   });
 
   it("reports disconnected when the local backend is below the compatible version floor", async () => {
@@ -174,108 +151,6 @@ describe("useBackendsHealth", () => {
     expect(getServerInfoMock).not.toHaveBeenCalled();
     // A definitive auth rejection is not retried — it won't self-heal.
     expect(getSettingsMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("probes cloud backends via getCurrentCloudApiKey", async () => {
-    getCurrentCloudApiKeyMock.mockResolvedValue({
-      orgId: "org-1",
-      isLegacyKey: false,
-    });
-
-    const { result } = renderHook(() => useBackendsHealth([cloudBackend]), {
-      wrapper,
-    });
-
-    await waitFor(() =>
-      expect(result.current[cloudBackend.id].isConnected).toBe(true),
-    );
-    expect(getCurrentCloudApiKeyMock).toHaveBeenCalledWith(cloudBackend);
-    expect(getSettingsMock).not.toHaveBeenCalled();
-  });
-
-  it("probes cookie-auth cloud backends via organizations without an API key", async () => {
-    const cookieBackend: Backend = {
-      ...cloudBackend,
-      id: "cloud-cookie",
-      apiKey: "",
-      authMode: "cookie",
-    };
-    getCloudOrganizationsMock.mockResolvedValue({
-      items: [],
-      currentOrgId: null,
-    });
-
-    const { result } = renderHook(() => useBackendsHealth([cookieBackend]), {
-      wrapper,
-    });
-
-    await waitFor(() =>
-      expect(result.current[cookieBackend.id].isConnected).toBe(true),
-    );
-    expect(getCloudOrganizationsMock).toHaveBeenCalledWith(cookieBackend);
-    expect(getCurrentCloudApiKeyMock).not.toHaveBeenCalled();
-  });
-
-  it("polls cloud health less frequently than local health", async () => {
-    vi.useFakeTimers();
-    getCurrentCloudApiKeyMock.mockResolvedValue({
-      orgId: "org-1",
-      isLegacyKey: false,
-    });
-
-    const { result } = renderHook(() => useBackendsHealth([cloudBackend]), {
-      wrapper,
-    });
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-      await Promise.resolve();
-    });
-    expect(result.current[cloudBackend.id].isConnected).toBe(true);
-    expect(getCurrentCloudApiKeyMock).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_000);
-    });
-    expect(getCurrentCloudApiKeyMock).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(270_000);
-    });
-    expect(getCurrentCloudApiKeyMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("reports disconnected when the cloud probe throws", async () => {
-    getCurrentCloudApiKeyMock.mockRejectedValue(new Error("Network Error"));
-
-    const { result } = renderHook(() => useBackendsHealth([cloudBackend]), {
-      wrapper,
-    });
-
-    await waitFor(
-      () => expect(result.current[cloudBackend.id].isConnected).toBe(false),
-      { timeout: 3000 },
-    );
-  });
-
-  it("reports logged out when the cloud probe returns 401", async () => {
-    getCurrentCloudApiKeyMock.mockRejectedValue(
-      Object.assign(new Error("Unauthorized"), {
-        isAxiosError: true,
-        response: { status: 401 },
-      }),
-    );
-
-    const { result } = renderHook(() => useBackendsHealth([cloudBackend]), {
-      wrapper,
-    });
-
-    await waitFor(() =>
-      expect(result.current[cloudBackend.id]).toMatchObject({
-        isConnected: false,
-        lastError: CLOUD_BACKEND_LOGGED_OUT_ERROR,
-      }),
-    );
   });
 
   it("reports null while the first probe is still in flight", async () => {
@@ -464,29 +339,26 @@ describe("useBackendsHealth", () => {
     });
   });
 
-  it("keeps polling ordinary backends but stops re-probing MARS sessions the user is not on", async () => {
-    // Arrange — every probe of a MARS session tunnels into its sandbox, so
-    // polling an idle one would keep it from auto-pausing.
+  it("keeps polling every registered local backend", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     getSettingsMock.mockResolvedValue({});
-    const idleMarsBackend: Backend = {
-      id: "mars-idle",
-      name: "Web agent · fix-login",
+    const secondBackend: Backend = {
+      id: "second-local",
+      name: "Second local runtime",
       host: "http://127.0.0.1:51000",
       apiKey: "",
       kind: "local",
-      marsSessionId: "sess_idle",
     };
     const probesOf = (host: string) =>
       vi
         .mocked(SettingsClient)
         .mock.calls.filter(([options]) => options?.host === host).length;
-    renderHook(() => useBackendsHealth([localBackend, idleMarsBackend]), {
+    renderHook(() => useBackendsHealth([localBackend, secondBackend]), {
       wrapper,
     });
     await waitFor(() => {
       expect(probesOf(localBackend.host)).toBe(1);
-      expect(probesOf(idleMarsBackend.host)).toBe(1);
+      expect(probesOf(secondBackend.host)).toBe(1);
     });
 
     // Act
@@ -496,7 +368,7 @@ describe("useBackendsHealth", () => {
 
     // Assert
     expect(probesOf(localBackend.host)).toBeGreaterThan(1);
-    expect(probesOf(idleMarsBackend.host)).toBe(1);
+    expect(probesOf(secondBackend.host)).toBeGreaterThan(1);
   });
 
   it("does not probe a backend whose disabled state was persisted before the GUI mounted (refresh case)", async () => {

@@ -582,7 +582,7 @@ describe("home automations on a cloud backend", () => {
     name: "Production",
     host: "https://app.all-hands.dev",
     apiKey: "bearer-key",
-    kind: "cloud",
+    kind: "local",
   };
 
   afterEach(() => {

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useBacklog } from "#/hooks/query/use-backlog";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
@@ -31,7 +30,6 @@ const BACKLOG_BUTTON_CLASSNAME = cn(
  */
 export function ConversationBacklogToggle() {
   const { t } = useTranslation("openhands");
-  const { backend } = useActiveBackend();
   const { data: conversation } = useActiveConversation();
   const [isOpen, setIsOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -47,11 +45,9 @@ export function ConversationBacklogToggle() {
   // The selected workspace is the repo the user picked; worktree
   // conversations report a temporary working dir instead.
   const workingDir =
-    backend.kind === "cloud"
-      ? null
-      : conversation?.selected_workspace?.trim() ||
-        conversation?.workspace?.working_dir?.trim() ||
-        null;
+    conversation?.selected_workspace?.trim() ||
+    conversation?.workspace?.working_dir?.trim() ||
+    null;
   const backlog = useBacklog(workingDir, {
     poll: isOpen || detailsId !== null,
   });

@@ -18,7 +18,7 @@ const cloudBackend: Backend = {
   name: "Cloud",
   host: "https://cloud.example",
   apiKey: "token",
-  kind: "cloud",
+  kind: "local",
 };
 
 beforeEach(() => {
