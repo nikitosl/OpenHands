@@ -7,10 +7,7 @@ import {
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
-import {
-  getStoredConversationMetadata,
-  setStoredConversationMetadata,
-} from "#/api/conversation-metadata-store";
+import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
 
 const {
   mockHttpGet,
@@ -502,184 +499,37 @@ describe("AgentServerConversationService", () => {
       __resetActiveStoreForTests();
     });
 
-    it("uses the configured working directory when the parent cannot be found", async () => {
-      mockHttpGet.mockResolvedValue({ data: [] });
-      await AgentServerConversationService.createLocalPlanningConversation(
-        "missing-parent",
-      );
-      expect(mockHttpPost).toHaveBeenCalledWith(
-        "/api/conversations",
-        expect.objectContaining({
-          workspace: expect.objectContaining({
-            working_dir: "/workspace/project/agent-canvas",
-          }),
-        }),
-      );
-    });
-
-    it("ignores active_profile for an ACP parent and falls back to global settings", async () => {
-      // ACP parents get active_profile stamped with whatever LLM profile was
-      // globally active at *their* creation time — not meaningfully tied to
-      // the ACP agent — so it must not be treated as the planner's model.
-      // agent_kind and active_profile are both derived client-side by
-      // toAppConversation (from info.agent.kind and stored metadata
-      // respectively), not read off the raw GET response.
-      setStoredConversationMetadata("conv-abc", {
-        selected_repository: null,
-        selected_branch: null,
-        git_provider: null,
-        active_profile: "stale-acp-snapshot",
-      });
-      mockHttpGet.mockResolvedValue({
-        data: [
-          {
-            id: "conv-abc",
-            created_at: "2024-01-01T00:00:00.000Z",
-            updated_at: "2024-01-01T00:00:00.000Z",
-            agent: { kind: "ACPAgent", llm: { model: "acp-managed" } },
-            sub_conversation_ids: [],
-          },
-        ],
-      });
-
-      await AgentServerConversationService.createLocalPlanningConversation(
-        "conv-abc",
-      );
-
-      expect(mockGetProfile).not.toHaveBeenCalledWith("stale-acp-snapshot", {
-        exposeSecrets: "encrypted",
-      });
-      const [, payload] = mockHttpPost.mock.calls[0] as [
-        string,
-        { agent: { llm: { model: string } } },
-      ];
-      expect(payload.agent.llm.model).toBe("openhands/global-model");
-    });
-
-    it("uses active_profile for an openhands-kind parent", async () => {
-      // agent_kind and active_profile are both derived client-side by
-      // toAppConversation (from info.agent.kind and stored metadata
-      // respectively), not read off the raw GET response.
-      setStoredConversationMetadata("conv-abc", {
-        selected_repository: null,
-        selected_branch: null,
-        git_provider: null,
-        active_profile: "switched-llm",
-      });
-      mockHttpGet.mockResolvedValue({
-        data: [
-          {
-            id: "conv-abc",
-            created_at: "2024-01-01T00:00:00.000Z",
-            updated_at: "2024-01-01T00:00:00.000Z",
-            sub_conversation_ids: [],
-          },
-        ],
-      });
-      mockGetProfile.mockResolvedValue({
-        name: "switched-llm",
-        api_key_set: true,
-        config: { model: "openhands/switched-model" },
-      });
-
-      await AgentServerConversationService.createLocalPlanningConversation(
-        "conv-abc",
-      );
-
-      expect(mockGetProfile).toHaveBeenCalledWith("switched-llm", {
-        exposeSecrets: "encrypted",
-      });
-      const [, payload] = mockHttpPost.mock.calls[0] as [
-        string,
-        { agent: { llm: { model: string } } },
-      ];
-      expect(payload.agent.llm.model).toBe("openhands/switched-model");
-      expect(getStoredConversationMetadata("conv-abc")).toMatchObject({
-        active_profile: "switched-llm",
-        local_planning_conversation_id: "plan-abc",
-      });
-    });
-
-    it("inherits the launched agent profile model when no active LLM profile is stored", async () => {
-      const { default: AgentProfilesService } =
+    it("creates an ACP planner linked to its parent in the configured working directory", async () => {
+      const { default: profiles } =
         await import("#/api/agent-profiles-service/agent-profiles-service.api");
-      const listProfiles = vi
-        .spyOn(AgentProfilesService, "listAllProfiles")
-        .mockResolvedValue({
-          active_agent_profile_id: null,
-          profiles: [
-            {
-              id: "launched-profile",
-              name: "Parent agent",
-              agent_kind: "openhands",
-              revision: 1,
-              llm_profile_ref: "parent-model",
-              mcp_server_refs: [],
-            },
-          ],
-        });
-      mockHttpGet.mockResolvedValue({
-        data: [
-          {
-            id: "conv-abc",
-            created_at: "2024-01-01T00:00:00.000Z",
-            updated_at: "2024-01-01T00:00:00.000Z",
-            launched_agent_profile: {
-              agent_profile_id: "launched-profile",
-              revision: 1,
-            },
-            sub_conversation_ids: [],
-          },
+      const list = vi.spyOn(profiles, "listProfiles").mockResolvedValue({
+        active_agent_profile_id: "acp-id",
+        profiles: [
+          { id: "acp-id", name: "agent", agent_kind: "acp", revision: 1 },
         ],
-      });
-      mockGetProfile.mockResolvedValue({
-        name: "parent-model",
-        api_key_set: true,
-        config: { model: "openhands/parent-profile-model" },
-      });
+      } as Awaited<ReturnType<typeof profiles.listProfiles>>);
       try {
+        mockHttpGet.mockResolvedValue({ data: [] });
         await AgentServerConversationService.createLocalPlanningConversation(
-          "conv-abc",
+          "parent",
         );
-        expect(mockGetProfile).toHaveBeenCalledWith("parent-model", {
-          exposeSecrets: "encrypted",
-        });
         expect(mockHttpPost).toHaveBeenCalledWith(
           "/api/conversations",
           expect.objectContaining({
-            agent: expect.objectContaining({
-              llm: expect.objectContaining({
-                model: "openhands/parent-profile-model",
-              }),
+            agent_profile_id: "acp-id",
+            parent_conversation_id: "parent",
+            workspace: expect.objectContaining({
+              working_dir: "/workspace/project/agent-canvas",
             }),
           }),
         );
+        expect(
+          getStoredConversationMetadata("parent")
+            ?.local_planning_conversation_id,
+        ).toBe("plan-abc");
       } finally {
-        listProfiles.mockRestore();
+        list.mockRestore();
       }
-    });
-
-    it("streams the planner's LLM tokens, matching the code agent", async () => {
-      mockHttpGet.mockResolvedValue({
-        data: [
-          {
-            id: "conv-abc",
-            created_at: "2024-01-01T00:00:00.000Z",
-            updated_at: "2024-01-01T00:00:00.000Z",
-            sub_conversation_ids: [],
-          },
-        ],
-      });
-
-      await AgentServerConversationService.createLocalPlanningConversation(
-        "conv-abc",
-      );
-
-      const [, payload] = mockHttpPost.mock.calls[0] as [
-        string,
-        { agent: { llm: { stream?: boolean } } },
-      ];
-      expect(payload.agent.llm.stream).toBe(true);
     });
   });
 

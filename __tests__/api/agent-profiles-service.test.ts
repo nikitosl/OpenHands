@@ -117,7 +117,7 @@ describe("AgentProfilesService", () => {
     expect(mocks.activate).toHaveBeenCalledWith("profile-id");
   });
 
-  it("hides the legacy profile from ordinary profiles and keeps it for projects", async () => {
+  it("hides the legacy profile from ordinary profiles", async () => {
     setupMocks();
     const profiles = [
       { id: "legacy", name: "default", agent_kind: "openhands" },
@@ -129,7 +129,6 @@ describe("AgentProfilesService", () => {
       profiles: [profiles[1]],
       active_agent_profile_id: null,
     });
-    expect(await AgentProfilesService.listAllProfiles()).toEqual(stored);
     expect(mocks.save).not.toHaveBeenCalled();
   });
 });

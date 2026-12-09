@@ -42,7 +42,7 @@ import {
   REPOSITORY_TAG_KEY,
   SELECTED_BRANCH_TAG_KEY,
   buildStartConversationRequestWithEncryptedSettings,
-  buildStartPlanningConversationRequestWithEncryptedSettings,
+  buildPlanningConversationRequest,
   buildWorkspaceTags,
   emptyHooksResponse,
   fetchBackendExecutionRuntime,
@@ -776,25 +776,14 @@ class AgentServerConversationService {
     // be rejected.
     const executionRuntime = await fetchBackendExecutionRuntime();
 
-    const payload =
-      await buildStartPlanningConversationRequestWithEncryptedSettings({
-        workingDir,
-        parentConversationId,
-        executionRuntime,
-        // Pin the planner to the parent's own current model. Only meaningful
-        // for "openhands"-kind parents: an ACP parent's active_profile is a
-        // stale launch-time snapshot (/model is a no-op for ACP), not a live
-        // value, so treating it as authoritative would pin the planner to
-        // the wrong model instead of falling through to global settings.
-        parentActiveProfileName:
-          parent?.agent_kind === "openhands"
-            ? (parent?.active_profile ?? null)
-            : null,
-        // Fallback when active_profile can't be resolved (e.g. an ACP parent).
-        parentAgentProfileId:
-          parent?.launched_agent_profile?.agent_profile_id ?? null,
-        initialMessage,
-      });
+    const payload = await buildPlanningConversationRequest({
+      workingDir,
+      parentConversationId,
+      executionRuntime,
+      parentAgentProfileId:
+        parent?.launched_agent_profile?.agent_profile_id ?? null,
+      initialMessage,
+    });
 
     const data = await new ConversationClient(
       getAgentServerClientOptions(),

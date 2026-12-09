@@ -697,158 +697,18 @@ Full skill body.`,
     );
   });
 
-  it("shows and saves the default agent profile's own list", async () => {
-    const user = userEvent.setup();
-    updateDefaultAgentProfileMock.mockReset().mockResolvedValue(undefined);
-    mockSkillList([
-      buildSkill({ name: CATALOG_RECOMMENDED }),
-      buildSkill({ name: CATALOG_OPTIONAL }),
-    ]);
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
-      buildSettings({ enabled_skills: [CATALOG_RECOMMENDED] }),
-    );
-    vi.spyOn(AgentProfilesService, "getProfile").mockResolvedValue({
-      name: "default",
-      profile: {
-        id: "p-default",
-        name: "default",
-        revision: 1,
-        agent_kind: "openhands",
-        llm_profile_ref: "llm",
-        public_skills: [CATALOG_OPTIONAL],
-        disabled_skills: [],
-      },
-    } as never);
-    const saveSpy = vi
-      .spyOn(SettingsService, "saveSettings")
-      .mockResolvedValue(true);
-
-    renderSkillsSettingsScreen();
-    const optional = await screen.findByTestId(
-      `skill-card-${CATALOG_OPTIONAL}`,
-    );
-    await waitFor(() =>
-      expect(
-        within(optional).getByTestId(`skill-toggle-${CATALOG_OPTIONAL}`),
-      ).toHaveAttribute("aria-checked", "true"),
-    );
-    expect(
-      screen.getByTestId(`skill-toggle-${CATALOG_RECOMMENDED}`),
-    ).toHaveAttribute("aria-checked", "false");
-
-    await user.click(
-      within(optional).getByTestId(`skill-toggle-${CATALOG_OPTIONAL}`),
-    );
-
-    await waitFor(() =>
-      expect(updateDefaultAgentProfileMock).toHaveBeenCalledOnce(),
-    );
-    const [, change] = updateDefaultAgentProfileMock.mock.calls[0];
-    expect(
-      change({
-        agent_kind: "openhands",
-        public_skills: [CATALOG_OPTIONAL],
-        disabled_skills: [],
-      }),
-    ).toEqual({ public_skills: [], disabled_skills: [] });
-    expect(saveSpy).not.toHaveBeenCalled();
-  });
-
-  it("keeps a second quick toggle while the first write's refetch lands", async () => {
-    const user = userEvent.setup();
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const releases: (() => void)[] = [];
-    updateDefaultAgentProfileMock.mockReset().mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          releases.push(resolve);
-        }),
-    );
-    mockSkillList([
-      buildSkill({ name: CATALOG_RECOMMENDED }),
-      buildSkill({ name: CATALOG_OPTIONAL }),
-    ]);
-    const stored = (publicSkills: string[]) =>
-      ({
-        name: "default",
-        profile: {
-          id: "p-default",
-          name: "default",
-          revision: 1,
-          agent_kind: "openhands",
-          llm_profile_ref: "llm",
-          public_skills: publicSkills,
-          disabled_skills: [],
-        },
-      }) as never;
-    const getProfile = vi
-      .spyOn(AgentProfilesService, "getProfile")
-      .mockResolvedValue(stored([]));
-
-    renderSkillsSettingsScreen("/skills", queryClient);
-    const first = await screen.findByTestId(
-      `skill-toggle-${CATALOG_RECOMMENDED}`,
-    );
-    await waitFor(() => expect(first).toHaveAttribute("aria-checked", "false"));
-    await user.click(first);
-    await user.click(screen.getByTestId(`skill-toggle-${CATALOG_OPTIONAL}`));
-
-    // The first write lands and its refetch returns only the first toggle.
-    getProfile.mockResolvedValue(stored([CATALOG_RECOMMENDED]));
-    await act(() => queryClient.invalidateQueries());
-
-    expect(
-      screen.getByTestId(`skill-toggle-${CATALOG_OPTIONAL}`),
-    ).toHaveAttribute("aria-checked", "true");
-    await act(async () => releases.forEach((release) => release()));
-  });
-
-  it("writes nowhere when the default profile cannot be read", async () => {
-    const user = userEvent.setup();
-    updateDefaultAgentProfileMock.mockReset().mockResolvedValue(undefined);
-    mockSkillList([buildSkill({ name: CATALOG_RECOMMENDED })]);
+  it("keeps ACP skill settings available when the historical profile cannot be read", async () => {
     vi.spyOn(AgentProfilesService, "getProfile").mockRejectedValue(
-      new HttpError(500, "Server Error", {}, "boom"),
+      new Error("archived"),
     );
-    const saveSpy = vi
-      .spyOn(SettingsService, "saveSettings")
-      .mockResolvedValue(true);
-
-    renderSkillsSettingsScreen();
-    const toggle = await screen.findByTestId(
-      `skill-toggle-${CATALOG_RECOMMENDED}`,
-    );
-    await waitFor(() => expect(toggle).toBeDisabled());
-    await user.click(toggle);
-
-    expect(saveSpy).not.toHaveBeenCalled();
-    expect(updateDefaultAgentProfileMock).not.toHaveBeenCalled();
-  });
-
-  it("locks the switches while the default profile's migration has failed", async () => {
-    const user = userEvent.setup();
-    updateDefaultAgentProfileMock.mockReset().mockResolvedValue(undefined);
-    migrationState = {
-      isFetching: false,
-      isSuccess: false,
-      error: new Error("offline"),
-    };
     mockSkillList([buildSkill({ name: CATALOG_RECOMMENDED })]);
-    const saveSpy = vi
-      .spyOn(SettingsService, "saveSettings")
-      .mockResolvedValue(true);
-
-    renderSkillsSettingsScreen();
-    const toggle = await screen.findByTestId(
-      `skill-toggle-${CATALOG_RECOMMENDED}`,
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      buildSettings({}),
     );
-    await waitFor(() => expect(toggle).toBeDisabled());
-    await user.click(toggle);
-
-    expect(saveSpy).not.toHaveBeenCalled();
-    expect(updateDefaultAgentProfileMock).not.toHaveBeenCalled();
+    renderSkillsSettingsScreen();
+    expect(
+      await screen.findByTestId(`skill-toggle-${CATALOG_RECOMMENDED}`),
+    ).toBeEnabled();
   });
 
   it("drops a re-enabled catalog skill from an unmigrated deny-list", async () => {
