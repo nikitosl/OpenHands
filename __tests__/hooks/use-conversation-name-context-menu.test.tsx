@@ -457,7 +457,7 @@ describe("useConversationNameContextMenu", () => {
     expect(harness.navigate).not.toHaveBeenCalled();
   });
 
-  it("updates share links when the conversation or backend changes", () => {
+  it("updates share links when the conversation changes", () => {
     const props = { conversationId: "conv-local" };
     const { result, rerender } = renderHook(() =>
       useConversationNameContextMenu(props),
@@ -471,18 +471,6 @@ describe("useConversationNameContextMenu", () => {
     rerender();
     expect(result.current.shareUrl).toBe(
       `${window.location.origin}/shared/conversations/conv-next`,
-    );
-
-    harness.backend = {
-      id: "cloud",
-      name: "Cloud",
-      host: "https://app.example.com////",
-      apiKey: "token",
-      kind: "local",
-    };
-    rerender();
-    expect(result.current.shareUrl).toBe(
-      "https://app.example.com/shared/conversations/conv-next",
     );
   });
 

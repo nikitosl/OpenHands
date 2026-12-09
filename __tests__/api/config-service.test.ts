@@ -1,29 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import ConfigService from "#/api/config-service/config-service.api";
 import { server } from "#/mocks/node";
-import {
-  __resetActiveStoreForTests,
-  setActiveSelection,
-  setRegisteredBackends,
-} from "#/api/backend-registry/active-store";
-import type { Backend } from "#/api/backend-registry/types";
-
-const { cloudProxyMock } = vi.hoisted(() => ({ cloudProxyMock: vi.fn() }));
-
-vi.mock("#/api/cloud/proxy", () => ({ callCloudProxy: cloudProxyMock }));
-
-const cloudBackend: Backend = {
-  id: "cloud",
-  name: "Cloud",
-  host: "https://cloud.example",
-  apiKey: "token",
-  kind: "local",
-};
-
-beforeEach(() => {
-  cloudProxyMock.mockReset();
-});
+import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 
 afterEach(() => {
   window.localStorage.clear();
@@ -230,66 +209,6 @@ describe("ConfigService", () => {
     await expect(ConfigService.searchProviders()).resolves.toEqual({
       items: [],
       next_page_id: null,
-    });
-  });
-
-  it("forwards every model search parameter to the cloud API", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    const response = { items: [], next_page_id: "next" };
-    cloudProxyMock.mockResolvedValue(response);
-
-    await expect(
-      ConfigService.searchModels(
-        {
-          page_id: "page 1",
-          limit: 5,
-          query: "claude",
-          verified__eq: false,
-          provider__eq: "anthropic",
-        },
-        { ignored: ["model"] },
-      ),
-    ).resolves.toBe(response);
-    expect(cloudProxyMock).toHaveBeenCalledWith({
-      backend: cloudBackend,
-      method: "GET",
-      path: "/api/v1/config/models/search?page_id=page+1&limit=5&query=claude&verified__eq=false&provider__eq=anthropic",
-    });
-  });
-
-  it("uses the bare cloud provider search path when params are absent", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    const response = { items: [], next_page_id: null };
-    cloudProxyMock.mockResolvedValue(response);
-
-    await expect(ConfigService.searchProviders()).resolves.toBe(response);
-    expect(cloudProxyMock).toHaveBeenCalledWith({
-      backend: cloudBackend,
-      method: "GET",
-      path: "/api/v1/config/providers/search",
-    });
-  });
-
-  it("forwards every provider search parameter to the cloud API", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    const response = { items: [], next_page_id: "next" };
-    cloudProxyMock.mockResolvedValue(response);
-
-    await expect(
-      ConfigService.searchProviders({
-        page_id: "page 1",
-        limit: 5,
-        query: "anthropic",
-        verified__eq: false,
-      }),
-    ).resolves.toBe(response);
-    expect(cloudProxyMock).toHaveBeenCalledWith({
-      backend: cloudBackend,
-      method: "GET",
-      path: "/api/v1/config/providers/search?page_id=page+1&limit=5&query=anthropic&verified__eq=false",
     });
   });
 });

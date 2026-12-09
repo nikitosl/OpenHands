@@ -332,47 +332,6 @@ describe("LlmProfilesManager", () => {
     expect(screen.getByTestId("add-llm-profile")).toBeInTheDocument();
   });
 
-  it("hides provider connections on a cloud backend without an org", async () => {
-    vi.mocked(ProfilesService.listProfiles).mockResolvedValue({
-      profiles: mockProfiles,
-      active_profile: "gpt-4-profile",
-    });
-
-    renderManager(
-      {},
-      {
-        backendKind: "cloud",
-        orgId: null,
-        connections: [makeConnection()],
-      },
-    );
-
-    await screen.findByText("gpt-4-profile");
-    expect(screen.queryByText("Provider connections")).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId("add-provider-connection"),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows provider connections on a cloud backend bound to an org", async () => {
-    vi.mocked(ProfilesService.listProfiles).mockResolvedValue({
-      profiles: mockProfiles,
-      active_profile: "gpt-4-profile",
-    });
-
-    renderManager(
-      {},
-      {
-        backendKind: "cloud",
-        orgId: "org-42",
-        connections: [makeConnection()],
-      },
-    );
-
-    expect(await screen.findByText("Provider connections")).toBeInTheDocument();
-    expect(screen.getByTestId("add-provider-connection")).toBeInTheDocument();
-  });
-
   it("groups profiles by connection name and counts each linked profile", async () => {
     const connections = [
       makeConnection(),

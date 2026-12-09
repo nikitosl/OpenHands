@@ -12,6 +12,7 @@ import { HomeChatLauncher } from "#/components/features/home/home-chat-launcher"
 import type { WorkspaceMode } from "#/api/conversation-metadata-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import AutomationService from "#/api/automation-service/automation-service.api";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import WorkspacesService from "#/api/workspaces-service/workspaces-service.api";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import { MOCK_DEFAULT_USER_SETTINGS } from "#/mocks/handlers";
@@ -384,6 +385,26 @@ function makeConversationResponse(
   } as never;
 }
 
+// Every launch needs a saved ACP profile (7ecc6de).
+const ACP_PROFILE = {
+  id: "profile-acp",
+  name: "claude",
+  agent_kind: "acp" as const,
+  revision: 1,
+  llm_profile_ref: null,
+  mcp_server_refs: null,
+};
+
+function mockActiveAcpProfile() {
+  vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+    profiles: [ACP_PROFILE],
+    active_agent_profile_id: ACP_PROFILE.id,
+  });
+  vi.spyOn(AgentProfilesService, "getProfile").mockRejectedValue(
+    new Error("not needed"),
+  );
+}
+
 const localBackend = {
   backend: {
     id: "local-id",
@@ -432,6 +453,7 @@ describe("HomeChatLauncher", () => {
       timestamp: "2020-01-01T00:00:00.000Z",
     });
     window.localStorage.removeItem(LAST_LOCAL_WORKSPACE_MODE_STORAGE_KEY);
+    mockActiveAcpProfile();
     vi.spyOn(WorkspacesService, "listWorkspaces").mockResolvedValue({
       workspaces: [],
       workspaceParents: [],

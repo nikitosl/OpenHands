@@ -46,12 +46,6 @@ vi.mock("#/api/runtime-service/agent-server-runtime-service", () => ({
   },
 }));
 
-const readCloudConversationFileMock = vi.fn();
-vi.mock("#/api/cloud/conversation-service.api", () => ({
-  readCloudConversationFile: (...args: unknown[]) =>
-    readCloudConversationFileMock(...args),
-}));
-
 const fetchMock = vi.fn();
 
 function makeWrapper() {
@@ -82,7 +76,6 @@ describe("useWorkspaceFileContent", () => {
     useRuntimeIsReadyMock.mockReset();
     getActiveBackendMock.mockReset();
     downloadFileMock.mockReset();
-    readCloudConversationFileMock.mockReset();
     useRuntimeIsReadyMock.mockReturnValue(true);
     useActiveConversationMock.mockReturnValue({
       data: {
@@ -296,123 +289,5 @@ describe("useWorkspaceFileContent", () => {
         message: "Failed to read missing.txt: 404",
       }),
     );
-  });
-
-  describe("cloud backend", () => {
-    beforeEach(() => {
-      getActiveBackendMock.mockReturnValue({
-        backend: {
-          id: "cloud-1",
-          kind: "local",
-          host: "https://app.all-hands.dev",
-        },
-        orgId: "org-1",
-      });
-      // useWorkspaceSession self-disables on cloud — its data is null.
-      useWorkspaceSessionMock.mockReturnValue({
-        data: null,
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
-    });
-
-    it("fetches text via the cloud file endpoint and exposes a data: URI staticUrl", async () => {
-      readCloudConversationFileMock.mockResolvedValue("# Hello");
-
-      const { result } = renderHook(
-        () => useWorkspaceFileContent("docs/readme.md"),
-        { wrapper: makeWrapper() },
-      );
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-      // Cloud uses the first-class cloud API endpoint, never the removed
-      // cloud-proxy / downloadFile path, and passes an ABSOLUTE path (the
-      // runtime's /api/file/download rejects relative paths).
-      expect(readCloudConversationFileMock).toHaveBeenCalledWith(
-        "conv-1",
-        "/workspace/project/docs/readme.md",
-      );
-      expect(downloadFileMock).not.toHaveBeenCalled();
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(result.current.data).toEqual({
-        path: "docs/readme.md",
-        kind: "text",
-        text: "# Hello",
-        staticUrl: `data:text/markdown;charset=utf-8;base64,${btoa("# Hello")}`,
-        mimeType: "text/markdown",
-      });
-    });
-
-    it("anchors the file path to the conversation's working dir", async () => {
-      useActiveConversationMock.mockReturnValue({
-        data: {
-          id: "conv-1",
-          conversation_url:
-            "https://agent.example.com/api/conversations/conv-1",
-          session_api_key: "session-key",
-          workspace: { working_dir: "/workspace/project/my-repo" },
-        },
-      });
-      readCloudConversationFileMock.mockResolvedValue("hi");
-
-      const { result } = renderHook(
-        () => useWorkspaceFileContent("src/index.ts"),
-        { wrapper: makeWrapper() },
-      );
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-      expect(readCloudConversationFileMock).toHaveBeenCalledWith(
-        "conv-1",
-        "/workspace/project/my-repo/src/index.ts",
-      );
-    });
-
-    it("reads a file outside the workspace by its absolute path", async () => {
-      // Arrange: the agent wrote the report to /tmp; no workspace root
-      // strips that prefix, so the Files tab selected path stays absolute.
-      readCloudConversationFileMock.mockResolvedValue("# Report");
-
-      // Act
-      const { result } = renderHook(
-        () => useWorkspaceFileContent("/tmp/report.md"),
-        { wrapper: makeWrapper() },
-      );
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-      // Assert: the path is sent as-is instead of re-rooted under the
-      // workspace, so View shows the file the agent actually wrote.
-      expect(readCloudConversationFileMock).toHaveBeenCalledWith(
-        "conv-1",
-        "/tmp/report.md",
-      );
-      expect(result.current.data?.text).toBe("# Report");
-    });
-
-    it("renders images via base64 data URI from the cloud file endpoint", async () => {
-      // The cloud endpoint returns text; use an SVG (text-based image) since
-      // binary bytes can't round-trip faithfully through the string API.
-      const svg = "<svg></svg>";
-      readCloudConversationFileMock.mockResolvedValue(svg);
-
-      const { result } = renderHook(
-        () => useWorkspaceFileContent("assets/logo.svg"),
-        { wrapper: makeWrapper() },
-      );
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-      expect(downloadFileMock).not.toHaveBeenCalled();
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(result.current.data).toEqual({
-        path: "assets/logo.svg",
-        kind: "image",
-        text: null,
-        staticUrl: `data:image/svg+xml;base64,${btoa(svg)}`,
-        mimeType: "image/svg+xml",
-      });
-    });
   });
 });

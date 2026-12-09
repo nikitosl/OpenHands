@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "test-utils";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import WorkspacesService from "#/api/workspaces-service/workspaces-service.api";
 import { LocalNewConversationMenu } from "#/components/features/conversation-panel/local-new-conversation-menu";
@@ -139,6 +140,23 @@ describe("LocalNewConversationMenu", () => {
   });
 
   beforeEach(() => {
+    // Every launch needs a saved ACP profile.
+    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+      profiles: [
+        {
+          id: "profile-acp",
+          name: "claude",
+          agent_kind: "acp",
+          revision: 1,
+          llm_profile_ref: null,
+          mcp_server_refs: null,
+        },
+      ],
+      active_agent_profile_id: "profile-acp",
+    });
+    vi.spyOn(AgentProfilesService, "getProfile").mockRejectedValue(
+      new Error("not needed"),
+    );
     mockSearchSubdirectories.mockReset();
     mockSearchSubdirectories.mockResolvedValue({
       items: [],

@@ -26,8 +26,8 @@ describe("package library metadata", () => {
     "@openhands/typescript-client",
   ]);
 
-  it("publishes the agent-canvas package entrypoints", () => {
-    expect(packageJson.name).toBe("@openhands/agent-canvas");
+  it("publishes the agentic-harness-ui package entrypoints", () => {
+    expect(packageJson.name).toBe("agentic-harness-ui");
     expect(packageJson.main).toBe("./dist/index.cjs");
     expect(packageJson.module).toBe("./dist/index.js");
     expect(packageJson.types).toBe("./dist/index.d.ts");

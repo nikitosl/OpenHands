@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DebugAutomationButton } from "#/components/features/automations/detail/debug-automation-button";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import {
   NavigationProvider,
@@ -34,6 +35,19 @@ vi.mock(
 vi.mock("#/api/profiles-service/profiles-service.api", () => ({
   default: { listProfiles: vi.fn() },
 }));
+
+// Every launch needs a saved ACP agent profile.
+vi.mock("#/api/agent-profiles-service/agent-profiles-service.api", () => ({
+  default: { listProfiles: vi.fn(), getProfile: vi.fn() },
+}));
+
+const acpProfile = {
+  id: "profile-acp",
+  name: "claude-code",
+  agent_kind: "acp",
+  acp_server: "claude-code",
+  revision: 1,
+};
 
 type CreatedConversation = Awaited<
   ReturnType<typeof AgentServerConversationService.createConversation>
@@ -103,6 +117,16 @@ beforeEach(() => {
     profiles: [],
     active_profile: null,
   });
+  vi.mocked(AgentProfilesService.listProfiles).mockResolvedValue({
+    profiles: [acpProfile],
+    active_agent_profile_id: acpProfile.id,
+  } as unknown as Awaited<
+    ReturnType<typeof AgentProfilesService.listProfiles>
+  >);
+  vi.mocked(AgentProfilesService.getProfile).mockResolvedValue({
+    name: acpProfile.name,
+    profile: acpProfile,
+  } as unknown as Awaited<ReturnType<typeof AgentProfilesService.getProfile>>);
 });
 
 afterEach(() => {
@@ -111,12 +135,12 @@ afterEach(() => {
 
 describe("DebugAutomationButton", () => {
   it("seeds a new conversation with the run's error details and navigates to it", async () => {
-    // Arrange — a null app_conversation_id resolves to a `task-<id>` route.
+    // Arrange — the local agent server returns the conversation id directly.
     vi.mocked(
       AgentServerConversationService.createConversation,
     ).mockResolvedValue({
-      id: "abc123",
-      app_conversation_id: null,
+      id: "task-1",
+      app_conversation_id: "abc123",
       agent_server_url: null,
     } as CreatedConversation);
     const { navigate } = renderButton("HTTP Error 410: Gone");
@@ -138,7 +162,7 @@ describe("DebugAutomationButton", () => {
     expect(initialUserMsg).toContain("Daily Jira digest");
 
     await waitFor(() =>
-      expect(navigate).toHaveBeenCalledWith("/conversations/task-abc123"),
+      expect(navigate).toHaveBeenCalledWith("/conversations/abc123"),
     );
   });
 

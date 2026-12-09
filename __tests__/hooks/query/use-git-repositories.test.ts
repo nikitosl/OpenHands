@@ -172,18 +172,18 @@ describe("useGitRepositories", () => {
 
   it("loads and paginates installation repositories", async () => {
     setupMocks();
-    mocks.providers = ["github"];
+    mocks.providers = ["bitbucket"];
     mocks.installations = ["installation-a", "installation-b"];
     mocks.backend = { id: "cloud", kind: "local" };
     const retrieve = vi
       .spyOn(GitService, "retrieveInstallationRepositories")
       .mockResolvedValue(emptyPage("page-2"));
 
-    renderHook(() => useGitRepositories({ provider: "github" }));
+    renderHook(() => useGitRepositories({ provider: "bitbucket" }));
 
     expect(config().queryKey).toEqual([
       "repositories",
-      "github",
+      "bitbucket",
       true,
       30,
       "cloud",
@@ -203,7 +203,7 @@ describe("useGitRepositories", () => {
     });
     expect(retrieve).toHaveBeenNthCalledWith(
       1,
-      "github",
+      "bitbucket",
       1,
       mocks.installations,
       undefined,
@@ -212,7 +212,7 @@ describe("useGitRepositories", () => {
     );
     expect(retrieve).toHaveBeenNthCalledWith(
       2,
-      "github",
+      "bitbucket",
       0,
       mocks.installations,
       "page-2",

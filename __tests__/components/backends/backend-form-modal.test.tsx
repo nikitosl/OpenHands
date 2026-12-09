@@ -1,7 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { compile } from "@tailwindcss/node";
-import { parse } from "postcss";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -18,10 +14,6 @@ import {
   type NavigationContextValue,
 } from "#/context/navigation-context";
 import { BackendFormModal } from "#/components/features/backends/backend-form-modal";
-import {
-  MODAL_MAX_WIDTH_VIEWPORT,
-  MODAL_WIDTH_CLASS,
-} from "#/components/shared/modals/modal-body";
 
 const getServerInfoMock = vi.hoisted(() => vi.fn());
 const getSettingsMock = vi.hoisted(() => vi.fn().mockResolvedValue({}));
@@ -84,72 +76,10 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear();
   vi.unstubAllEnvs();
-  delete (window as unknown as Record<string, unknown>)
-    .__AGENT_CANVAS_LOCK_TO_CLOUD__;
   __resetActiveStoreForTests();
 });
 
 describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
-  it("bounds the edit dialog to the viewport with its close control outside the scrollable form", async () => {
-    renderWithProviders(
-      <BackendFormModal
-        mode="edit"
-        backend={{
-          id: "seeded-id",
-          name: "My Server",
-          host: "http://localhost:9000",
-          apiKey: "",
-          kind: "local",
-        }}
-        onClose={vi.fn()}
-      />,
-    );
-
-    const dialog = screen.getByTestId("edit-backend-modal");
-    expect(dialog).toHaveClass(MODAL_WIDTH_CLASS.md, MODAL_MAX_WIDTH_VIEWPORT);
-
-    const compiler = await compile(
-      await readFile(resolve("src/tailwind.css"), "utf8"),
-      { base: resolve("src"), onDependency: () => {} },
-    );
-    const style = document.createElement("style");
-    const viewportRules: string[] = [];
-    parse(compiler.build([...dialog.classList])).walkDecls(
-      "max-height",
-      (declaration) => {
-        const rule = declaration.parent;
-        if (rule?.type === "rule" && dialog.matches(rule.selector)) {
-          viewportRules.push(`${rule.selector}{${declaration.toString()}}`);
-        }
-      },
-    );
-    style.textContent = viewportRules.join("\n");
-    document.head.appendChild(style);
-    try {
-      // jsdom 31 resolves 92dvh to a pixel value; assert it is 92% of the
-      // viewport height (the dvh unit is approximated by innerHeight).
-      expect(parseFloat(getComputedStyle(dialog).maxHeight)).toBeCloseTo(
-        (window.innerHeight * 92) / 100,
-      );
-    } finally {
-      style.remove();
-    }
-
-    const scrollRegion = screen
-      .getByTestId("edit-backend-form")
-      .closest(".overflow-y-auto");
-    expect(scrollRegion).toHaveClass("min-h-0");
-    expect(scrollRegion).toContainElement(
-      screen.getByTestId("edit-backend-cancel"),
-    );
-    expect(scrollRegion).toContainElement(
-      screen.getByTestId("edit-backend-submit"),
-    );
-    expect(scrollRegion).not.toContainElement(
-      screen.getByTestId("edit-backend-close"),
-    );
-  });
-
   it("pre-fills fields with the backend data passed as prop", () => {
     renderWithProviders(
       <BackendFormModal
@@ -358,22 +288,5 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
       id: backendId,
       kind: "local",
     });
-  });
-
-  it("locks add mode to Cloud login when VITE_LOCK_TO_CLOUD is set", () => {
-    vi.stubEnv("VITE_LOCK_TO_CLOUD", "https://cloud.example.com");
-
-    renderWithProviders(<BackendFormModal mode="add" onClose={vi.fn()} />);
-
-    expect(screen.getByTestId("add-backend-cloud-title")).toBeVisible();
-    expect(screen.getByTestId("add-backend-login-button")).toBeVisible();
-    expect(screen.queryByTestId("add-backend-host")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("add-backend-api-key")).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId("add-backend-advanced-toggle"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId("add-backend-cloud-host"),
-    ).not.toBeInTheDocument();
   });
 });

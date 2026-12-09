@@ -176,16 +176,6 @@ describe("GitControlBar repo button visibility", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the repo button on a cloud backend with no repository connected", () => {
-    vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
-
-    renderWithProviders(<GitControlBar onSuggestionsClick={vi.fn()} />);
-
-    expect(
-      screen.getByTestId("git-control-bar-repo-button"),
-    ).toBeInTheDocument();
-  });
-
   it("renders the repo button as disabled on a local backend when only a workspace name is available", () => {
     vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
     vi.mocked(getStoredConversationMetadata).mockReturnValue({
@@ -200,6 +190,13 @@ describe("GitControlBar repo button visibility", () => {
 
   it("renders the repo button as disabled while conversation history is loading", () => {
     vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
+    vi.mocked(useActiveConversation).mockReturnValue({
+      data: {
+        id: "test-conversation-id",
+        selected_repository: "user/repo",
+        git_provider: "github",
+      },
+    } as ReturnType<typeof useActiveConversation>);
     vi.mocked(useConversationWebSocket).mockReturnValue({
       isLoadingHistory: true,
     } as ReturnType<typeof useConversationWebSocket>);
@@ -215,8 +212,14 @@ describe("GitControlBar - Auto-scroll on clone (issue #817)", () => {
   beforeEach(() => {
     mocks.modalLaunchHandler.current = null;
     vi.mocked(useActiveBackend).mockReturnValue(makeBackend("local"));
+    // A local bar renders (and mounts the repository modal) only once a
+    // repository is known.
     vi.mocked(useActiveConversation).mockReturnValue({
-      data: { id: "test-conversation-id" },
+      data: {
+        id: "test-conversation-id",
+        selected_repository: "user/repo",
+        git_provider: "github",
+      },
     } as ReturnType<typeof useActiveConversation>);
     vi.mocked(useTaskPolling).mockReturnValue({
       repositoryInfo: null,

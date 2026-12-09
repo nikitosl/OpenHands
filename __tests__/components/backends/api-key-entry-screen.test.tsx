@@ -1,6 +1,5 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SettingsClient } from "@openhands/typescript-client/clients";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,14 +27,6 @@ vi.mock("@openhands/typescript-client/clients", () => ({
   }),
 }));
 
-// Stub cloud org service used by ActiveBackendProvider
-vi.mock("#/api/cloud/organization-service.api", () => ({
-  getCurrentCloudApiKey: vi.fn().mockResolvedValue({
-    orgId: null,
-    isLegacyKey: true,
-  }),
-}));
-
 // Capture reload calls without crashing jsdom
 const reloadMock = vi.fn();
 
@@ -59,6 +50,7 @@ async function fillRequiredFields(
   user: ReturnType<typeof userEvent.setup>,
   { name = "My Server", apiKey = "some-key" } = {},
 ) {
+  await user.clear(screen.getByTestId("api-key-entry-name"));
   await user.type(screen.getByTestId("api-key-entry-name"), name);
   await user.type(screen.getByTestId("api-key-entry-api-key"), apiKey);
 }
@@ -101,19 +93,19 @@ afterEach(() => {
 // ── Tests ────────────────────────────────────────────────────────────
 
 describe("ApiKeyEntryScreen", () => {
-  // @spec — UI: name + host (disabled) + api key + connect
-  it("renders name, host (disabled), api key, and connect button", () => {
+  // @spec — UI: name + host (read-only) + api key + connect
+  it("renders name, host (read-only), api key, and connect button", () => {
     renderScreen();
 
-    // Name field
+    // Name field — defaults to "Local" when there is no Canvas root record
     const nameInput = screen.getByTestId("api-key-entry-name");
     expect(nameInput).toBeInTheDocument();
-    expect(nameInput).toHaveValue("");
+    expect(nameInput).toHaveValue("Local");
 
-    // Host field — pre-filled from window.location.origin, disabled
+    // Host field — pre-filled from window.location.origin, read-only
     const hostInput = screen.getByTestId("api-key-entry-host");
     expect(hostInput).toBeInTheDocument();
-    expect(hostInput).toBeDisabled();
+    expect(hostInput).toHaveAttribute("readonly");
     expect(hostInput).toHaveValue("http://localhost:8000");
 
     // API key field
@@ -150,16 +142,16 @@ describe("ApiKeyEntryScreen", () => {
     const user = userEvent.setup();
     const submit = screen.getByTestId("api-key-entry-submit");
 
-    // Both empty
+    // Name pre-filled, api key empty
     expect(submit).toBeDisabled();
 
-    // Only api key filled → still disabled
+    // Api key filled → enabled
     await user.type(screen.getByTestId("api-key-entry-api-key"), "key");
-    expect(submit).toBeDisabled();
-
-    // Name also filled → enabled
-    await user.type(screen.getByTestId("api-key-entry-name"), "Server");
     expect(submit).not.toBeDisabled();
+
+    // Name cleared → disabled again
+    await user.clear(screen.getByTestId("api-key-entry-name"));
+    expect(submit).toBeDisabled();
   });
 
   // @spec — Valid key: validates against GET /api/settings, persists, reloads
@@ -188,95 +180,6 @@ describe("ApiKeyEntryScreen", () => {
     // Page reloaded
     expect(reloadMock).toHaveBeenCalled();
   });
-
-  it.each([
-    { hasRootBackend: true, origin: "http://localhost:8000" },
-    {
-      hasRootBackend: false,
-      origin: "https://work-1.prod-runtime.all-hands.dev",
-    },
-  ])(
-    "recovers the hosting key at $origin and preserves the active DigitalOcean session (root exists: $hasRootBackend)",
-    async ({ hasRootBackend, origin }) => {
-      Object.defineProperty(window, "location", {
-        configurable: true,
-        value: { ...window.location, origin },
-      });
-      const guest: Backend = {
-        id: "mars-session",
-        name: "My DigitalOcean agent",
-        host: `${window.location.origin}/mars/sessions/test-session`,
-        apiKey: "",
-        kind: "local",
-        connectionRevision: 3,
-      };
-      const otherBackends: Backend[] = [
-        {
-          id: "remote-server",
-          name: "Remote server",
-          host: "https://other.example.test",
-          apiKey: "remote-key",
-          kind: "local",
-        },
-        {
-          id: "path-backend",
-          name: "Another service",
-          host: `${window.location.origin}/other-service`,
-          apiKey: "service-key",
-          kind: "local",
-        },
-      ];
-      const root: Backend = {
-        id: "canvas",
-        name: "Canvas",
-        host: `${window.location.origin}/`,
-        apiKey: "stale-key",
-        kind: "local",
-      };
-      window.localStorage.setItem(
-        BACKENDS_STORAGE_KEY,
-        JSON.stringify([
-          guest,
-          ...otherBackends,
-          ...(hasRootBackend ? [root] : []),
-        ]),
-      );
-      writeStoredActiveBackend({ backendId: guest.id });
-      __resetActiveStoreForTests();
-      getSettingsMock.mockResolvedValueOnce({});
-      renderScreen();
-      const user = userEvent.setup();
-
-      await fillRequiredFields(user, { name: "My Canvas", apiKey: "new-key" });
-      await user.click(screen.getByTestId("api-key-entry-submit"));
-      await waitFor(() => expect(reloadMock).toHaveBeenCalled());
-
-      const stored: Backend[] = JSON.parse(
-        window.localStorage.getItem(BACKENDS_STORAGE_KEY) ?? "[]",
-      );
-      expect(SettingsClient).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          host: window.location.origin,
-          apiKey: "new-key",
-        }),
-      );
-      expect(stored).toHaveLength(4);
-      expect(readStoredActiveBackend()?.backendId).toBe(guest.id);
-      for (const unchanged of [guest, ...otherBackends]) {
-        expect(stored.find((backend) => backend.id === unchanged.id)).toEqual(
-          unchanged,
-        );
-      }
-      expect(
-        stored.find((backend) => backend.host === window.location.origin),
-      ).toMatchObject({
-        ...(hasRootBackend ? { id: root.id } : {}),
-        name: "My Canvas",
-        apiKey: "new-key",
-        kind: "local",
-      });
-    },
-  );
 
   it("preserves the registry and selection when a recovery key is rejected", async () => {
     const guest: Backend = {
@@ -390,30 +293,6 @@ describe("ApiKeyEntryScreen", () => {
 
     expect(activeAfter).toMatchObject({ id: active.id, apiKey: "new-key" });
     expect(stored.find((backend) => backend.id === first.id)).toEqual(first);
-  });
-
-  it("selects the root when the active record is a DigitalOcean entry an older recovery rewrote to the origin", async () => {
-    // Before this screen kept the hosting key on its own record, recovery
-    // overwrote the active guest's host and key but kept its marsSessionId.
-    const rewritten: Backend = {
-      id: "mars-session",
-      name: "My DigitalOcean agent",
-      host: window.location.origin,
-      apiKey: "stale-key",
-      kind: "local",
-    };
-
-    const { stored, activeAfter } = await recoverWith(
-      [rewritten],
-      rewritten.id,
-    );
-
-    expect(activeAfter).toMatchObject({ apiKey: "new-key", kind: "local" });
-    expect(activeAfter?.id).not.toBe(rewritten.id);
-    expect(new URL(activeAfter!.host).origin).toBe(window.location.origin);
-    expect(stored.find((backend) => backend.id === rewritten.id)).toEqual(
-      rewritten,
-    );
   });
 
   // @spec — 401 shows "Invalid API key", does NOT persist or reload

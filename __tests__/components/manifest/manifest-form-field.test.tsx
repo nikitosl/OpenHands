@@ -124,17 +124,12 @@ function connectNatively(
 }
 
 /**
- * What the instance's integration for a provider lists: one installation
- * holding one repository. Data Center and Azure DevOps repositories are
- * listed per installation, which is how the picker reads them on a cloud
- * backend.
+ * What the agent server lists for a provider: one repository. Data Center
+ * repositories are listed per installation (one installation here); Azure
+ * DevOps repositories are listed as the user's own.
  */
 function listRepository(provider: SetupGitProvider, fullName: string) {
-  vi.spyOn(GitService, "getUserInstallations").mockResolvedValue({
-    items: ["1"],
-    next_page_id: null,
-  });
-  vi.spyOn(GitService, "retrieveInstallationRepositories").mockResolvedValue({
+  const page = {
     items: [
       {
         id: "1",
@@ -144,7 +139,15 @@ function listRepository(provider: SetupGitProvider, fullName: string) {
       },
     ],
     next_page_id: null,
+  };
+  vi.spyOn(GitService, "getUserInstallations").mockResolvedValue({
+    items: ["1"],
+    next_page_id: null,
   });
+  vi.spyOn(GitService, "retrieveInstallationRepositories").mockResolvedValue(
+    page,
+  );
+  vi.spyOn(GitService, "retrieveUserGitRepositories").mockResolvedValue(page);
 }
 
 beforeEach(() => {

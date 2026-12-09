@@ -448,26 +448,6 @@ describe("MCPPage on an OpenHands Enterprise instance", () => {
     __resetActiveStoreForTests();
   });
 
-  it("sends members to the instance's MCP settings when organization MCP servers are on", async () => {
-    arrangeInstance({
-      deployment_mode: "self_hosted",
-      enable_org_mcp_servers: true,
-    });
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
-
-    renderPage();
-    fireEvent.click(await screen.findByTestId("mcp-open-settings"));
-
-    expect(
-      screen.queryByTestId("mcp-add-custom-server"),
-    ).not.toBeInTheDocument();
-    expect(open).toHaveBeenCalledWith(
-      "https://ohe.example.com/settings/mcp?org=org-1",
-      "_blank",
-      "noopener,noreferrer",
-    );
-  });
-
   it.each([
     ["without organization MCP servers", { deployment_mode: "self_hosted" }],
     [

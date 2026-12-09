@@ -4,11 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useNewConversationCommand } from "#/hooks/mutation/use-new-conversation-command";
 import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
-import ProfilesService from "#/api/profiles-service/profiles-service.api";
-import {
-  getStoredConversationMetadata,
-  removeStoredConversationMetadata,
-} from "#/api/conversation-metadata-store";
+import { removeStoredConversationMetadata } from "#/api/conversation-metadata-store";
 
 const mockNavigate = vi.fn();
 
@@ -95,10 +91,28 @@ function makeStartTask(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Every launch runs a saved ACP profile; this one is active. */
+const ACTIVE_ACP_PROFILE = {
+  id: "acp-1",
+  name: "claude",
+  agent_kind: "acp",
+  revision: 1,
+  llm_profile_ref: null,
+  mcp_server_refs: null,
+};
+
 describe("useNewConversationCommand", () => {
   let queryClient: QueryClient;
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+      profiles: [ACTIVE_ACP_PROFILE],
+      active_agent_profile_id: ACTIVE_ACP_PROFILE.id,
+    } as never);
+    vi.spyOn(AgentProfilesService, "getProfile").mockResolvedValue({
+      name: ACTIVE_ACP_PROFILE.name,
+      profile: { ...ACTIVE_ACP_PROFILE, acp_server: "claude-code" },
+    } as never);
     queryClient = new QueryClient({
       defaultOptions: { mutations: { retry: false } },
     });
@@ -150,7 +164,7 @@ describe("useNewConversationCommand", () => {
     await expect(result.current.mutateAsync()).rejects.toThrow("Setup failed");
   });
 
-  it("navigates to /conversations/task-{id} for a cloud WORKING task without app_conversation_id", async () => {
+  it("navigates to the start task id when no conversation id is reported", async () => {
     const workingTask = makeStartTask({
       status: "WORKING",
       detail: null,
@@ -169,9 +183,7 @@ describe("useNewConversationCommand", () => {
     await result.current.mutateAsync();
 
     await waitFor(() => {
-      // Format matches OpenHands' cloud pattern: useTaskPolling unwraps
-      // `task-{uuid}` and polls until READY, then redirects.
-      expect(mockNavigate).toHaveBeenCalledWith("/conversations/task-task-789");
+      expect(mockNavigate).toHaveBeenCalledWith("/conversations/task-789");
     });
   });
 
@@ -201,45 +213,7 @@ describe("useNewConversationCommand", () => {
     });
   });
 
-  it("forwards the active conversation's sandbox_id so /new reuses the same runtime", async () => {
-    // Arrange
-    const readyTask = makeStartTask();
-    const createSpy = vi
-      .spyOn(AgentServerConversationService, "createConversation")
-      .mockResolvedValue(readyTask as never);
-
-    // Act
-    const { result } = renderHook(() => useNewConversationCommand(), {
-      wrapper,
-    });
-    await result.current.mutateAsync();
-
-    // Assert — only sandbox_id travels; parent_conversation_id and agent_type
-    // stay undefined because /new is NOT a sub-conversation.
-    await waitFor(() => {
-      expect(createSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ sandboxId: "sandbox-abc" }),
-      );
-    });
-    const [options] = createSpy.mock.lastCall ?? [];
-    expect(options).not.toHaveProperty("parentConversationId");
-    expect(options).not.toHaveProperty("agentType");
-  });
-
   it("launches the active agent profile rather than the global settings", async () => {
-    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
-      profiles: [
-        {
-          id: "acp-1",
-          name: "claude",
-          agent_kind: "acp",
-          revision: 1,
-          llm_profile_ref: null,
-          mcp_server_refs: null,
-        },
-      ],
-      active_agent_profile_id: "acp-1",
-    } as never);
     const createSpy = vi
       .spyOn(AgentServerConversationService, "createConversation")
       .mockResolvedValue(makeStartTask() as never);
@@ -249,46 +223,12 @@ describe("useNewConversationCommand", () => {
     });
     await result.current.mutateAsync();
 
-    expect(createSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sandboxId: "sandbox-abc",
-        agentProfileId: "acp-1",
-        agentProfileKind: "acp",
-      }),
-    );
-  });
-
-  it("records the LLM profile the new conversation runs", async () => {
-    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
-      profiles: [
-        {
-          id: "oh-1",
-          name: "reviewer",
-          agent_kind: "openhands",
-          revision: 1,
-          llm_profile_ref: "pinned",
-          mcp_server_refs: null,
-        },
-      ],
-      active_agent_profile_id: "oh-1",
-    } as never);
-    vi.spyOn(ProfilesService, "listProfiles").mockResolvedValue({
-      profiles: [{ name: "pinned" }],
-      active_profile: "pinned",
-    } as never);
-    vi.spyOn(
-      AgentServerConversationService,
-      "createConversation",
-    ).mockResolvedValue(makeStartTask() as never);
-
-    const { result } = renderHook(() => useNewConversationCommand(), {
-      wrapper,
+    // /new is not a sub-conversation, so only the profile travels.
+    expect(createSpy).toHaveBeenCalledWith({
+      agentProfileId: "acp-1",
+      agentProfileKind: "acp",
+      acpServer: "claude-code",
     });
-    await result.current.mutateAsync();
-
-    expect(getStoredConversationMetadata("new-conv-999")?.active_profile).toBe(
-      "pinned",
-    );
   });
 
   it("shows a loading toast and dismisses it on success", async () => {
@@ -313,5 +253,4 @@ describe("useNewConversationCommand", () => {
       expect(mockToast.dismiss).toHaveBeenCalledWith("clear-conversation");
     });
   });
-
 });

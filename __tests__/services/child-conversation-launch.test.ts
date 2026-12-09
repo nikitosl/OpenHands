@@ -5,10 +5,7 @@ import {
   LAUNCH_CHILD_CONVERSATION_ACTION_KIND,
   LAUNCH_CHILD_CONVERSATION_TOOL_NAME,
 } from "#/constants/child-conversation";
-import {
-  getStoredConversationMetadata,
-  setStoredConversationMetadata,
-} from "#/api/conversation-metadata-store";
+import { setStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import { getQueryClient } from "#/query-client-config";
 import { useGoalStore } from "#/stores/goal-store";
 import type { LaunchChildConversationAction } from "#/types/agent-server/core";
@@ -23,42 +20,20 @@ const {
   mockResolveWorkingDir,
   mockSendMessage,
   mockUpdateTitle,
-  mockCreateCloudAppConversation,
-  mockGetCloudStartTask,
-  mockPickCloudBackend,
   mockGetCachedAgentServerVersion,
-  mockGetSettings,
-  mockListMetaProfiles,
   mockBatchGetAppConversations,
   mockListAgentProfiles,
-  mockListLlmProfiles,
-  mockSupportsLaunchLlmOverride,
+  mockGetAgentProfile,
 } = vi.hoisted(() => ({
   mockCreateConversation: vi.fn(),
   mockResolveWorkingDir: vi.fn(),
   mockSendMessage: vi.fn(),
   mockUpdateTitle: vi.fn(),
-  mockCreateCloudAppConversation: vi.fn(),
-  mockGetCloudStartTask: vi.fn(),
-  mockPickCloudBackend: vi.fn(),
   mockGetCachedAgentServerVersion: vi.fn(),
-  mockGetSettings: vi.fn(),
-  mockListMetaProfiles: vi.fn(),
   mockBatchGetAppConversations: vi.fn(),
   mockListAgentProfiles: vi.fn(),
-  mockListLlmProfiles: vi.fn(),
-  mockSupportsLaunchLlmOverride: vi.fn(),
+  mockGetAgentProfile: vi.fn(),
 }));
-
-vi.mock(
-  "#/hooks/use-migrate-default-agent-profile",
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import("#/hooks/use-migrate-default-agent-profile")
-    >()),
-    ensureDefaultAgentProfileMigrated: vi.fn().mockResolvedValue(true),
-  }),
-);
 
 vi.mock(
   "#/api/conversation-service/agent-server-conversation-service.api",
@@ -79,24 +54,12 @@ vi.mock(
     ...(await importOriginal<
       typeof import("#/api/agent-profiles-service/agent-profiles-service.api")
     >()),
-    default: { listProfiles: mockListAgentProfiles, getProfile: vi.fn() },
+    default: {
+      listProfiles: mockListAgentProfiles,
+      getProfile: mockGetAgentProfile,
+    },
   }),
 );
-
-vi.mock("#/api/profiles-service/profiles-service.api", () => ({
-  default: { listProfiles: mockListLlmProfiles },
-}));
-
-vi.mock("#/api/agent-server-adapter", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("#/api/agent-server-adapter")>()),
-  backendSupportsLaunchLlmOverride: mockSupportsLaunchLlmOverride,
-}));
-
-vi.mock("#/api/cloud/conversation-service.api", () => ({
-  createCloudAppConversation: mockCreateCloudAppConversation,
-  getCloudAppConversationStartTask: mockGetCloudStartTask,
-  pickCloudBackendForLaunch: mockPickCloudBackend,
-}));
 
 vi.mock("#/api/agent-server-compatibility", () => ({
   getCachedAgentServerVersion: mockGetCachedAgentServerVersion,
@@ -116,15 +79,24 @@ vi.mock("#/utils/custom-toast-handlers", () => ({
   displaySuccessToastWithLink: vi.fn(),
 }));
 
-vi.mock("#/api/settings-service/settings-service.api", () => ({
-  default: { getSettings: mockGetSettings },
-}));
-
-vi.mock("#/api/meta-profiles-service/meta-profiles-service.api", () => ({
-  default: { listMetaProfiles: mockListMetaProfiles },
-}));
-
 const PARENT_ID = "parent-conversation-id";
+
+/** Every launch runs a saved ACP profile; this is the active one. */
+const ACTIVE_PROFILE = {
+  id: "profile-claude",
+  name: "claude",
+  agent_kind: "acp",
+  revision: 1,
+  llm_profile_ref: null,
+  mcp_server_refs: null,
+};
+
+/** What the child's create request carries for the active ACP profile. */
+const ACTIVE_LAUNCH = {
+  agentProfileId: "profile-claude",
+  agentProfileKind: "acp",
+  acpServer: "claude-code",
+};
 
 function action(
   overrides: Partial<LaunchChildConversationAction>,
@@ -187,35 +159,18 @@ describe("handleLaunchChildConversationAction", () => {
     mockUpdateTitle.mockResolvedValue(undefined);
     mockSendMessage.mockResolvedValue(undefined);
     mockGetCachedAgentServerVersion.mockReturnValue("1.37.1");
-    mockGetSettings.mockResolvedValue({
-      run_router_at_conversation_start: false,
-    });
-    mockListMetaProfiles.mockResolvedValue({
-      meta_profiles: [],
-      active_meta_profile: null,
-    });
     mockBatchGetAppConversations.mockResolvedValue([]);
     getQueryClient().clear();
     // A parent without a recorded profile launches its child from the active
-    // one, the seeded `default` here.
+    // one.
     mockListAgentProfiles.mockResolvedValue({
-      profiles: [
-        {
-          id: "profile-default",
-          name: "default",
-          agent_kind: "openhands",
-          revision: 1,
-          llm_profile_ref: "default",
-          mcp_server_refs: null,
-        },
-      ],
-      active_agent_profile_id: "profile-default",
+      profiles: [ACTIVE_PROFILE],
+      active_agent_profile_id: ACTIVE_PROFILE.id,
     });
-    mockListLlmProfiles.mockResolvedValue({
-      profiles: [],
-      active_profile: null,
-    });
-    mockSupportsLaunchLlmOverride.mockResolvedValue(true);
+    mockGetAgentProfile.mockImplementation(async (name: string) => ({
+      name,
+      profile: { ...ACTIVE_PROFILE, name, acp_server: "claude-code" },
+    }));
   });
 
   describe("parameter validation", () => {
@@ -225,7 +180,7 @@ describe("handleLaunchChildConversationAction", () => {
       [
         "an unknown target",
         { target: "clould" },
-        '`target` must be exactly "local" or "cloud"',
+        '`target` must be exactly "local".',
       ],
       [
         "an unknown isolation",
@@ -235,17 +190,12 @@ describe("handleLaunchChildConversationAction", () => {
       [
         "a repository on a local target",
         { target: "local", repository: "octocat/hello-world" },
-        "A local child always runs in this conversation's workspace",
+        "A child always runs in this conversation's workspace",
       ],
       [
-        "an isolation on a cloud target",
-        { target: "cloud", isolation: "worktree" },
-        "Cloud children always run in their own isolated sandbox",
-      ],
-      [
-        "a branch without a repository",
-        { target: "cloud", branch: "main" },
-        'Pass `repository` as "owner/repo" alongside `branch`',
+        "a branch on a local target",
+        { target: "local", branch: "main" },
+        "A child always runs in this conversation's workspace",
       ],
       [
         "an empty task",
@@ -267,7 +217,6 @@ describe("handleLaunchChildConversationAction", () => {
           guidance,
         );
         expect(mockCreateConversation).not.toHaveBeenCalled();
-        expect(mockCreateCloudAppConversation).not.toHaveBeenCalled();
       },
     );
   });
@@ -285,9 +234,7 @@ describe("handleLaunchChildConversationAction", () => {
       );
 
       expect(mockCreateConversation).toHaveBeenCalledWith({
-        agentProfileId: "profile-default",
-        agentProfileKind: "openhands",
-        agentLlmProfileRef: "default",
+        ...ACTIVE_LAUNCH,
         initialUserMsg: "Add a regression test for the parser",
         metadata: PARENT_REPO_METADATA,
         workingDirOverride: "/Users/jane/projects/foo",
@@ -296,34 +243,23 @@ describe("handleLaunchChildConversationAction", () => {
       });
     });
 
-    it("launches the child from the parent's agent profile and current LLM", async () => {
+    it("launches the child from the parent's agent profile", async () => {
       seedWorktreeCapableParent();
       mockBatchGetAppConversations.mockResolvedValue([
         {
-          agent_kind: "openhands",
-          active_profile: "fast",
+          agent_kind: "acp",
           launched_agent_profile: {
-            agent_profile_id: "profile-1",
+            agent_profile_id: "profile-reviewer",
             revision: 3,
           },
         },
       ]);
       mockListAgentProfiles.mockResolvedValue({
         profiles: [
-          {
-            id: "profile-1",
-            name: "reviewer",
-            agent_kind: "openhands",
-            revision: 3,
-            llm_profile_ref: "slow",
-            mcp_server_refs: null,
-          },
+          ACTIVE_PROFILE,
+          { ...ACTIVE_PROFILE, id: "profile-reviewer", name: "reviewer" },
         ],
-        active_agent_profile_id: null,
-      });
-      mockListLlmProfiles.mockResolvedValue({
-        profiles: [{ name: "slow" }, { name: "fast" }],
-        active_profile: "slow",
+        active_agent_profile_id: ACTIVE_PROFILE.id,
       });
 
       await handleLaunchChildConversationAction(
@@ -334,14 +270,10 @@ describe("handleLaunchChildConversationAction", () => {
 
       expect(mockCreateConversation).toHaveBeenCalledWith(
         expect.objectContaining({
-          agentProfileId: "profile-1",
-          agentProfileKind: "openhands",
-          agentLlmProfileOverride: "fast",
+          agentProfileId: "profile-reviewer",
+          agentProfileKind: "acp",
           parentConversationId: PARENT_ID,
         }),
-      );
-      expect(getStoredConversationMetadata("child-id")?.active_profile).toBe(
-        "fast",
       );
     });
 
@@ -386,9 +318,7 @@ describe("handleLaunchChildConversationAction", () => {
       );
 
       expect(mockCreateConversation).toHaveBeenCalledWith({
-        agentProfileId: "profile-default",
-        agentProfileKind: "openhands",
-        agentLlmProfileRef: "default",
+        ...ACTIVE_LAUNCH,
         initialUserMsg: expect.anything(),
         metadata: null,
         workingDirOverride: "/Users/jane/projects/foo",
@@ -443,9 +373,7 @@ describe("handleLaunchChildConversationAction", () => {
 
       expect(mockCreateConversation).toHaveBeenCalledTimes(1);
       expect(mockCreateConversation).toHaveBeenCalledWith({
-        agentProfileId: "profile-default",
-        agentProfileKind: "openhands",
-        agentLlmProfileRef: "default",
+        ...ACTIVE_LAUNCH,
         initialUserMsg: expect.anything(),
         metadata: null,
         workingDirOverride: "/Users/jane/projects/foo",
@@ -476,9 +404,7 @@ describe("handleLaunchChildConversationAction", () => {
 
       expect(mockCreateConversation).toHaveBeenCalledTimes(2);
       expect(mockCreateConversation).toHaveBeenLastCalledWith({
-        agentProfileId: "profile-default",
-        agentProfileKind: "openhands",
-        agentLlmProfileRef: "default",
+        ...ACTIVE_LAUNCH,
         initialUserMsg: expect.anything(),
         metadata: PARENT_REPO_METADATA,
         workingDirOverride: "/Users/jane/projects/foo",
@@ -537,223 +463,8 @@ describe("handleLaunchChildConversationAction", () => {
     });
   });
 
-  describe("cloud target", () => {
-    const cloudBackend = {
-      id: "cloud-1",
-      kind: "local" as const,
-      host: "https://app.all-hands.dev",
-      apiKey: "secret",
-      name: "Cloud",
-    };
-
-    beforeEach(() => {
-      mockPickCloudBackend.mockReturnValue(cloudBackend);
-    });
-
-    it("starts the child on the connected cloud backend without a dangling parent link", async () => {
-      mockCreateCloudAppConversation.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      });
-
-      await handleLaunchChildConversationAction(
-        action({
-          target: "cloud",
-          repository: "octocat/hello-world",
-          branch: "main",
-        }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      expect(mockCreateCloudAppConversation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          selected_repository: "octocat/hello-world",
-          selected_branch: "main",
-          // The parent lives on the local agent server, so Cloud has no
-          // conversation to link the child to — and a dangling id would hide
-          // the child from the Cloud conversation list.
-          parent_conversation_id: null,
-        }),
-        cloudBackend,
-      );
-    });
-
-    describe("git provider connection", () => {
-      const startedTask = {
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      };
-
-      beforeEach(() => {
-        mockCreateCloudAppConversation.mockResolvedValue(startedTask);
-        setStoredConversationMetadata(PARENT_ID, {
-          selected_repository: "team/app",
-          selected_branch: "main",
-          git_provider: "gitlab",
-          git_provider_id: 9,
-        });
-      });
-
-      it("inherits the parent's connection along with its repository", async () => {
-        await handleLaunchChildConversationAction(
-          action({ target: "cloud" }),
-          PARENT_ID,
-          nextToolCallId(),
-        );
-
-        expect(mockCreateCloudAppConversation).toHaveBeenCalledWith(
-          expect.objectContaining({
-            selected_repository: "team/app",
-            git_provider: "gitlab",
-            git_provider_id: 9,
-          }),
-          cloudBackend,
-        );
-      });
-
-      it("does not apply the parent's connection to a repository the agent named", async () => {
-        await handleLaunchChildConversationAction(
-          action({ target: "cloud", repository: "other/repo" }),
-          PARENT_ID,
-          nextToolCallId(),
-        );
-
-        const [request] = mockCreateCloudAppConversation.mock.calls[0];
-        expect(request.selected_repository).toBe("other/repo");
-        expect(request).not.toHaveProperty("git_provider_id");
-      });
-    });
-
-    it("skips the meta-profiles fetch and launch additions when the router toggle is off", async () => {
-      mockCreateCloudAppConversation.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      });
-
-      await handleLaunchChildConversationAction(
-        action({ target: "cloud" }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      expect(mockListMetaProfiles).not.toHaveBeenCalled();
-      const [request] = mockCreateCloudAppConversation.mock.calls.at(-1) as [
-        Record<string, unknown>,
-      ];
-      expect(request).not.toHaveProperty("agent_launch_additions");
-    });
-
-    it("stamps the router instruction when the toggle is on and a meta-profile is active", async () => {
-      mockGetSettings.mockResolvedValue({
-        run_router_at_conversation_start: true,
-      });
-      mockListMetaProfiles.mockResolvedValue({
-        meta_profiles: [{ name: "router" }],
-        active_meta_profile: "router",
-      });
-      mockCreateCloudAppConversation.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      });
-
-      await handleLaunchChildConversationAction(
-        action({ target: "cloud" }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      expect(mockCreateCloudAppConversation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          agent_launch_additions: {
-            system_message_suffix_append: expect.stringContaining(
-              "route_task_to_model",
-            ),
-          },
-        }),
-        cloudBackend,
-      );
-    });
-
-    // Cloud provisions the sandbox asynchronously and only fills in
-    // `app_conversation_id` at READY, so reporting the first response would
-    // hand the agent a result with no conversation to open.
-    it("waits for the sandbox to expose the conversation id before reporting", async () => {
-      mockCreateCloudAppConversation.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: null,
-        status: "WORKING",
-      });
-      mockGetCloudStartTask.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      });
-
-      await handleLaunchChildConversationAction(
-        action({ target: "cloud" }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      expect(reportedResult()).toMatchObject({
-        status: "launched",
-        target: "cloud",
-        conversation_id: "cloud-child-id",
-        url: "https://app.all-hands.dev/canvas/conversations/cloud-child-id",
-        initial_status: "READY",
-        parent_link: false,
-      });
-    });
-
-    // Cloud and self-hosted Enterprise serve the legacy UI at the host root and
-    // Agent Canvas under /canvas.
-    it("links the child to the backend's Agent Canvas, not its legacy UI", async () => {
-      mockPickCloudBackend.mockReturnValueOnce({
-        ...cloudBackend,
-        host: "https://openhands.example.com/",
-      });
-      mockCreateCloudAppConversation.mockResolvedValue({
-        id: "start-task-id",
-        app_conversation_id: "cloud-child-id",
-        status: "READY",
-      });
-
-      await handleLaunchChildConversationAction(
-        action({ target: "cloud" }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      expect(reportedResult()).toMatchObject({
-        url: "https://openhands.example.com/canvas/conversations/cloud-child-id",
-      });
-    });
-
-    it("guides the agent back to local when no cloud backend is connected", async () => {
-      mockPickCloudBackend.mockReturnValueOnce(null);
-
-      await handleLaunchChildConversationAction(
-        action({ target: "cloud" }),
-        PARENT_ID,
-        nextToolCallId(),
-      );
-
-      const result = reportedResult();
-      expect(result.status).toBe("error");
-      expect(result.status === "error" && result.guidance).toContain(
-        'target="local"',
-      );
-      expect(mockCreateCloudAppConversation).not.toHaveBeenCalled();
-    });
-  });
-
   // A replayed ActionEvent (socket reconnect, or a REST/WebSocket race after a
-  // reload) must not start a second — on Cloud, billable — conversation.
+  // reload) must not start a second conversation.
   it("ignores a replayed tool call", async () => {
     const toolCallId = nextToolCallId();
 

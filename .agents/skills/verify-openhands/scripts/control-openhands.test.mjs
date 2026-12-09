@@ -349,7 +349,6 @@ test("map routes reads the route registry with nested settings paths", () => {
     "/settings/llm",
     "/settings/secrets",
     "/automations/:automationId",
-    "/shared/conversations/:conversationId",
   ]) {
     assert.ok(paths.includes(path), `missing ${path}`);
   }

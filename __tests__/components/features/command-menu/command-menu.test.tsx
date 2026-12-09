@@ -23,7 +23,6 @@ import {
 import { ConversationCardActions } from "#/components/features/conversation-panel/conversation-card/conversation-card-actions";
 import { useCommandMenuStore } from "#/stores/command-menu-store";
 import { useSidebarStore } from "#/stores/sidebar-store";
-import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import {
   setActiveSelection,
   setRegisteredBackends,
@@ -104,56 +103,6 @@ beforeEach(() => {
 });
 
 describe("CommandMenu", () => {
-  it("updates backend-specific settings when switching Local to Cloud and back without remounting", async () => {
-    setRegisteredBackends([
-      {
-        id: "local",
-        name: "Local",
-        kind: "local",
-        host: "http://local.test",
-        apiKey: "",
-      },
-      {
-        id: "cloud",
-        name: "Cloud",
-        kind: "local",
-        host: "https://cloud.test",
-        apiKey: "",
-      },
-    ]);
-    setActiveSelection({ backendId: "local", orgId: null });
-    renderWithProviders(
-      <ActiveBackendProvider>
-        <CommandMenu />
-      </ActiveBackendProvider>,
-    );
-    fireEvent.keyDown(window, { key: "k", metaKey: true });
-    const experimental = "NAV_EXPERIMENTAL";
-    const condenser = "CONDENSER_SETTINGS_TITLE";
-    expect(
-      await screen.findByRole("option", { name: new RegExp(experimental) }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("option", { name: new RegExp(condenser) }),
-    ).not.toBeInTheDocument();
-
-    act(() => setActiveSelection({ backendId: "cloud", orgId: "qa-org" }));
-    expect(
-      screen.queryByRole("option", { name: new RegExp(experimental) }),
-    ).not.toBeInTheDocument();
-    expect(
-      await screen.findByRole("option", { name: new RegExp(condenser) }),
-    ).toBeInTheDocument();
-
-    act(() => setActiveSelection({ backendId: "local", orgId: null }));
-    expect(
-      await screen.findByRole("option", { name: new RegExp(experimental) }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("option", { name: new RegExp(condenser) }),
-    ).not.toBeInTheDocument();
-  });
-
   it("opens from the global command-k shortcut and closes with escape", async () => {
     renderCommandMenu();
 

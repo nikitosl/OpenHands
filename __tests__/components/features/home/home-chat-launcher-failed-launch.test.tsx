@@ -159,12 +159,10 @@ describe("HomeChatLauncher failed launch", () => {
       profiles: [],
       active_profile: null,
     } as never);
-    // The seeded OpenHands `default` profile makes the launch path revalidate
-    // the profile detail before it posts the conversation.
+    // Every launch needs a saved ACP profile; the launch path reads its
+    // detail before it posts the conversation.
     vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
-      profiles: [
-        { id: "default-id", name: "default", agent_kind: "openhands" },
-      ],
+      profiles: [{ id: "default-id", name: "default", agent_kind: "acp" }],
       active_agent_profile_id: "default-id",
     } as never);
   });

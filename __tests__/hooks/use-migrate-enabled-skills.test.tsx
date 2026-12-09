@@ -2,6 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_ENABLED_SKILL_NAMES } from "@openhands/extensions/skills";
 import { useMigrateEnabledSkills } from "#/hooks/use-migrate-enabled-skills";
+import { NO_BACKEND_ID } from "#/api/backend-registry/active-store";
 
 const useSettingsMock = vi.fn();
 const useActiveBackendMock = vi.fn();
@@ -76,9 +77,9 @@ describe("useMigrateEnabledSkills", () => {
     await waitFor(() => expect(saveSettingsMock).toHaveBeenCalledTimes(1));
   });
 
-  it("skips cloud, which never reads enabled_skills", async () => {
+  it("skips when no backend is connected", async () => {
     useActiveBackendMock.mockReturnValue({
-      backend: { kind: "local", id: "cloud" },
+      backend: { kind: "local", id: NO_BACKEND_ID },
       orgId: null,
     });
     useSettingsMock.mockReturnValue(settings({ disabled_skills: [] }));

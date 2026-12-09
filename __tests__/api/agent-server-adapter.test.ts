@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
-import { HttpError } from "@openhands/typescript-client";
 import { CANVAS_UI_CLIENT_TOOL_NAME } from "#/constants/canvas-ui";
 import { LAUNCH_CHILD_CONVERSATION_TOOL_NAME } from "#/constants/child-conversation";
 import { REQUEST_SECRET_TOOL_NAME } from "#/constants/secret-request";
@@ -23,7 +22,6 @@ import {
 } from "#/api/agent-server-adapter";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import { SecretsService } from "#/api/secrets-service";
-import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import {
   removeStoredConversationMetadata,
   setStoredConversationMetadata,
@@ -1580,60 +1578,32 @@ describe("buildStartConversationRequestWithEncryptedSettings", () => {
     expect(payload.agent_profile_id).toBe("profile-1");
   });
 
-  describe("skills for an ACP launch", () => {
-    const launch = () =>
-      buildStartConversationRequestWithEncryptedSettings({
-        settings: { ...DEFAULT_SETTINGS, enabled_skills: [first.name] },
-        agentProfileId: "profile-acp",
-        agentProfileKind: "acp",
-        hooksProjectDir: null,
-      });
-    const skillNames = (payload: unknown) =>
-      (additionsOf(payload)?.skills ?? []).map((skill) => skill.name);
+  it("sends an ACP launch the skills the stored settings enable", async () => {
     const [first, second] = SKILLS_CATALOG;
-
-    afterEach(() => {
-      vi.mocked(AgentProfilesService.getProfile).mockRestore();
-    });
-
-    it("follows the OpenHands default profile that owns the Skills page", async () => {
-      vi.spyOn(AgentProfilesService, "getProfile").mockResolvedValue({
-        profile: {
-          agent_kind: "openhands",
-          public_skills: [first.name, second.name],
-          disabled_skills: [first.name],
-        },
-      } as unknown as Awaited<
-        ReturnType<typeof AgentProfilesService.getProfile>
-      >);
-
-      expect(skillNames(await launch())).toEqual([second.name]);
-    });
-
-    it("falls back to the settings lists when there is no default profile", async () => {
-      vi.spyOn(AgentProfilesService, "getProfile").mockRejectedValue(
-        new HttpError(404, "Not Found"),
-      );
-
-      expect(skillNames(await launch())).toEqual([first.name]);
-    });
-
-    it("uses the settings selection when the default profile is ACP", async () => {
-      vi.spyOn(AgentProfilesService, "getProfile").mockResolvedValue({
-        profile: { agent_kind: "acp" },
-      } as Awaited<ReturnType<typeof AgentProfilesService.getProfile>>);
-
-      expect(skillNames(await launch())).toEqual([first.name]);
-    });
-
-    it.each([new HttpError(500, "Server error"), new Error("Network error")])(
-      "rejects the launch when the authoritative selection cannot be read: %s",
-      async (error) => {
-        vi.spyOn(AgentProfilesService, "getProfile").mockRejectedValue(error);
-
-        await expect(launch()).rejects.toBe(error);
+    settingsSpy.mockResolvedValue({
+      agentSettings: (DEFAULT_SETTINGS.agent_settings ?? {}) as Record<
+        string,
+        SettingsValue
+      >,
+      conversationSettings: (DEFAULT_SETTINGS.conversation_settings ??
+        {}) as Record<string, SettingsValue>,
+      secretsEncrypted: true,
+      skillEnablement: {
+        enabledSkills: [first.name, second.name],
+        disabledSkills: [second.name],
       },
-    );
+    });
+
+    const payload = await buildStartConversationRequestWithEncryptedSettings({
+      settings: DEFAULT_SETTINGS,
+      agentProfileId: "profile-acp",
+      agentProfileKind: "acp",
+      hooksProjectDir: null,
+    });
+
+    expect(additionsOf(payload)?.skills?.map((skill) => skill.name)).toEqual([
+      first.name,
+    ]);
   });
 
   it("routes the first message for a profile that carries a router", async () => {

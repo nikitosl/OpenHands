@@ -3197,7 +3197,7 @@ describe("Conversation websocket — page visibility reconnect (#17894)", () => 
   });
 });
 
-describe("Conversation websocket — cloud runtime without a URL (OHE-3314)", () => {
+describe("Conversation websocket — sending while the socket is closed", () => {
   const cloudBackend: Backend = {
     id: "cloud-test",
     name: "Cloud",
@@ -3206,18 +3206,6 @@ describe("Conversation websocket — cloud runtime without a URL (OHE-3314)", ()
     kind: "local",
   };
   const runtimeUrl = "https://runtime.test/api/conversations/conv-main";
-
-  const rerenderProvider = (
-    view: ReturnType<typeof renderProvider>,
-    props: Partial<ProviderProps>,
-  ) =>
-    view.rerender(
-      <QueryClientProvider client={view.queryClient}>
-        <ConversationWebSocketProvider conversationId="conv-main" {...props}>
-          <ContextProbe />
-        </ConversationWebSocketProvider>
-      </QueryClientProvider>,
-    );
 
   beforeEach(() => {
     socketCapture.callIndex = 0;
@@ -3250,52 +3238,6 @@ describe("Conversation websocket — cloud runtime without a URL (OHE-3314)", ()
   afterEach(() => {
     __resetActiveStoreForTests();
     window.localStorage.clear();
-  });
-
-  it("holds a message while the runtime has no URL and sends it once the socket opens", async () => {
-    const view = renderProvider({ conversationUrl: null });
-    const request = makeSendRequest("hello");
-
-    await expect(contextCapture.current?.sendMessage(request)).resolves.toEqual(
-      { queued: true },
-    );
-    // A second submit of the same text while still held is coalesced.
-    await contextCapture.current?.sendMessage(request);
-
-    expect(socketCapture.queueMessage).not.toHaveBeenCalled();
-    expect(useErrorMessageStore.getState().errorMessage).toBeNull();
-
-    socketCapture.mainSocket = makeSocket();
-    rerenderProvider(view, { conversationUrl: runtimeUrl, sessionApiKey: "k" });
-    act(() => socketCapture.mainOptions?.onOpen?.(new Event("open")));
-
-    await waitFor(() =>
-      expect(socketCapture.mainSocket?.send).toHaveBeenCalledTimes(1),
-    );
-    expect(socketCapture.mainSocket?.send).toHaveBeenCalledWith(
-      JSON.stringify({ ...request, run: true }),
-    );
-    expect(socketCapture.queueMessage).not.toHaveBeenCalled();
-  });
-
-  it("withdraws a held message whose pending bubble was stopped before the socket opened", async () => {
-    const view = renderProvider({ conversationUrl: null });
-    const pendingId = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({ conversationId: "conv-main", text: "hello" });
-
-    await expect(
-      contextCapture.current?.sendMessage(makeSendRequest("hello")),
-    ).resolves.toEqual({ queued: true });
-    useOptimisticUserMessageStore.getState().removePendingMessage(pendingId);
-
-    socketCapture.mainSocket = makeSocket();
-    rerenderProvider(view, { conversationUrl: runtimeUrl });
-    await act(async () => {
-      socketCapture.mainOptions?.onOpen?.(new Event("open"));
-    });
-
-    expect(socketCapture.mainSocket?.send).not.toHaveBeenCalled();
   });
 
   it("posts to a reachable runtime with its coordinates while the socket is closed", async () => {
