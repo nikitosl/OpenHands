@@ -1,4 +1,3 @@
-import { DEFAULT_ENABLED_SKILL_NAMES } from "@openhands/extensions/skills";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -194,28 +193,7 @@ describe("AgentProfilesLocalView save mapping", () => {
     backendKind.current = "local";
   });
 
-  it("opens a new profile on the settings lists when there is no OpenHands default", async () => {
-    settingsData = { enabled_skills: ["add-skill"], disabled_skills: ["mine"] };
-
-    renderView();
-    await openCreateAndName("my-agent");
-
-    const override = JSON.parse(
-      screen
-        .getByTestId("mock-agent-settings")
-        .getAttribute("data-override") as string,
-    );
-    expect(override).toMatchObject({
-      agent_kind: "openhands",
-      public_skills: ["add-skill"],
-      disabled_skills: ["mine"],
-    });
-  });
-
-  it("opens a new profile without a skill list on a cloud backend", async () => {
-    profileSupportsSkillsMock.mockReturnValue(false);
-    settingsData = { enabled_skills: ["add-skill"], disabled_skills: ["mine"] };
-
+  it("opens new profiles on ACP without reading a legacy default", async () => {
     renderView();
     await openCreateAndName("my-agent");
 
@@ -223,116 +201,13 @@ describe("AgentProfilesLocalView save mapping", () => {
       JSON.parse(
         screen
           .getByTestId("mock-agent-settings")
-          .getAttribute("data-override") as string,
-      ),
-    ).toEqual({ agent_kind: "openhands" });
-  });
-
-  it("starts a new profile from default, skills included, with every server and secret", async () => {
-    settingsData = { enabled_skills: ["add-skill"], disabled_skills: [] };
-    vi.mocked(AgentProfilesService.getProfile).mockResolvedValue({
-      name: "default",
-      profile: {
-        id: "p-default",
-        name: "default",
-        revision: 4,
-        agent_kind: "openhands",
-        llm_profile_ref: "other-llm",
-        tools: [{ name: "terminal", params: {} }],
-        tool_concurrency_limit: 3,
-        system_message_suffix: "Be terse.",
-        condenser: { kind: "NoOpCondenserSettings" },
-        verification: { critic_enabled: true },
-        enable_classify_and_switch_llm_tool: true,
-        meta_profile_ref: "fast-router",
-        mcp_server_refs: ["github"],
-        secret_refs: ["GITHUB_TOKEN"],
-        public_skills: ["only-in-default"],
-        disabled_skills: ["off-in-default"],
-      },
-    } as never);
-    emitControl = {
-      agentType: "openhands",
-      isValid: true,
-      isDirty: true,
-      buildAgentProfileFields: () => ({
-        agent_kind: "openhands",
-        mcp_server_refs: null,
-        public_skills: ["only-in-default"],
-        disabled_skills: ["off-in-default"],
-      }),
-      credentials: { isDirty: false, save: vi.fn(), reset: vi.fn() },
-    };
-
-    renderView();
-    const user = await openCreateAndName("my-agent");
-
-    expect(AgentProfilesService.getProfile).toHaveBeenCalledWith("default");
-    const override = JSON.parse(
-      screen
-        .getByTestId("mock-agent-settings")
-        .getAttribute("data-override") as string,
-    );
-    expect(override).toMatchObject({
-      agent_kind: "openhands",
-      tools: [{ name: "terminal", params: {} }],
-      tool_concurrency_limit: 3,
-      system_message_suffix: "Be terse.",
-      condenser: { kind: "NoOpCondenserSettings" },
-      verification: { critic_enabled: true },
-      enable_classify_and_switch_llm_tool: true,
-      meta_profile_ref: "fast-router",
-      mcp_server_refs: null,
-      secret_refs: null,
-      public_skills: ["only-in-default"],
-      disabled_skills: ["off-in-default"],
-    });
-
-    await user.click(screen.getByTestId("save-agent-profile-btn"));
-    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
-    const { profile } = saveMutate.mock.calls[0][0];
-    expect(profile).toEqual({
-      agent_kind: "openhands",
-      llm_profile_ref: "default",
-      tools: [{ name: "terminal", params: {} }],
-      tool_concurrency_limit: 3,
-      system_message_suffix: "Be terse.",
-      condenser: { kind: "NoOpCondenserSettings" },
-      verification: { critic_enabled: true },
-      enable_classify_and_switch_llm_tool: true,
-      meta_profile_ref: "fast-router",
-      mcp_server_refs: null,
-      public_skills: ["only-in-default"],
-      disabled_skills: ["off-in-default"],
-    });
-  });
-
-  it("starts a new profile without default's settings when default is an ACP agent", async () => {
-    vi.mocked(AgentProfilesService.getProfile).mockResolvedValue({
-      name: "default",
-      profile: {
-        id: "p-default",
-        name: "default",
-        revision: 1,
-        agent_kind: "acp",
-        acp_server: "claude-code",
-      },
-    } as never);
-
-    renderView();
-    await openCreateAndName("my-agent");
-
-    expect(
-      JSON.parse(
-        screen
-          .getByTestId("mock-agent-settings")
-          .getAttribute("data-override") as string,
+          .getAttribute("data-override")!,
       ),
     ).toEqual({
-      agent_kind: "openhands",
-      public_skills: [...DEFAULT_ENABLED_SKILL_NAMES],
-      disabled_skills: [],
+      agent_kind: "acp",
+      acp_server: "claude-code",
     });
+    expect(AgentProfilesService.getProfile).not.toHaveBeenCalled();
   });
 
   it("waits for typing before calling a new profile's empty name invalid", async () => {
@@ -364,34 +239,6 @@ describe("AgentProfilesLocalView save mapping", () => {
     expect(
       screen.getByTestId("agent-profile-editor-description"),
     ).toHaveTextContent("SETTINGS$AGENT_PROFILE_SAVE_HINT");
-  });
-
-  it("saves an OpenHands profile with the selected llm_profile_ref", async () => {
-    emitControl = {
-      agentType: "openhands",
-      isValid: true,
-      isDirty: true,
-      buildAgentProfileFields: () => ({
-        agent_kind: "openhands",
-        mcp_server_refs: null,
-      }),
-      credentials: { isDirty: false, save: vi.fn(), reset: vi.fn() },
-    };
-
-    renderView();
-    const user = await openCreateAndName("my-oh");
-    await user.click(screen.getByTestId("save-agent-profile-btn"));
-
-    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
-    expect(saveMutate).toHaveBeenCalledWith({
-      name: "my-oh",
-      profile: {
-        agent_kind: "openhands",
-        mcp_server_refs: null,
-        llm_profile_ref: "default",
-        public_skills: [...DEFAULT_ENABLED_SKILL_NAMES],
-      },
-    });
   });
 
   it("saves an ACP profile without an llm_profile_ref", async () => {
