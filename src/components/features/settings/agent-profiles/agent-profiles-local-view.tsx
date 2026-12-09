@@ -112,7 +112,9 @@ export function AgentProfilesLocalView() {
   const { setHideSectionHeader } = useSettingsSectionHeader();
   const saveProfile = useSaveAgentProfile();
   const renameProfile = useRenameAgentProfile();
-  const { data: profilesData } = useAgentProfiles();
+  const { data: profilesData } = useAgentProfiles({
+    includeProjectProfiles: true,
+  });
   const { data: llmProfilesData, isLoading: isLlmProfilesLoading } =
     useLlmProfiles();
   const { data: settings } = useSettings();

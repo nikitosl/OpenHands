@@ -37,7 +37,7 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
-  const { data: profiles } = useAgentProfiles();
+  const { data: profiles } = useAgentProfiles({ includeProjectProfiles: true });
   const [name, setName] = React.useState("");
   const [goal, setGoal] = React.useState("");
   const [workerProfileId, setWorkerProfileId] = React.useState("");

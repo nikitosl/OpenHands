@@ -75,14 +75,17 @@ const setupMocks = () => {
 describe("AgentProfilesService", () => {
   it("exports the seeded default profile name", async () => {
     vi.resetModules();
-    const { WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME } = await import(
-      "#/api/agent-profiles-service/agent-profiles-service.api"
-    );
+    const { WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME } =
+      await import("#/api/agent-profiles-service/agent-profiles-service.api");
     expect(WELL_KNOWN_DEFAULT_AGENT_PROFILE_NAME).toBe("default");
   });
 
   it("routes every operation through a fresh local SDK client", async () => {
     setupMocks();
+    mocks.list.mockResolvedValue({
+      profiles: [],
+      active_agent_profile_id: null,
+    });
     const profile = { agent: "CodeActAgent" } as never;
     const results = await Promise.all([
       AgentProfilesService.listProfiles(),
@@ -96,7 +99,7 @@ describe("AgentProfilesService", () => {
 
     expect(mocks.Client).toHaveBeenCalledTimes(7);
     expect(results).toEqual([
-      { source: "local-list" },
+      { profiles: [], active_agent_profile_id: null },
       { source: "local-get" },
       { source: "local-get" },
       { source: "local-save" },
@@ -114,33 +117,19 @@ describe("AgentProfilesService", () => {
     expect(mocks.activate).toHaveBeenCalledWith("profile-id");
   });
 
-  it("routes every operation to the cloud service", async () => {
+  it("hides the legacy profile from ordinary profiles and keeps it for projects", async () => {
     setupMocks();
-    mocks.kind = "cloud";
-    const profile = { agent: "CodeActAgent" } as never;
-    const results = await Promise.all([
-      AgentProfilesService.listProfiles(),
-      AgentProfilesService.getProfile("default", "encrypted"),
-      AgentProfilesService.saveProfile("default", profile),
-      AgentProfilesService.deleteProfile("old"),
-      AgentProfilesService.renameProfile("old", "new"),
-      AgentProfilesService.activateProfile("profile-id"),
-    ]);
-
-    expect(mocks.cloudList).toHaveBeenCalledOnce();
-    expect(results).toEqual([
-      { source: "cloud-list" },
-      { source: "cloud-get" },
-      { source: "cloud-save" },
-      { source: "cloud-remove" },
-      { source: "cloud-rename" },
-      { source: "cloud-activate" },
-    ]);
-    expect(mocks.cloudGet).toHaveBeenCalledWith("default");
-    expect(mocks.cloudSave).toHaveBeenCalledWith("default", profile);
-    expect(mocks.cloudRemove).toHaveBeenCalledWith("old");
-    expect(mocks.cloudRename).toHaveBeenCalledWith("old", "new");
-    expect(mocks.cloudActivate).toHaveBeenCalledWith("profile-id");
-    expect(mocks.Client).not.toHaveBeenCalled();
+    const profiles = [
+      { id: "legacy", name: "default", agent_kind: "openhands" },
+      { id: "codex", name: "codex", agent_kind: "acp" },
+    ];
+    const stored = { profiles, active_agent_profile_id: "legacy" };
+    mocks.list.mockResolvedValue(stored);
+    expect(await AgentProfilesService.listProfiles()).toEqual({
+      profiles: [profiles[1]],
+      active_agent_profile_id: null,
+    });
+    expect(await AgentProfilesService.listAllProfiles()).toEqual(stored);
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 });
