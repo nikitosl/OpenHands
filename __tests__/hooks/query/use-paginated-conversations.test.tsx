@@ -104,20 +104,4 @@ describe("usePaginatedConversations — interval polling", () => {
       AgentServerConversationService.searchConversations,
     ).toHaveBeenCalledTimes(2);
   });
-
-  it("does not search Cloud conversations before an org is selected", async () => {
-    useActiveBackendMock.mockReturnValue({
-      backend: { id: "cloud-backend", kind: "local" },
-      orgId: null,
-    });
-
-    renderHook(() => usePaginatedConversations(), {
-      wrapper: createWrapper("/"),
-    });
-    await flushAsync();
-
-    expect(
-      AgentServerConversationService.searchConversations,
-    ).not.toHaveBeenCalled();
-  });
 });

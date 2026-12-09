@@ -1,6 +1,6 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -59,34 +59,6 @@ beforeEach(() => {
 });
 
 describe("useAcpSessionModels", () => {
-  it("reads a cloud conversation's list from its sandbox and remembers it", async () => {
-    getRuntimeConversation.mockResolvedValue({ available_models: MODELS });
-
-    const { result } = renderHook(() => useAcpSessionModels(conversation()), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current).toEqual(MODELS));
-    expect(getRuntimeConversation).toHaveBeenCalledWith(
-      "conv-1",
-      "https://runtime.example.com/api/conversations/conv-1",
-      "session-key",
-    );
-    expect(readRememberedAcpModels("cloud-1", "claude-code", ALL)).toEqual(
-      MODELS,
-    );
-  });
-
-  it("waits for the sandbox to run", () => {
-    const { result } = renderHook(
-      () => useAcpSessionModels(conversation({ sandbox_status: "PAUSED" })),
-      { wrapper },
-    );
-
-    expect(getRuntimeConversation).not.toHaveBeenCalled();
-    expect(result.current).toEqual([]);
-  });
-
   it("uses a local conversation's own list without asking the runtime", () => {
     backendMock.current = { backend: { id: "local-1", kind: "local" } };
 
@@ -151,25 +123,6 @@ describe("useAcpSessionEffort", () => {
     { value: "low", label: "Low" },
     { value: "high", label: "High" },
   ];
-
-  it("reads a Cloud conversation's effort from its sandbox", async () => {
-    getRuntimeConversation.mockResolvedValue({
-      available_models: MODELS,
-      current_effort: "high",
-      available_efforts: EFFORTS,
-    });
-
-    const { result } = renderHook(() => useAcpSessionEffort(conversation()), {
-      wrapper,
-    });
-
-    await waitFor(() =>
-      expect(result.current).toEqual({
-        efforts: EFFORTS,
-        currentEffort: "high",
-      }),
-    );
-  });
 
   it("reads a local conversation's effort from the conversation", () => {
     backendMock.current = { backend: { id: "local-1", kind: "local" } };

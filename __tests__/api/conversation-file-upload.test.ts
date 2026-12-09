@@ -28,18 +28,11 @@ vi.mock("@openhands/typescript-client/clients", () => ({
   }),
 }));
 
-const batchGetCloudConversations = vi.fn();
-
-vi.mock("#/api/cloud/conversation-service.api", () => ({
-  batchGetCloudConversations: (...args: unknown[]) =>
-    batchGetCloudConversations(...args),
-}));
-
-const cloudBackend: Backend = {
-  id: "cloud-1",
-  name: "Cloud",
-  host: "https://app.all-hands.dev",
-  apiKey: "cloud-token",
+const backend: Backend = {
+  id: "backend-1",
+  name: "Local",
+  host: "http://127.0.0.1:18001",
+  apiKey: "local-key",
   kind: "local",
 };
 
@@ -54,47 +47,16 @@ describe("uploadFilesToConversation", () => {
     __resetActiveStoreForTests();
     clearAgentServerHomeDirCache();
     fileUploadMock.mockResolvedValue(undefined);
-    batchGetCloudConversations.mockReset();
     getHomeMock.mockReset();
     getHomeMock.mockResolvedValue({ home: "/Users/test" });
     getConversationMock.mockResolvedValue({workspace: {working_dir: "workspace/project"}});
   });
 
-  it("stops before uploading if the organization changes during runtime lookup", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id, orgId: "original" });
-    batchGetCloudConversations.mockImplementation(async () => {
-      setActiveSelection({ backendId: cloudBackend.id, orgId: "other" });
-      return [
-        {
-          id: "conv-1",
-          conversation_url:
-            "https://runtime.example.test/api/conversations/conv-1",
-          session_api_key: "fixture",
-          workspace: { working_dir: "/workspace" },
-        },
-      ];
-    });
-    await expect(
-      uploadFilesToConversation("conv-1", [makeFile("notes.txt")]),
-    ).rejects.toThrow("CONVERSATION$START_ENVIRONMENT_CHANGED");
-    expect(fileUploadMock).not.toHaveBeenCalled();
-  });
-
   it("does not upload after an environment switch while resolving the upload path", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id, orgId: "original" });
-    batchGetCloudConversations.mockResolvedValue([
-      {
-        id: "conv-1",
-        conversation_url:
-          "https://runtime.example.test/api/conversations/conv-1",
-        session_api_key: "fixture",
-        workspace: { working_dir: "workspace/project" },
-      },
-    ]);
+    setRegisteredBackends([backend]);
+    setActiveSelection({ backendId: backend.id, orgId: "original" });
     getHomeMock.mockImplementation(async () => {
-      setActiveSelection({ backendId: cloudBackend.id, orgId: "other" });
+      setActiveSelection({ backendId: backend.id, orgId: "other" });
       return { home: "/home/test" };
     });
     const result = await uploadFilesToConversation("conv-1", [
@@ -129,7 +91,6 @@ describe("uploadFilesToConversation", () => {
       "/Users/test/workspace/project/a.txt",
     );
     expect(result.uploaded_files).toEqual(["a.txt"]);
-    expect(batchGetCloudConversations).not.toHaveBeenCalled();
     expect(getHomeMock).toHaveBeenCalled();
   });
 
@@ -162,54 +123,6 @@ describe("uploadFilesToConversation", () => {
     );
     expect(result.uploaded_files).toEqual(["notes.md"]);
     expect(getHomeMock).not.toHaveBeenCalled();
-  });
-
-  it("uploads cloud conversations against the provisioned runtime URL", async () => {
-    getConversationMock.mockResolvedValue({workspace: {working_dir: "/workspace/project"}});
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    batchGetCloudConversations.mockResolvedValue([
-      {
-        id: "1717df59-63ee-43bf-b32a-83428d3efdc8",
-        conversation_url:
-          "http://runtime.example.dev/api/conversations/1717df59-63ee-43bf-b32a-83428d3efdc8",
-        session_api_key: "runtime-session-key",
-        workspace: { working_dir: "/workspace/project" },
-      },
-    ]);
-
-    const conversationId = "1717df59-63ee-43bf-b32a-83428d3efdc8";
-    const result = await uploadFilesToConversation(conversationId, [
-      makeFile("notes.md"),
-    ]);
-
-    expect(batchGetCloudConversations).toHaveBeenCalledWith([conversationId]);
-    expect(RemoteWorkspace).toHaveBeenCalledWith(
-      expect.objectContaining({
-        host: "http://runtime.example.dev",
-        apiKey: "runtime-session-key",
-      }),
-    );
-    expect(fileUploadMock).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "notes.md" }),
-      "/workspace/project/notes.md",
-    );
-    expect(result.uploaded_files).toEqual(["notes.md"]);
-  });
-
-  it("uses the runtime workspace when cloud app metadata omits it", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-    const id = "1717df5963ee43bfb32a83428d3efdc8";
-    batchGetCloudConversations.mockResolvedValue([{
-      id, conversation_url: `https://runtime.example.test/api/conversations/${id}`,
-      session_api_key: "fixture",
-    }]);
-    getConversationMock.mockResolvedValue({workspace: {working_dir: "/workspace/project/actual"}});
-    await uploadFilesToConversation(id, [makeFile("notes.txt")]);
-    expect(fileUploadMock).toHaveBeenCalledWith(
-      expect.objectContaining({name: "notes.txt"}), "/workspace/project/actual/notes.txt",
-    );
   });
 
   it("uploads using only the basename of user-provided file names", async () => {

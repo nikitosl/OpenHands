@@ -6,16 +6,16 @@ import {
 } from "#/api/backend-registry/active-store";
 import type { Backend } from "#/api/backend-registry/types";
 import { GitProviderItemsService } from "#/api/git-provider-items-service";
+import { SecretsService } from "#/api/secrets-service";
 import { getFetchCall, mockJsonResponse } from "./cloud/fetch-test-utils";
 
-// A cloud backend keeps provider tokens server-side, so the service never
-// touches the local secrets store and the provider REST call is the only
-// fetch in play.
-const cloudBackend: Backend = {
-  id: "prod",
-  name: "Production",
-  host: "https://app.all-hands.dev",
-  apiKey: "bearer-token",
+// The local secrets store holds no provider token, so the provider REST call
+// is the only fetch in play.
+const localBackend: Backend = {
+  id: "local",
+  name: "Local",
+  host: "http://localhost:8000",
+  apiKey: "local-key",
   kind: "local",
 };
 
@@ -25,10 +25,11 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   window.localStorage.clear();
   __resetActiveStoreForTests();
-  setRegisteredBackends([cloudBackend]);
-  setActiveSelection({ backendId: cloudBackend.id });
+  setRegisteredBackends([localBackend]);
+  setActiveSelection({ backendId: localBackend.id });
   fetchMock.mockReset();
   vi.restoreAllMocks();
+  vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([]);
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 

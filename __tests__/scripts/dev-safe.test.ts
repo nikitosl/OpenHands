@@ -740,8 +740,6 @@ describe("buildAgentServerCommand", () => {
       path.join(sdk, "openhands-sdk"),
       "--with-editable",
       path.join(sdk, "openhands-tools"),
-      "--with-editable",
-      path.join(sdk, "openhands-workspace"),
       "--with",
       "posthog>=6,<7",
       "agent-server",
@@ -829,14 +827,13 @@ describe("buildUvxPythonArgs", () => {
 });
 
 describe("validateLocalAgentServerPath", () => {
-  it("passes when all four workspace packages exist", () => {
+  it("passes when the three workspace packages exist", () => {
     const tmp = mkdtempSync(path.join(tmpdir(), "sdk-"));
     try {
       for (const subdir of [
         "openhands-agent-server",
         "openhands-sdk",
         "openhands-tools",
-        "openhands-workspace",
       ]) {
         mkdirSync(path.join(tmp, subdir));
       }
@@ -857,10 +854,9 @@ describe("validateLocalAgentServerPath", () => {
     try {
       mkdirSync(path.join(tmp, "openhands-agent-server"));
       mkdirSync(path.join(tmp, "openhands-sdk"));
-      mkdirSync(path.join(tmp, "openhands-tools"));
-      // openhands-workspace is intentionally absent
+      // openhands-tools is intentionally absent
       expect(() => validateLocalAgentServerPath(tmp)).toThrow(
-        /openhands-workspace/,
+        /openhands-tools/,
       );
     } finally {
       rmSync(tmp, { recursive: true, force: true });

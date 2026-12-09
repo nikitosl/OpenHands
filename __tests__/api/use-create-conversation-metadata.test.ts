@@ -8,7 +8,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
-import ProfilesService from "#/api/profiles-service/profiles-service.api";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
+
+// Every launch needs a saved ACP agent profile; this one is active.
+const ACP_PROFILE = {
+  id: "profile-acp",
+  name: "acp",
+  agent_kind: "acp",
+  revision: 1,
+  llm_profile_ref: null,
+  mcp_server_refs: null,
+};
 
 const {
   mockHttpPost,
@@ -108,6 +118,14 @@ const wrapper = ({ children }: { children: React.ReactNode }) => {
 describe("useCreateConversation persists selected repository metadata", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+      profiles: [ACP_PROFILE],
+      active_agent_profile_id: ACP_PROFILE.id,
+    } as never);
+    vi.spyOn(AgentProfilesService, "getProfile").mockResolvedValue({
+      name: ACP_PROFILE.name,
+      profile: ACP_PROFILE,
+    } as never);
     mockUseLlmProfiles.mockReset();
     // Default: no active profile, so metadata is written only for repo/
     // workspace attachments (as before). Individual tests override this.
@@ -175,7 +193,6 @@ describe("useCreateConversation persists selected repository metadata", () => {
       git_provider: "github",
       selected_workspace: null,
       workspace_mode: "new_worktree",
-      active_profile: "default",
     });
   });
 
@@ -197,7 +214,6 @@ describe("useCreateConversation persists selected repository metadata", () => {
       git_provider: null,
       selected_workspace: "/home/me/code/some-project",
       workspace_mode: "local_repo",
-      active_profile: "default",
     });
   });
 
@@ -208,32 +224,8 @@ describe("useCreateConversation persists selected repository metadata", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(getStoredConversationMetadata("conv-new")).toEqual({
-      selected_repository: null,
-      selected_branch: null,
-      git_provider: null,
-      active_profile: "default",
-    });
-  });
-
-  it("stamps the active LLM profile even when no repo or workspace is attached (#1082)", async () => {
-    vi.spyOn(ProfilesService, "listProfiles").mockResolvedValue({
-      profiles: [{ name: "team-default" }],
-      active_profile: "team-default",
-    } as never);
-
-    const { result } = renderHook(() => useCreateConversation(), { wrapper });
-
-    result.current.mutate({ query: "scratch session" });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(getStoredConversationMetadata("conv-new")).toEqual({
-      selected_repository: null,
-      selected_branch: null,
-      git_provider: null,
-      active_profile: "team-default",
-    });
+    // ACP launches no longer stamp an LLM profile, so nothing is stored.
+    expect(getStoredConversationMetadata("conv-new")).toBeNull();
   });
 
   it("records the enabled installed plugins (excluding disabled ones) so the in-conversation plugins view can show them", async () => {

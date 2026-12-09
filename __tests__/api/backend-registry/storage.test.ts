@@ -51,7 +51,7 @@ describe("backend-registry storage", () => {
           name: "Legacy Cloud",
           host: "https://app.example.test",
           apiKey: "cloud-key",
-          kind: "local",
+          kind: "cloud",
         },
       ]),
     );

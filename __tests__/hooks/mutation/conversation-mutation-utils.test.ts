@@ -22,8 +22,6 @@ const mocks = vi.hoisted(() => ({
   getActiveBackend: vi.fn(),
   getAgentServerClientOptions: vi.fn(),
   interruptConversation: vi.fn(),
-  pauseCloudSandbox: vi.fn(),
-  resumeCloudSandbox: vi.fn(),
   resumeGoal: vi.fn(),
   runConversation: vi.fn(),
   startGoal: vi.fn(),
@@ -48,11 +46,6 @@ vi.mock("@openhands/typescript-client/clients", () => ({
 vi.mock("#/api/backend-registry/active-store", () => ({
   getActiveBackend: mocks.getActiveBackend,
   getEffectiveLocalBackend: () => null,
-}));
-
-vi.mock("#/api/cloud/conversation-service.api", () => ({
-  pauseCloudSandbox: mocks.pauseCloudSandbox,
-  resumeCloudSandbox: mocks.resumeCloudSandbox,
 }));
 
 vi.mock("#/api/agent-server-client-options", () => ({
@@ -170,40 +163,6 @@ describe("conversation runtime commands", () => {
     expectRuntimeClient(CONV_ID, conversation);
     expect(mocks.interruptConversation).toHaveBeenCalledOnce();
     expect(mocks.interruptConversation).toHaveBeenCalledWith(CONV_ID);
-    expect(mocks.pauseCloudSandbox).not.toHaveBeenCalled();
-  });
-
-  it("pauses a cloud sandbox without constructing a runtime client", async () => {
-    prepareRuntimeConversation({ sandbox_id: "sandbox-cloud-7" });
-    mocks.getActiveBackend.mockReturnValueOnce({
-      backend: { kind: "local" },
-    });
-    mocks.pauseCloudSandbox.mockResolvedValueOnce(undefined);
-
-    await expect(pauseConversation(CONV_ID)).resolves.toEqual({
-      success: true,
-    });
-
-    expect(mocks.pauseCloudSandbox).toHaveBeenCalledOnce();
-    expect(mocks.pauseCloudSandbox).toHaveBeenCalledWith("sandbox-cloud-7");
-    expect(mocks.getAgentServerClientOptions).not.toHaveBeenCalled();
-    expect(ConversationClient).not.toHaveBeenCalled();
-    expect(mocks.interruptConversation).not.toHaveBeenCalled();
-  });
-
-  it("rejects a cloud pause when the conversation has no sandbox", async () => {
-    prepareRuntimeConversation({ sandbox_id: null });
-    mocks.getActiveBackend.mockReturnValueOnce({
-      backend: { kind: "local" },
-    });
-
-    await expect(pauseConversation(CONV_ID)).rejects.toThrow(
-      `Cannot stop runtime: cloud conversation ${CONV_ID} has no sandbox_id.`,
-    );
-
-    expect(mocks.pauseCloudSandbox).not.toHaveBeenCalled();
-    expect(mocks.getAgentServerClientOptions).not.toHaveBeenCalled();
-    expect(ConversationClient).not.toHaveBeenCalled();
   });
 
   it("asks the runtime agent the exact side question", async () => {
@@ -272,41 +231,6 @@ describe("conversation runtime commands", () => {
     expect(mocks.runConversation).toHaveBeenCalledWith(CONV_ID);
   });
 
-  it("wakes the cloud sandbox instead of calling a runtime that has no URL yet", async () => {
-    prepareRuntimeConversation({
-      conversation_url: null,
-      session_api_key: null,
-      sandbox_status: "PAUSED",
-    });
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
-    mocks.resumeCloudSandbox.mockResolvedValueOnce(undefined);
-
-    await expect(resumeConversation(CONV_ID)).resolves.toEqual({
-      success: true,
-    });
-
-    expect(mocks.resumeCloudSandbox).toHaveBeenCalledOnce();
-    expect(mocks.resumeCloudSandbox).toHaveBeenCalledWith("sandbox-1");
-    expect(mocks.runConversation).not.toHaveBeenCalled();
-    expect(mocks.getAgentServerClientOptions).not.toHaveBeenCalled();
-  });
-
-  it("names the conversation when a paused cloud sandbox has no sandbox id to wake", async () => {
-    prepareRuntimeConversation({
-      conversation_url: null,
-      session_api_key: null,
-      sandbox_id: null,
-      sandbox_status: "PAUSED",
-    });
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
-
-    await expect(resumeConversation(CONV_ID)).rejects.toThrow(
-      `cloud conversation ${CONV_ID} has no sandbox_id`,
-    );
-
-    expect(mocks.resumeCloudSandbox).not.toHaveBeenCalled();
-    expect(mocks.runConversation).not.toHaveBeenCalled();
-  });
   it("hands saved secrets to a local conversation as value-free lookups", async () => {
     const conversation = prepareRuntimeConversation();
     mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
@@ -329,17 +253,6 @@ describe("conversation runtime commands", () => {
         },
       },
     });
-  });
-
-  it("leaves cloud conversations to resolve secrets server-side", async () => {
-    mocks.getActiveBackend.mockReturnValueOnce({ backend: { kind: "local" } });
-
-    await expect(
-      updateConversationSecrets(CONV_ID, [{ name: "GITHUB_TOKEN" }]),
-    ).resolves.toBeUndefined();
-
-    expect(mocks.batchGetAppConversations).not.toHaveBeenCalled();
-    expect(mocks.updateSecrets).not.toHaveBeenCalled();
   });
 });
 

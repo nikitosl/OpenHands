@@ -156,78 +156,6 @@ describe("conversation-panel-list-helpers", () => {
         ids: ["ws-root", "ws-blank"],
       },
     ]);
-
-    const dotGit: AppConversation = {
-      ...base,
-      id: "repo-git",
-      title: "repo-git",
-      selected_repository: "org/canvas.git",
-      // Unparseable timestamp — must not throw; falls to 0 ms and sorts last.
-      updated_at: "not-a-date",
-    };
-    const repoTrailingSlash: AppConversation = {
-      ...base,
-      id: "repo-slash",
-      title: "repo-slash",
-      // Same logical repo as `dotGit` would be without `.git`; with the
-      // trailing-slash normalization both forms must collapse together
-      // when they share the same path.
-      selected_repository: "org/sdk/",
-      updated_at: "2024-01-05T00:00:00.000Z",
-    };
-    const repoNoSlash: AppConversation = {
-      ...base,
-      id: "repo-noslash",
-      title: "repo-noslash",
-      selected_repository: "org/sdk",
-      updated_at: "2024-01-06T00:00:00.000Z",
-    };
-    const blankRepo: AppConversation = {
-      ...base,
-      id: "repo-blank",
-      title: "repo-blank",
-      selected_repository: "  ",
-      updated_at: "2024-01-04T00:00:00.000Z",
-    };
-    const rootRepo: AppConversation = {
-      ...base,
-      id: "repo-root",
-      title: "repo-root",
-      selected_repository: "/",
-      updated_at: "2024-01-03T00:00:00.000Z",
-    };
-    const cloudGroups = groupConversations(
-      [dotGit, repoTrailingSlash, repoNoSlash, blankRepo, rootRepo],
-      "local",
-      "updated",
-      { emptyWorkspace: "No workspace", emptyRepository: "No repository" },
-    );
-    expect(
-      cloudGroups.map((g) => ({
-        id: g.id,
-        label: g.label,
-        ids: g.conversations.map((c) => c.id),
-      })),
-    ).toEqual([
-      // `org/sdk` and `org/sdk/` collapse to one group.
-      {
-        id: "repo:org/sdk",
-        label: "sdk",
-        ids: ["repo-noslash", "repo-slash"],
-      },
-      // Whitespace and "/" both bucket into the empty-repo fallback,
-      // sorted by updated_at desc within the group.
-      {
-        id: "__none_repo",
-        label: "No repository",
-        ids: ["repo-blank", "repo-root"],
-      },
-      {
-        id: "repo:org/canvas.git",
-        label: "canvas",
-        ids: ["repo-git"],
-      },
-    ]);
   });
 
   it("limits grouped folder previews to five conversations with an expand path", () => {
@@ -434,42 +362,6 @@ describe("conversation-panel-list-helpers", () => {
         launch: {},
       },
     ]);
-  });
-
-  it("groups cloud conversations by repository string", () => {
-    const r1: AppConversation = {
-      ...base,
-      id: "1",
-      title: "one",
-      selected_repository: "org/agent-canvas",
-      updated_at: "2024-01-02T00:00:00.000Z",
-    };
-    const r2: AppConversation = {
-      ...base,
-      id: "2",
-      title: "two",
-      selected_repository: "org/sdk",
-      updated_at: "2024-01-03T00:00:00.000Z",
-    };
-
-    const groups = groupConversations([r1, r2], "local", "updated", {
-      emptyWorkspace: "No workspace",
-      emptyRepository: "No repository",
-    });
-
-    expect(groups.map((g) => g.label)).toEqual(["sdk", "agent-canvas"]);
-    expect(groups[0].launch).toEqual({
-      repository: {
-        name: "org/sdk",
-        gitProvider: "github",
-      },
-    });
-    expect(groups[1].launch).toEqual({
-      repository: {
-        name: "org/agent-canvas",
-        gitProvider: "github",
-      },
-    });
   });
 
   it("applies a persisted folder order and moves folders via drag-and-drop", () => {
@@ -718,20 +610,6 @@ describe("conversation-panel-list-helpers", () => {
     );
     const group = groups.find((g) => g.id === "ws:/workspace/my-project");
     expect(group?.label).toBe("My Project");
-  });
-
-  it("ignores knownWorkspaces for cloud backend grouping", () => {
-    const knownWorkspaces = [
-      { id: "/workspace/alpha", name: "alpha", path: "/workspace/alpha" },
-    ];
-    const groups = groupConversations(
-      [],
-      "local",
-      "updated",
-      { emptyWorkspace: "No workspace", emptyRepository: "No repository" },
-      knownWorkspaces,
-    );
-    expect(groups).toHaveLength(0);
   });
 
   it("collects distinct user-facing key=value tag facets, sorted A–Z, excluding reserved keys", () => {

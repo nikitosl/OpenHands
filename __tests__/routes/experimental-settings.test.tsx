@@ -4,12 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import ExperimentalSettingsScreen from "#/routes/experimental-settings";
 import { HttpError } from "@openhands/typescript-client";
-import { SettingsClient } from "@openhands/typescript-client/clients";
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 
 const activeBackend = vi.hoisted(() => ({
   id: "local-1",
-  kind: "local" as "local" | "cloud",
+  kind: "local" as const,
 }));
 
 vi.mock("#/contexts/active-backend-context", () => ({
@@ -28,7 +27,6 @@ const reactions = (enabled: boolean) => ({
 
 describe("Features settings", () => {
   afterEach(() => {
-    activeBackend.kind = "local";
     vi.restoreAllMocks();
   });
 
@@ -100,18 +98,6 @@ describe("Features settings", () => {
       expect.objectContaining({ key: anotherFeature.key, enabled: false }),
       expect.anything(),
     );
-  });
-
-  it("shows no Cloud features without contacting the local settings API", async () => {
-    activeBackend.kind = "cloud";
-    const list = vi.spyOn(SettingsClient.prototype, "listExperimentalFeatures");
-
-    renderWithProviders(<ExperimentalSettingsScreen />);
-
-    expect(
-      await screen.findByText("SETTINGS$EXPERIMENTAL_EMPTY"),
-    ).toBeInTheDocument();
-    expect(list).not.toHaveBeenCalled();
   });
 
   it("says so when the server has no experimental features", async () => {

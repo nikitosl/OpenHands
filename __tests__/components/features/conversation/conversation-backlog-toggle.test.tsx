@@ -176,12 +176,6 @@ describe("ConversationBacklogToggle", () => {
         conversationState.value = { id: "conv-1" };
       },
     ],
-    [
-      "the backend is cloud",
-      () => {
-        backendState.kind = "cloud";
-      },
-    ],
   ])("is hidden when %s", (_label, arrange) => {
     arrange();
 

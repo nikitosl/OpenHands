@@ -9,12 +9,7 @@ import {
   mergeStoredConversationMetadata,
   removeStoredConversationMetadata,
 } from "#/api/conversation-metadata-store";
-import {
-  __resetActiveStoreForTests,
-  setActiveSelection,
-  setRegisteredBackends,
-} from "#/api/backend-registry/active-store";
-import { ActiveBackendProvider } from "#/contexts/active-backend-context";
+import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import type {
   CmdOutputMetadata,
   ExecuteBashObservation,
@@ -41,9 +36,9 @@ vi.mock("#/api/agent-profiles-service/agent-profiles-service.api", () => ({
         {
           id: "profile-default",
           name: "default",
-          agent_kind: "openhands",
+          agent_kind: "acp",
           revision: 1,
-          llm_profile_ref: "default",
+          llm_profile_ref: null,
           mcp_server_refs: null,
         },
       ],

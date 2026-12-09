@@ -6,10 +6,7 @@ import { useHandlePlanClick } from "#/hooks/use-handle-plan-click";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
-import {
-  getConversationState,
-  setConversationState,
-} from "#/utils/conversation-local-storage";
+import { getConversationState } from "#/utils/conversation-local-storage";
 import {
   displayErrorToast,
   displaySuccessToast,
@@ -647,121 +644,6 @@ describe("useHandlePlanClick", () => {
 
       expect(mockSetConversationMode).toHaveBeenCalledWith("plan");
       expect(mockCreateConversation).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("plan creation and persistence", () => {
-    it("creates plan conversation and persists subConversationTaskId to localStorage", () => {
-      const conversationId = "conv-123";
-      const taskId = "task-789";
-
-      vi.mocked(useActiveConversation).mockReturnValue(
-        asMockReturnValue<ReturnType<typeof useActiveConversation>>({
-          data: makeConversation({ id: conversationId }),
-          isLoading: false,
-          isPending: false,
-          isError: false,
-          error: null,
-          refetch: vi.fn(),
-        }),
-      );
-
-      const { result } = renderPlanHook();
-
-      act(() => {
-        result.current.handlePlanClick();
-      });
-
-      expect(mockSetConversationMode).toHaveBeenCalledWith("plan");
-      expect(mockCreateConversation).toHaveBeenCalledWith(
-        {
-          parentConversationId: conversationId,
-          agentType: "plan",
-          entryPoint: "plan_sub_conversation",
-        },
-        expect.objectContaining({
-          onSuccess: expect.any(Function),
-        }),
-      );
-
-      // Simulate successful conversation creation
-      const onSuccessCallback = mockCreateConversation.mock.calls[0][1]
-        .onSuccess as (data: { task_id?: string }) => void;
-
-      act(() => {
-        onSuccessCallback({ task_id: taskId });
-      });
-
-      expect(mockSetSubConversationTaskId).toHaveBeenCalledWith(taskId);
-      expect(setConversationState).toHaveBeenCalledWith(conversationId, {
-        subConversationTaskId: taskId,
-      });
-      expect(displaySuccessToast).toHaveBeenCalled();
-    });
-
-    it("passes an initial message through as the cloud planner's query", () => {
-      const conversationId = "conv-123";
-
-      vi.mocked(useActiveConversation).mockReturnValue(
-        asMockReturnValue<ReturnType<typeof useActiveConversation>>({
-          data: makeConversation({ id: conversationId }),
-          isLoading: false,
-          isPending: false,
-          isError: false,
-          error: null,
-          refetch: vi.fn(),
-        }),
-      );
-
-      const { result } = renderPlanHook();
-
-      act(() => {
-        result.current.handlePlanClick(
-          undefined,
-          "Build a website about open source.",
-        );
-      });
-
-      expect(mockCreateConversation).toHaveBeenCalledWith(
-        {
-          parentConversationId: conversationId,
-          agentType: "plan",
-          entryPoint: "plan_sub_conversation",
-          query: "Build a website about open source.",
-        },
-        expect.objectContaining({ onSuccess: expect.any(Function) }),
-      );
-    });
-
-    it("does not persist subConversationTaskId when task_id is missing", () => {
-      const conversationId = "conv-123";
-
-      vi.mocked(useActiveConversation).mockReturnValue(
-        asMockReturnValue<ReturnType<typeof useActiveConversation>>({
-          data: makeConversation({ id: conversationId }),
-          isLoading: false,
-          isPending: false,
-          isError: false,
-          error: null,
-          refetch: vi.fn(),
-        }),
-      );
-
-      const { result } = renderPlanHook();
-
-      act(() => {
-        result.current.handlePlanClick();
-      });
-
-      const onSuccessCallback = mockCreateConversation.mock.calls[0][1]
-        .onSuccess as (data: { task_id?: string }) => void;
-
-      act(() => {
-        onSuccessCallback({});
-      });
-
-      expect(mockSetSubConversationTaskId).not.toHaveBeenCalled();
-      expect(setConversationState).not.toHaveBeenCalled();
     });
   });
 });

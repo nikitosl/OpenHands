@@ -6,10 +6,7 @@ import {
   type ReactionEvent,
 } from "@openhands/typescript-client";
 import userEvent from "@testing-library/user-event";
-import {
-  ConversationClient,
-  SettingsClient,
-} from "@openhands/typescript-client/clients";
+import { ConversationClient } from "@openhands/typescript-client/clients";
 import { renderWithProviders } from "test-utils";
 import {
   MessageReactions,
@@ -18,7 +15,6 @@ import {
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import { conversationReactionsService } from "#/api/conversation-reactions-service/conversation-reactions-service.api";
 import { useEventStore } from "#/stores/use-event-store";
-import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import {
   setActiveSelection,
   setRegisteredBackends,
@@ -93,43 +89,6 @@ describe("MessageReactions", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("isolates an enabled Local flag from Cloud and restores it on return", async () => {
-    const list = vi
-      .spyOn(SettingsClient.prototype, "listExperimentalFeatures")
-      .mockResolvedValue(featureState(true));
-    setRegisteredBackends([
-      {
-        id: "local",
-        name: "Local",
-        kind: "local",
-        host: "http://local.test",
-        apiKey: "",
-      },
-      {
-        id: "cloud",
-        name: "Cloud",
-        kind: "local",
-        host: "https://cloud.test",
-        apiKey: "",
-      },
-    ]);
-    setActiveSelection({ backendId: "local", orgId: null });
-    renderWithProviders(
-      <ActiveBackendProvider>
-        <Row author="agent" />
-      </ActiveBackendProvider>,
-    );
-    expect(await screen.findByTestId("add-reaction")).toBeInTheDocument();
-    list.mockClear();
-
-    act(() => setActiveSelection({ backendId: "cloud", orgId: "qa-org" }));
-    expect(screen.queryByTestId("add-reaction")).not.toBeInTheDocument();
-    expect(list).not.toHaveBeenCalled();
-
-    act(() => setActiveSelection({ backendId: "local", orgId: null }));
-    expect(await screen.findByTestId("add-reaction")).toBeInTheDocument();
   });
 
   it("shows the agent's reaction on the user's message", async () => {

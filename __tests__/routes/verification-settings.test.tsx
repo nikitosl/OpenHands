@@ -87,15 +87,14 @@ describe("VerificationSettingsScreen", () => {
     expect(apiKeyInput).toHaveAttribute("type", "password");
     expect(apiKeyInput).not.toBeRequired();
 
-    // The accompanying help link points users at OpenHands Cloud, mirroring
-    // the hint we already show under the LLM provider's API key field.
+    // The accompanying help link points users at the local-setup API key docs.
     const helpLink = screen.getByTestId(
       "help-link-verification.critic_api_key",
     );
     expect(helpLink).toBeInTheDocument();
     expect(
       helpLink.querySelector(
-        'a[href="https://app.all-hands.dev/settings/api-keys"]',
+        'a[href="https://docs.openhands.dev/usage/local-setup#getting-an-api-key"]',
       ),
     ).not.toBeNull();
 

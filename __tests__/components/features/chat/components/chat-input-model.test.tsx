@@ -7,9 +7,20 @@ const useActiveConversationMock = vi.fn();
 const useSettingsMock = vi.fn();
 const useActiveBackendMock = vi.fn();
 const switchAcpModelMutate = vi.fn();
+// The active ACP profile is the home page's launch source (7ecc6de); null
+// unless a test sets one.
+const activeAcpProfileMock = vi.fn();
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
   useActiveConversation: () => useActiveConversationMock(),
+}));
+
+vi.mock("#/hooks/use-active-agent-profile", () => ({
+  useActiveAgentKind: () => (activeAcpProfileMock() ? "acp" : undefined),
+}));
+
+vi.mock("#/hooks/query/use-active-acp-profile-detail", () => ({
+  useActiveAcpProfileDetail: () => activeAcpProfileMock(),
 }));
 
 vi.mock("#/hooks/query/use-settings", () => ({
@@ -79,6 +90,8 @@ describe("ChatInputModel", () => {
     useActiveConversationMock.mockReset();
     useSettingsMock.mockReset();
     useSettingsMock.mockReturnValue({ data: undefined });
+    activeAcpProfileMock.mockReset();
+    activeAcpProfileMock.mockReturnValue(null);
     useActiveBackendMock.mockReset();
     // Default to a local backend (mirrors useActiveBackend's standalone
     // fallback): live ACP model switching is local-only.
@@ -183,14 +196,10 @@ describe("ChatInputModel", () => {
         llm_model: null,
       },
     });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: {
-          agent_kind: "acp",
-          acp_server: "claude-code",
-          acp_model: "opus[1m]",
-        },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      acp_model: "opus[1m]",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -218,16 +227,14 @@ describe("ChatInputModel", () => {
     );
   });
 
-  it("uses the ACP settings model on the home page when ACP is active", () => {
+  it("uses the active ACP profile's model on the home page", () => {
     useActiveConversationMock.mockReturnValue({ data: undefined });
     useSettingsMock.mockReturnValue({
-      data: {
-        llm_model: "openai/gpt-4o",
-        agent_settings: {
-          agent_kind: "acp",
-          acp_model: "gemini-2.5-pro",
-        },
-      },
+      data: { llm_model: "openai/gpt-4o" },
+    });
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_model: "gemini-2.5-pro",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -287,12 +294,13 @@ describe("ChatInputModel", () => {
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
     useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: { agent_kind: "acp", acp_server: "claude-code" },
-        // settings.llm_model is set (user has an OpenHands default
-        // configured), but agent_kind=acp suppresses it.
-        llm_model: "anthropic/claude-sonnet-4-20250514",
-      },
+      // settings.llm_model is set (user has an OpenHands default
+      // configured), but the active ACP profile suppresses it.
+      data: { llm_model: "anthropic/claude-sonnet-4-20250514" },
+    });
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -368,10 +376,11 @@ describe("ChatInputModel", () => {
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
     useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: { agent_kind: "acp", acp_server: "claude-code" },
-        llm_model: "anthropic/claude-sonnet-4-20250514",
-      },
+      data: { llm_model: "anthropic/claude-sonnet-4-20250514" },
+    });
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -393,14 +402,10 @@ describe("ChatInputModel", () => {
       defaultModelId: null,
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: {
-          agent_kind: "acp",
-          acp_server: "claude-code",
-          acp_model: "sonnet",
-        },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      acp_model: "sonnet",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -426,10 +431,9 @@ describe("ChatInputModel", () => {
       defaultModelId: "opus[1m]",
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: { agent_kind: "acp", acp_server: "claude-code" },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -523,14 +527,10 @@ describe("ChatInputModel", () => {
       effortsFor: (model: string | null) => (model === "sonnet" ? [] : EFFORTS),
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: {
-          agent_kind: "acp",
-          acp_server: "claude-code",
-          acp_model: "opus[1m]",
-        },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      acp_model: "opus[1m]",
     });
 
     const { unmount } = renderWithProviders(<ChatInputModel />);
@@ -550,15 +550,11 @@ describe("ChatInputModel", () => {
     unmount();
 
     // A model that offers no effort shows none.
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: {
-          agent_kind: "acp",
-          acp_server: "claude-code",
-          acp_model: "sonnet",
-          acp_effort: "high",
-        },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      acp_model: "sonnet",
+      acp_effort: "high",
     });
     renderWithProviders(<ChatInputModel />);
     expect(screen.getByTestId("chat-input-llm-model")).not.toHaveTextContent(
@@ -596,8 +592,9 @@ describe("ChatInputModel", () => {
       defaultModelId: "auto",
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: { agent_settings: { agent_kind: "acp", acp_server: "gemini-cli" } },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "gemini-cli",
     });
 
     renderWithProviders(<ChatInputModel />);
@@ -651,14 +648,10 @@ describe("ChatInputModel", () => {
       defaultModelId: null,
     });
     useActiveConversationMock.mockReturnValue({ data: undefined });
-    useSettingsMock.mockReturnValue({
-      data: {
-        agent_settings: {
-          agent_kind: "acp",
-          acp_server: "claude-code",
-          acp_model: "sonnet",
-        },
-      },
+    activeAcpProfileMock.mockReturnValue({
+      agent_kind: "acp",
+      acp_server: "claude-code",
+      acp_model: "sonnet",
     });
 
     renderWithProviders(<ChatInputModel />);

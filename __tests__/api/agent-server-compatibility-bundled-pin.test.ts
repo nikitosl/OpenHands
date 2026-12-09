@@ -173,16 +173,6 @@ describe("loadAgentServerInfo", () => {
     });
   });
 
-  it("does not borrow a registered local backend when the active backend is cloud", async () => {
-    setRegisteredBackends([localBackend, cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-
-    const result = await loadAgentServerInfo();
-
-    expect(result).toBeNull();
-    expect(ServerClient).not.toHaveBeenCalled();
-  });
-
   it("throws AgentServerUnavailableError when the registry is empty", async () => {
     // Empty registry — no backends at all (frontend-only with no config).
     setRegisteredBackends([]);

@@ -28,14 +28,6 @@ const localBackend: Backend = {
   kind: "local",
 };
 
-const cloudBackend: Backend = {
-  id: "cloud",
-  name: "Cloud",
-  host: "https://openhands.dev",
-  apiKey: "cloud-key",
-  kind: "local",
-};
-
 beforeEach(() => {
   window.localStorage.clear();
   __resetActiveStoreForTests();
@@ -110,16 +102,6 @@ describe("HooksService.loadWorkspaceHooks", () => {
 
     const [clientOptions] = vi.mocked(HooksClient).mock.calls[0];
     expect(clientOptions.timeout).toBeLessThanOrEqual(10_000);
-  });
-
-  it("returns null immediately for cloud backend without calling HooksClient", async () => {
-    setRegisteredBackends([cloudBackend]);
-    setActiveSelection({ backendId: cloudBackend.id });
-
-    const result = await HooksService.loadWorkspaceHooks("/workspace/cloud");
-
-    expect(mockLoadHooks).not.toHaveBeenCalled();
-    expect(result).toBeNull();
   });
 
   it("returns null for unseeded/empty registry (NO_BACKEND sentinel) without calling HooksClient", async () => {

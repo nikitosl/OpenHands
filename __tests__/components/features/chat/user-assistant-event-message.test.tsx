@@ -436,20 +436,6 @@ describe("UserAssistantEventMessage — branch action", () => {
     });
   });
 
-  it("hides the branch action on the cloud backend", () => {
-    useActiveBackendMock.mockReturnValue({
-      backend: { kind: "local" },
-      orgId: null,
-    });
-
-    renderMessage(makeEvent("user", "evt-user"));
-
-    fireEvent.mouseEnter(screen.getByTestId("user-message"));
-    expect(
-      screen.queryByRole("button", { name: BRANCH_LABEL }),
-    ).not.toBeInTheDocument();
-  });
-
   it("hides the branch action outside of a conversation", () => {
     useOptionalConversationIdMock.mockReturnValue({
       conversationId: undefined,
