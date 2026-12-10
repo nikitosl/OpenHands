@@ -5,10 +5,12 @@ import {
   addBacklogItem,
   attachBacklogConversation,
   loadBacklog,
+  moveBacklogItem,
   removeBacklogItem,
   type BacklogDraft,
   type BacklogItem,
 } from "#/api/backlog-service";
+import { type DropPosition, moveRelative } from "#/utils/move-relative";
 
 /** The agent edits the file while it works; re-read it this often while visible. */
 const BACKLOG_POLL_INTERVAL_MS = 10_000;
@@ -38,7 +40,34 @@ export function useBacklog(
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => removeBacklogItem(workingDir!, id),
+    mutationFn: (id: string | string[]) => removeBacklogItem(workingDir!, id),
+    onSuccess: setItems,
+  });
+
+  // The list follows the drop at once; the write confirms or restores it.
+  const move = useMutation({
+    mutationFn: ({
+      id,
+      targetId,
+      position,
+    }: {
+      id: string;
+      targetId: string;
+      position: DropPosition;
+    }) => moveBacklogItem(workingDir!, id, targetId, position),
+    onMutate: async ({ id, targetId, position }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<BacklogItem[]>(queryKey);
+      if (previous) {
+        setItems(
+          moveRelative(previous, (item) => item.id, id, targetId, position),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) setItems(context.previous);
+    },
     onSuccess: setItems,
   });
 
@@ -47,11 +76,11 @@ export function useBacklog(
       id,
       conversation,
     }: {
-      id: string;
+      id: string | string[];
       conversation: { id: string; title?: string };
     }) => attachBacklogConversation(workingDir!, id, conversation),
     onSuccess: setItems,
   });
 
-  return { query, add, remove, attach };
+  return { query, add, remove, move, attach };
 }
