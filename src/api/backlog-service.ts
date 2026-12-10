@@ -8,6 +8,9 @@ import { isSdkHttpError } from "#/utils/sdk-http-error";
 /** Backlog file, relative to the conversation's working directory. */
 export const BACKLOG_FILE_PATH = ".agent/backlog.json";
 
+/** Files attached to an item live in a folder named after its id. */
+const BACKLOG_ATTACHMENTS_DIR = ".agent/backlog-attachments";
+
 /** Stages in order; the agent moves an item through them. */
 export const BACKLOG_STAGES = [
   "backlog",
@@ -60,6 +63,15 @@ export interface BacklogItem {
 export interface BacklogDraft {
   title: string;
   description?: string;
+  files?: File[];
+}
+
+/** A queued item's new text, the attachments it keeps and the files to add. */
+export interface BacklogEdit {
+  title: string;
+  description: string;
+  artifacts: BacklogArtifact[];
+  files: File[];
 }
 
 export class BacklogFormatError extends Error {
@@ -213,6 +225,7 @@ function trackingRules(scope: string): string[] {
 async function openBacklogFile(workingDir: string) {
   const root = await resolveAbsoluteAgentServerPath(workingDir);
   return {
+    root,
     path: `${root}/${BACKLOG_FILE_PATH}`,
     workspace: new RemoteWorkspace(getAgentServerClientOptions({ workingDir })),
   };
@@ -248,6 +261,26 @@ async function writeRawItems(
   return parseBacklog(JSON.stringify(items));
 }
 
+/** Uploads the files into the item's folder; returns them as artifacts. */
+async function uploadAttachments(
+  workspace: RemoteWorkspace,
+  root: string,
+  id: string,
+  files: File[],
+): Promise<BacklogArtifact[]> {
+  return Promise.all(
+    files.map(async (file) => {
+      const name = file.name.replace(/[/\\]/g, "_");
+      const path = `${BACKLOG_ATTACHMENTS_DIR}/${id}/${name}`;
+      const result = await workspace.uploadFileObject(file, `${root}/${path}`);
+      if (!result.success) {
+        throw new Error(result.error || `Failed to attach ${file.name}.`);
+      }
+      return { label: name, path };
+    }),
+  );
+}
+
 export async function loadBacklog(workingDir: string): Promise<BacklogItem[]> {
   const { workspace, path } = await openBacklogFile(workingDir);
   return (await readRawItems(workspace, path)).map(toItem);
@@ -264,10 +297,11 @@ export async function addBacklogItem(
   const title = draft.title.trim();
   if (!title) throw new Error("Backlog item title is required.");
 
-  const { workspace, path } = await openBacklogFile(workingDir);
+  const { workspace, path, root } = await openBacklogFile(workingDir);
   const now = new Date().toISOString();
+  const id = randomUUID();
   const item: BacklogItem = {
-    id: randomUUID(),
+    id,
     title,
     description: draft.description?.trim() ?? "",
     created_at: now,
@@ -275,12 +309,46 @@ export async function addBacklogItem(
     stage_history: [{ stage: "backlog", at: now, by: "user" }],
     conversations: [],
     links: [],
-    artifacts: [],
+    artifacts: await uploadAttachments(workspace, root, id, draft.files ?? []),
   };
   return writeRawItems(workspace, path, [
     { ...item },
     ...(await readRawItems(workspace, path)),
   ]);
+}
+
+/** Edits an item the agent has not taken yet; agent fields stay as written. */
+export async function updateBacklogItem(
+  workingDir: string,
+  id: string,
+  edit: BacklogEdit,
+): Promise<BacklogItem[]> {
+  const title = edit.title.trim();
+  if (!title) throw new Error("Backlog item title is required.");
+
+  const { workspace, path, root } = await openBacklogFile(workingDir);
+  const items = await readRawItems(workspace, path);
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) throw new Error(`Backlog item ${id} no longer exists.`);
+  if (toItem(item).stage !== "backlog") {
+    throw new Error(`Backlog item ${id} is already in progress.`);
+  }
+
+  const kept = new Set(
+    edit.artifacts.map((artifact) => artifact.path ?? artifact.url),
+  );
+  const added = await uploadAttachments(workspace, root, id, edit.files);
+  const addedPaths = new Set(added.map((artifact) => artifact.path));
+  item.title = title;
+  item.description = edit.description.trim();
+  item.artifacts = [
+    ...entries(item.artifacts, (entry) => {
+      const key = text(entry.path) || text(entry.url);
+      return kept.has(key) && !addedPaths.has(text(entry.path)) ? entry : null;
+    }),
+    ...added,
+  ];
+  return writeRawItems(workspace, path, items);
 }
 
 export async function removeBacklogItem(
