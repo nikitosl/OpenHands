@@ -4,7 +4,6 @@ import {
   useMemo,
   useState,
   type CSSProperties,
-  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -15,7 +14,6 @@ import {
   CircleDot,
   CircleGauge,
   FileText,
-  GripVertical,
   ListTodo,
   Plug,
   RefreshCw,
@@ -23,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useBacklog } from "#/hooks/query/use-backlog";
+import { useDragReorder } from "#/hooks/use-drag-reorder";
 import { useGlobalInstructions } from "#/hooks/query/use-global-instructions";
 import { useMcpGateway } from "#/hooks/query/use-mcp-gateway";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
@@ -32,6 +31,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { useEventStore } from "#/stores/use-event-store";
 import type { ACPPlanEntry } from "#/types/agent-server/core/events/acp-plan-event";
 import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
+import { moveRelative } from "#/utils/move-relative";
 import { getSessionPlan, getTaskStatePaths } from "#/utils/session-plan";
 import type { ProviderLimits } from "#/utils/subscription-limits";
 import {
@@ -101,7 +101,12 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
   const { t } = useTranslation("openhands");
   const blockIds = useMemo(() => blocks.map((block) => block.id), [blocks]);
   const [order, setOrder] = useState(() => readSavedOrder(blockIds));
-  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const { dragSourceProps, dropTargetProps, dropLineClassName } =
+    useDragReorder((blockId, targetId, position) =>
+      setOrder((current) =>
+        moveRelative(current, (id) => id, blockId, targetId, position),
+      ),
+    );
 
   useEffect(() => {
     setOrder((current) => reconcileOrder(current, blockIds));
@@ -140,18 +145,6 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
     [moveBy],
   );
 
-  const handleDrop = useCallback(
-    (event: DragEvent<HTMLElement>, targetId: string) => {
-      event.preventDefault();
-      if (!draggedId || draggedId === targetId) return;
-      setOrder((current) =>
-        moveBlock(current, draggedId, current.indexOf(targetId)),
-      );
-      setDraggedId(null);
-    },
-    [draggedId],
-  );
-
   return (
     <aside
       aria-label={label}
@@ -179,14 +172,14 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
             open={block.defaultOpen}
             data-testid={`context-rail-block-${block.id}`}
             data-block-id={block.id}
-            className="group overflow-hidden rounded-md border border-border-subtle bg-canvas-base"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => handleDrop(event, block.id)}
+            className={cn(
+              "group overflow-hidden rounded-md border border-border-subtle bg-canvas-base",
+              dropLineClassName(block.id),
+            )}
+            {...dropTargetProps(block.id)}
           >
             <summary
-              draggable
-              onDragStart={() => setDraggedId(block.id)}
-              onDragEnd={() => setDraggedId(null)}
+              {...dragSourceProps(block.id)}
               onKeyDown={(event) => handleKeyDown(event, block.id)}
               className={cn(
                 "flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2",
@@ -199,11 +192,6 @@ export function ContextRail({ label, blocks }: ContextRailProps) {
                   {block.icon}
                 </span>
               ) : null}
-              <GripVertical
-                data-testid="context-rail-drag-grip"
-                className="size-3.5 shrink-0 text-muted"
-                aria-hidden
-              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">
                   {block.title}

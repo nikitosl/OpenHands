@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +18,18 @@ import {
   SubscriptionLimitsList,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
+
+/** jsdom has no DragEvent, so the pointer position is set on the event by hand. */
+function dragAt(
+  type: "dragOver" | "drop",
+  element: HTMLElement,
+  clientY: number,
+  dataTransfer: object,
+) {
+  const event = createEvent[type](element, { dataTransfer });
+  Object.defineProperty(event, "clientY", { value: clientY });
+  fireEvent(element, event);
+}
 
 const blocks: ContextRailBlock[] = [
   {
@@ -62,7 +80,37 @@ describe("ContextRail", () => {
     expect(
       within(rail).getAllByTestId(/context-rail-block-/)[0],
     ).toHaveAttribute("data-block-id", "backlog");
-    expect(screen.getAllByTestId("context-rail-drag-grip")).toHaveLength(2);
+    expect(
+      screen.queryByTestId("context-rail-drag-grip"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("drags a block by its header and shows the insertion line", () => {
+    localStorage.clear();
+    render(<ContextRail label="Context" blocks={blocks} />);
+    const rail = screen.getByTestId("conversation-context-rail-blocks");
+    const header = screen.getByText("Plan").closest("summary")!;
+    const target = screen.getByTestId("context-rail-block-backlog");
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 100, width: 300, height: 40 }),
+    );
+    const dataTransfer = {
+      setData: vi.fn(),
+      effectAllowed: "",
+      dropEffect: "",
+    };
+
+    fireEvent.dragStart(header, { dataTransfer });
+    dragAt("dragOver", target, 130, dataTransfer);
+    expect(target).toHaveClass("shadow-insert-after");
+    dragAt("drop", target, 130, dataTransfer);
+
+    expect(
+      within(rail)
+        .getAllByTestId(/context-rail-block-/)
+        .map((block) => block.dataset.blockId),
+    ).toEqual(["backlog", "plan"]);
+    expect(target).not.toHaveClass("shadow-insert-after");
   });
 
   it("keeps the user's order across conversations and appends new blocks", async () => {

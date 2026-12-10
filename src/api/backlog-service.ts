@@ -2,6 +2,7 @@ import { RemoteWorkspace } from "@openhands/typescript-client/workspace/remote-w
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { resolveAbsoluteAgentServerPath } from "#/api/agent-server-home";
 import { randomUUID } from "#/utils/random-uuid";
+import { type DropPosition, moveRelative } from "#/utils/move-relative";
 import { isSdkHttpError } from "#/utils/sdk-http-error";
 
 /** Backlog file, relative to the conversation's working directory. */
@@ -161,22 +162,52 @@ export function parseBacklog(fileText: string): BacklogItem[] {
 
 /**
  * Message sent to the agent: the task itself, then how to keep its backlog
- * item up to date. Only the agent changes stages.
+ * item up to date. Several items go out as one numbered list, in the given
+ * order. Only the agent changes stages.
  */
-export function formatBacklogPrompt(item: BacklogItem): string {
-  const task = item.description.trim()
-    ? `${item.title}\n\n${item.description}`
-    : item.title;
+export function formatBacklogPrompt(
+  itemOrItems: BacklogItem | BacklogItem[],
+): string {
+  const items = Array.isArray(itemOrItems) ? itemOrItems : [itemOrItems];
+  if (items.length === 1) {
+    const [item] = items;
+    const task = item.description.trim()
+      ? `${item.title}\n\n${item.description}`
+      : item.title;
+    return [
+      task,
+      "",
+      "---",
+      `This is backlog item "${item.id}" in ${BACKLOG_FILE_PATH} (in the working directory). Keep that item up to date while you work:`,
+      ...trackingRules("Edit only this item"),
+    ].join("\n");
+  }
+  const tasks = items.map((item, index) => {
+    const title = `${index + 1}. ${item.title}`;
+    if (!item.description.trim()) return title;
+    const body = item.description
+      .split("\n")
+      .map((line) => (line ? `   ${line}` : line))
+      .join("\n");
+    return `${title}\n\n${body}`;
+  });
+  const ids = items.map((item) => `"${item.id}"`).join(", ");
   return [
-    task,
+    tasks.join("\n\n"),
     "",
     "---",
-    `This is backlog item "${item.id}" in ${BACKLOG_FILE_PATH} (in the working directory). Keep that item up to date while you work:`,
+    `These are backlog items ${ids} in ${BACKLOG_FILE_PATH} (in the working directory). Keep each of them up to date while you work:`,
+    ...trackingRules("Edit only these items"),
+  ].join("\n");
+}
+
+function trackingRules(scope: string): string[] {
+  return [
     `- Set "stage" as the work moves: "developing" (now) → "mr" → "deploying" → "testing" → "done", and append {"stage", "at": ISO time, "by": "agent"} to "stage_history".`,
     `- Add links to "links" as {"kind": "MR" | "Pipeline" | "Deploy" | ..., "label", "url"}.`,
     `- Add results to "artifacts" as {"label", "path"} for files in the working directory or {"label", "url"}.`,
-    "Edit only this item and keep the file a valid JSON array.",
-  ].join("\n");
+    `${scope} and keep the file a valid JSON array.`,
+  ];
 }
 
 async function openBacklogFile(workingDir: string) {
@@ -254,43 +285,74 @@ export async function addBacklogItem(
 
 export async function removeBacklogItem(
   workingDir: string,
-  id: string,
+  idOrIds: string | string[],
 ): Promise<BacklogItem[]> {
+  const ids = new Set(Array.isArray(idOrIds) ? idOrIds : [idOrIds]);
   const { workspace, path } = await openBacklogFile(workingDir);
   const items = (await readRawItems(workspace, path)).filter(
-    (item) => item.id !== id,
+    (item) => !ids.has(item.id),
   );
   return writeRawItems(workspace, path, items);
 }
 
-/** Records that the item was sent to a conversation; the stage is the agent's. */
-export async function attachBacklogConversation(
+/** Moves an item next to another one; the file order is the backlog order. */
+export async function moveBacklogItem(
   workingDir: string,
   id: string,
-  conversation: { id: string; title?: string },
+  targetId: string,
+  position: DropPosition,
 ): Promise<BacklogItem[]> {
   const { workspace, path } = await openBacklogFile(workingDir);
   const items = await readRawItems(workspace, path);
-  const item = items.find((candidate) => candidate.id === id);
-  if (!item) throw new Error(`Backlog item ${id} no longer exists.`);
-
-  const conversations = Array.isArray(item.conversations)
-    ? item.conversations
-    : [];
-  if (
-    conversations.some(
-      (entry) => isRecord(entry) && entry.id === conversation.id,
-    )
-  ) {
-    return items.map(toItem);
+  for (const required of [id, targetId]) {
+    if (!items.some((item) => item.id === required)) {
+      throw new Error(`Backlog item ${required} no longer exists.`);
+    }
   }
-  item.conversations = [
-    ...conversations,
-    {
-      id: conversation.id,
-      title: conversation.title ?? "",
-      started_at: new Date().toISOString(),
-    },
-  ];
+  return writeRawItems(
+    workspace,
+    path,
+    moveRelative(items, (item) => item.id, id, targetId, position),
+  );
+}
+
+/** Records that the items were sent to a conversation; the stage is the agent's. */
+export async function attachBacklogConversation(
+  workingDir: string,
+  idOrIds: string | string[],
+  conversation: { id: string; title?: string },
+): Promise<BacklogItem[]> {
+  const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+  const { workspace, path } = await openBacklogFile(workingDir);
+  const items = await readRawItems(workspace, path);
+  const targets = ids.map((id) => {
+    const item = items.find((candidate) => candidate.id === id);
+    if (!item) throw new Error(`Backlog item ${id} no longer exists.`);
+    return item;
+  });
+
+  let changed = false;
+  for (const item of targets) {
+    const conversations = Array.isArray(item.conversations)
+      ? item.conversations
+      : [];
+    if (
+      conversations.some(
+        (entry) => isRecord(entry) && entry.id === conversation.id,
+      )
+    ) {
+      continue;
+    }
+    item.conversations = [
+      ...conversations,
+      {
+        id: conversation.id,
+        title: conversation.title ?? "",
+        started_at: new Date().toISOString(),
+      },
+    ];
+    changed = true;
+  }
+  if (!changed) return items.map(toItem);
   return writeRawItems(workspace, path, items);
 }

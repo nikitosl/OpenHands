@@ -1,4 +1,11 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
@@ -10,6 +17,7 @@ const {
   loadBacklog,
   addBacklogItem,
   removeBacklogItem,
+  moveBacklogItem,
   attachBacklogConversation,
   send,
   createConversation,
@@ -21,6 +29,7 @@ const {
   loadBacklog: vi.fn(),
   addBacklogItem: vi.fn(),
   removeBacklogItem: vi.fn(),
+  moveBacklogItem: vi.fn(),
   attachBacklogConversation: vi.fn(),
   send: vi.fn(),
   createConversation: vi.fn(),
@@ -35,6 +44,7 @@ vi.mock("#/api/backlog-service", async (importOriginal) => ({
   loadBacklog,
   addBacklogItem,
   removeBacklogItem,
+  moveBacklogItem,
   attachBacklogConversation,
 }));
 
@@ -66,6 +76,18 @@ vi.mock("#/utils/custom-toast-handlers", () => ({
   displaySuccessToastWithLink: toasts.successWithLink,
   displayApiErrorToast: toasts.error,
 }));
+
+/** jsdom has no DragEvent, so the pointer position is set on the event by hand. */
+function dragAt(
+  type: "dragOver" | "drop",
+  element: HTMLElement,
+  clientY: number,
+  dataTransfer: object,
+) {
+  const event = createEvent[type](element, { dataTransfer });
+  Object.defineProperty(event, "clientY", { value: clientY });
+  fireEvent(element, event);
+}
 
 const NOT_STARTED = {
   stage: "backlog",
@@ -137,6 +159,7 @@ describe("ConversationBacklogToggle", () => {
     archivedState.value = false;
     loadBacklog.mockResolvedValue([ITEM, OTHER]);
     removeBacklogItem.mockResolvedValue([OTHER]);
+    moveBacklogItem.mockResolvedValue([OTHER, ITEM]);
     attachBacklogConversation.mockResolvedValue([ITEM, OTHER]);
     send.mockResolvedValue({ queued: false });
     createConversation.mockResolvedValue({ conversation_id: "conv-2" });
@@ -426,28 +449,49 @@ describe("ConversationBacklogToggle", () => {
     expect(addBacklogItem).not.toHaveBeenCalled();
   });
 
-  it("deletes an item only after confirmation", async () => {
+  it("deletes the selected items only after confirmation", async () => {
+    removeBacklogItem.mockResolvedValue([]);
     const user = await openPanel();
     await screen.findByText("Fix login");
 
-    await user.click(screen.getByTestId("backlog-delete-a1"));
+    await user.click(screen.getByTestId("backlog-select-a1"));
+    await user.click(screen.getByTestId("backlog-select-b2"));
+    await user.click(screen.getByTestId("backlog-selection-delete"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "CONVERSATION$BACKLOG_DELETE_MANY_CONFIRM",
+    );
     await user.click(screen.getByText("BUTTON$CANCEL"));
     expect(removeBacklogItem).not.toHaveBeenCalled();
 
-    await user.click(screen.getByTestId("backlog-delete-a1"));
-    await user.click(screen.getByTestId("backlog-delete-confirm-a1"));
+    await user.click(screen.getByTestId("backlog-selection-delete"));
+    await user.click(screen.getByTestId("backlog-selection-delete-confirm"));
 
-    expect(removeBacklogItem).toHaveBeenCalledWith("/repo", "a1");
+    expect(removeBacklogItem).toHaveBeenCalledWith("/repo", ["a1", "b2"]);
     await waitFor(() =>
       expect(screen.queryByText("Fix login")).not.toBeInTheDocument(),
     );
+  });
+
+  it("has no action buttons under the cards; actions wait for a selection", async () => {
+    await openPanel();
+    await screen.findByText("Fix login");
+
+    expect(
+      within(screen.getByTestId("backlog-card-a1")).getAllByRole("button"),
+    ).toHaveLength(1);
+    const bar = screen.getByTestId("backlog-selection-bar");
+    expect(bar).toHaveTextContent("CONVERSATION$BACKLOG_SELECT_HINT");
+    expect(
+      within(bar).queryByTestId("backlog-selection-send-new"),
+    ).not.toBeInTheDocument();
   });
 
   it("sends an item with tracking instructions to this conversation and keeps it", async () => {
     const user = await openPanel();
     await screen.findByText("Fix login");
 
-    await user.click(screen.getByTestId("backlog-send-here-a1"));
+    await user.click(screen.getByTestId("backlog-select-a1"));
+    await user.click(screen.getByTestId("backlog-selection-send-here"));
 
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -476,26 +520,12 @@ describe("ConversationBacklogToggle", () => {
     const user = await openPanel();
     await screen.findByText("Fix login");
 
-    await user.click(screen.getByTestId("backlog-send-here-a1"));
+    await user.click(screen.getByTestId("backlog-select-a1"));
+    await user.click(screen.getByTestId("backlog-selection-send-here"));
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
     expect(attachBacklogConversation).not.toHaveBeenCalled();
-  });
-
-  it("inserts an item into the composer without removing it", async () => {
-    const user = await openPanel();
-    await screen.findByText("Fix login");
-
-    await user.click(screen.getByTestId("backlog-send-options-a1"));
-    await user.click(screen.getByTestId("backlog-insert-a1"));
-
-    expect(useConversationStore.getState().messageToSend?.text).toMatch(
-      /^Fix login\n\nUsers see 500\n[\s\S]*"a1"/,
-    );
-    expect(attachBacklogConversation).not.toHaveBeenCalled();
-    expect(
-      screen.queryByTestId("conversation-backlog-panel"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("backlog-select-a1")).toBeChecked();
   });
 
   it("starts a new conversation in the same workspace and keeps the item", async () => {
@@ -503,7 +533,8 @@ describe("ConversationBacklogToggle", () => {
     const user = await openPanel(navigate);
     await screen.findByText("Fix login");
 
-    await user.click(screen.getByTestId("backlog-send-new-a1"));
+    await user.click(screen.getByTestId("backlog-select-a1"));
+    await user.click(screen.getByTestId("backlog-selection-send-new"));
 
     expect(createConversation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -531,12 +562,139 @@ describe("ConversationBacklogToggle", () => {
   it("only allows new conversations from an archived conversation", async () => {
     archivedState.value = true;
 
+    const user = await openPanel();
+    await screen.findByText("Fix login");
+    await user.click(screen.getByTestId("backlog-select-a1"));
+
+    expect(screen.getByTestId("backlog-selection-send-here")).toBeDisabled();
+    expect(screen.getByTestId("backlog-selection-send-new")).toBeEnabled();
+  });
+
+  it("moves a backlog card by dragging the card itself, showing where it lands", async () => {
     await openPanel();
     await screen.findByText("Fix login");
+    const dragged = screen.getByTestId("backlog-card-b2");
+    const target = screen.getByTestId("backlog-card-a1");
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 100, width: 300, height: 40 }),
+    );
+    const dataTransfer = {
+      setData: vi.fn(),
+      effectAllowed: "",
+      dropEffect: "",
+    };
 
-    expect(screen.getByTestId("backlog-send-here-a1")).toBeDisabled();
-    expect(screen.getByTestId("backlog-send-options-a1")).toBeDisabled();
-    expect(screen.getByTestId("backlog-send-new-a1")).toBeEnabled();
+    expect(dragged).toHaveAttribute("draggable", "true");
+    fireEvent.dragStart(dragged, { dataTransfer });
+    dragAt("dragOver", target, 105, dataTransfer);
+    expect(target).toHaveClass("shadow-insert-before");
+
+    dragAt("drop", target, 105, dataTransfer);
+
+    await waitFor(() =>
+      expect(moveBacklogItem).toHaveBeenCalledWith(
+        "/repo",
+        "b2",
+        "a1",
+        "before",
+      ),
+    );
+    expect(target).not.toHaveClass("shadow-insert-before");
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("backlog-group-backlog"))
+          .getAllByTestId(/^backlog-card-/)
+          .map((card) => card.dataset.itemId),
+      ).toEqual(["b2", "a1"]),
+    );
+  });
+
+  it("moves a backlog card with Alt+Arrow keys", async () => {
+    const user = await openPanel();
+    await screen.findByText("Fix login");
+
+    screen.getByTestId("backlog-item-b2").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await waitFor(() =>
+      expect(moveBacklogItem).toHaveBeenCalledWith(
+        "/repo",
+        "b2",
+        "a1",
+        "before",
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^backlog-card-/)[0]).toHaveAttribute(
+        "data-item-id",
+        "b2",
+      ),
+    );
+
+    // b2 is now first: it has nowhere further up to go.
+    screen.getByTestId("backlog-item-b2").focus();
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(moveBacklogItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts one new session for the selected tasks in list order", async () => {
+    const user = await openPanel();
+    await screen.findByText("Fix login");
+    await user.click(screen.getByTestId("backlog-select-b2"));
+    await user.click(screen.getByTestId("backlog-select-a1"));
+    const bar = screen.getByTestId("backlog-selection-bar");
+    expect(bar).toHaveTextContent("CONVERSATION$BACKLOG_SELECTED_COUNT");
+
+    await user.click(within(bar).getByTestId("backlog-selection-send-new"));
+
+    expect(createConversation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.stringMatching(
+          /^1\. Fix login\n\n {3}Users see 500\n\n2\. Write docs\n/,
+        ),
+        workingDir: "/repo",
+      }),
+    );
+    await waitFor(() =>
+      expect(attachBacklogConversation).toHaveBeenCalledWith(
+        "/repo",
+        ["a1", "b2"],
+        { id: "conv-2" },
+      ),
+    );
+    expect(
+      screen.queryByTestId("backlog-selection-send-new"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sends the selected tasks to this session, selects all and clears", async () => {
+    const user = await openPanel();
+    await screen.findByText("Fix login");
+
+    await user.click(screen.getByTestId("backlog-select-all"));
+    expect(screen.getByTestId("backlog-select-a1")).toBeChecked();
+    expect(screen.getByTestId("backlog-select-b2")).toBeChecked();
+    await user.click(screen.getByTestId("backlog-selection-clear"));
+    expect(
+      screen.queryByTestId("backlog-selection-send-new"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("backlog-select-all"));
+    await user.click(screen.getByTestId("backlog-selection-send-here"));
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        args: expect.objectContaining({
+          content: expect.stringMatching(/^1\. Fix login[\s\S]*"a1", "b2"/),
+        }),
+      }),
+    );
+    await waitFor(() =>
+      expect(attachBacklogConversation).toHaveBeenCalledWith(
+        "/repo",
+        ["a1", "b2"],
+        { id: "conv-1", title: "Current chat" },
+      ),
+    );
   });
 
   it("closes on Escape", async () => {

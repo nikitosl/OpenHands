@@ -5,8 +5,6 @@ import {
   GitPullRequest,
   MessageSquare,
   Paperclip,
-  Play,
-  Plus,
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +17,7 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { useNavigation } from "#/context/navigation-context";
 import type { useBacklog } from "#/hooks/query/use-backlog";
 import { useBacklogSend } from "#/hooks/use-backlog-send";
+import { useDragReorder } from "#/hooks/use-drag-reorder";
 import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation";
 import { I18nKey } from "#/i18n/declaration";
 import { formControlMultilineFieldClassName } from "#/utils/form-control-classes";
@@ -29,6 +28,11 @@ export const BACKLOG_SMALL_BUTTON_CLASSNAME = cn(
   "inline-flex h-7 items-center gap-1 rounded-md border border-control px-2 text-xs text-contrast",
   "hover:bg-contrast/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
 );
+
+/** Compact brand buttons of the selection bar. */
+const SELECTION_BUTTON_CLASSNAME = "h-7 min-h-7 px-2.5 text-xs";
+const SELECTION_TEXT_BUTTON_CLASSNAME =
+  "text-muted underline-offset-2 hover:text-contrast hover:underline";
 
 const META_LINK_CLASSNAME =
   "inline-flex min-w-0 items-center gap-1 truncate text-muted underline-offset-2 hover:text-contrast hover:underline";
@@ -88,18 +92,58 @@ export function ConversationBacklogPanel({
   variant = "popover",
 }: ConversationBacklogPanelProps) {
   const { t } = useTranslation("openhands");
-  const { query, add, remove } = backlog;
+  const { query, add, remove, move } = backlog;
   const isArchived = useIsArchivedConversation();
   const { navigate } = useNavigation();
-  const { busyId, sendHere, sendNew, insertIntoInput } = useBacklogSend(
-    workingDir,
-    backlog,
-  );
+  const { busyId, sendHere, sendNew } = useBacklogSend(workingDir, backlog);
 
   const [titleError, setTitleError] = useState(false);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [optionsId, setOptionsId] = useState<string | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDoneOpen, setIsDoneOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const { draggedId, dragSourceProps, dropTargetProps, dropLineClassName } =
+    useDragReorder((id, targetId, position) =>
+      move.mutate({ id, targetId, position }),
+    );
+
+  // Only "Backlog" cards can be reordered and selected, in file order.
+  const queued = query.data?.filter((item) => item.stage === "backlog") ?? [];
+  const selected = queued.filter((item) => selectedIds.has(item.id));
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setIsConfirmingDelete(false);
+  };
+
+  const sendSelected = async (sendTo: typeof sendHere) => {
+    if (await sendTo(selected)) clearSelection();
+  };
+
+  const deleteSelected = () => {
+    remove.mutate(selected.map((item) => item.id));
+    clearSelection();
+  };
+
+  // Alt+Arrow moves a card past its neighbour, as dragging would.
+  const handleCardKeyDown = (event: React.KeyboardEvent, id: string) => {
+    if (!event.altKey) return;
+    const index = queued.findIndex((item) => item.id === id);
+    if (event.key === "ArrowUp" && index > 0) {
+      event.preventDefault();
+      move.mutate({ id, targetId: queued[index - 1].id, position: "before" });
+    } else if (event.key === "ArrowDown" && index < queued.length - 1) {
+      event.preventDefault();
+      move.mutate({ id, targetId: queued[index + 1].id, position: "after" });
+    }
+  };
 
   // One field: the first line is the title, the rest is the description.
   const addDraft = () => {
@@ -119,85 +163,111 @@ export function ConversationBacklogPanel({
     addDraft();
   };
 
-  const renderSendActions = (item: BacklogItem) => {
-    const isBusy = busyId === item.id;
+  // Actions apply to the selected "Backlog" cards; the cards themselves only
+  // open details, so a stray click never starts or deletes anything.
+  const renderSelectionBar = () => {
+    const isBusy = busyId !== null;
     return (
-      <div className="relative mt-2 flex items-center gap-1">
-        <button
-          type="button"
-          className={cn(BACKLOG_SMALL_BUTTON_CLASSNAME, "rounded-r-none")}
-          disabled={isArchived || isBusy}
-          onClick={() => sendHere(item)}
-          data-testid={`backlog-send-here-${item.id}`}
+      <div className="border-b border-border-subtle">
+        <div
+          className="flex min-h-11 flex-wrap items-center gap-1.5 whitespace-nowrap px-4 py-2 text-xs"
+          data-testid="backlog-selection-bar"
         >
-          <Play className="size-3" aria-hidden />
-          {t(I18nKey.CONVERSATION$BACKLOG_SEND_HERE)}
-        </button>
-        <button
-          type="button"
-          className={cn(
-            BACKLOG_SMALL_BUTTON_CLASSNAME,
-            "-ml-1 rounded-l-none border-l-0 px-1",
+          {selected.length ? (
+            <>
+              <span className="font-medium text-contrast">
+                {t(I18nKey.CONVERSATION$BACKLOG_SELECTED_COUNT, {
+                  count: selected.length,
+                })}
+              </span>
+              <button
+                type="button"
+                className={cn(SELECTION_TEXT_BUTTON_CLASSNAME, "mr-auto")}
+                onClick={clearSelection}
+                data-testid="backlog-selection-clear"
+              >
+                {t(I18nKey.CONVERSATION$BACKLOG_CLEAR_SELECTION)}
+              </button>
+              <BrandButton
+                type="button"
+                variant="secondary"
+                className={SELECTION_BUTTON_CLASSNAME}
+                isDisabled={isArchived || isBusy}
+                onClick={() => sendSelected(sendHere)}
+                testId="backlog-selection-send-here"
+              >
+                {t(I18nKey.CONVERSATION$BACKLOG_SEND_HERE)}
+              </BrandButton>
+              <BrandButton
+                type="button"
+                variant="primary"
+                className={SELECTION_BUTTON_CLASSNAME}
+                isDisabled={isBusy}
+                onClick={() => sendSelected(sendNew)}
+                testId="backlog-selection-send-new"
+              >
+                {t(I18nKey.CONVERSATION$BACKLOG_SEND_NEW)}
+              </BrandButton>
+              <BrandButton
+                type="button"
+                variant="secondary"
+                className={cn(
+                  SELECTION_BUTTON_CLASSNAME,
+                  "text-feedback-error",
+                )}
+                onClick={() => setIsConfirmingDelete(true)}
+                testId="backlog-selection-delete"
+              >
+                {t(I18nKey.BUTTON$DELETE)}
+              </BrandButton>
+            </>
+          ) : (
+            <>
+              <span className="mr-auto text-muted">
+                {t(I18nKey.CONVERSATION$BACKLOG_SELECT_HINT)}
+              </span>
+              <button
+                type="button"
+                className={SELECTION_TEXT_BUTTON_CLASSNAME}
+                onClick={() =>
+                  setSelectedIds(new Set(queued.map((item) => item.id)))
+                }
+                data-testid="backlog-select-all"
+              >
+                {t(I18nKey.CONVERSATION$BACKLOG_SELECT_ALL)}
+              </button>
+            </>
           )}
-          disabled={isArchived || isBusy}
-          aria-label={t(I18nKey.CONVERSATION$BACKLOG_SEND_OPTIONS)}
-          aria-haspopup="menu"
-          aria-expanded={optionsId === item.id}
-          onClick={() =>
-            setOptionsId((id) => (id === item.id ? null : item.id))
-          }
-          data-testid={`backlog-send-options-${item.id}`}
-        >
-          <ChevronDown className="size-3" aria-hidden />
-        </button>
-        {optionsId === item.id ? (
+        </div>
+        {isConfirmingDelete && selected.length ? (
           <div
-            role="menu"
-            className="absolute left-0 top-full z-10 mt-1 flex w-56 flex-col rounded-md border border-border-subtle bg-tertiary p-1 shadow-lg"
+            role="alertdialog"
+            className="flex items-center gap-1.5 bg-feedback-error/10 px-4 py-2 text-xs"
           >
-            <button
+            <span className="flex-1 text-contrast">
+              {t(I18nKey.CONVERSATION$BACKLOG_DELETE_MANY_CONFIRM, {
+                count: selected.length,
+              })}
+            </span>
+            <BrandButton
               type="button"
-              role="menuitem"
-              className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
-              onClick={() => {
-                setOptionsId(null);
-                sendHere(item);
-              }}
+              variant="secondary"
+              className={SELECTION_BUTTON_CLASSNAME}
+              onClick={() => setIsConfirmingDelete(false)}
             >
-              {t(I18nKey.CONVERSATION$BACKLOG_SEND_AND_RUN)}
-            </button>
-            <button
+              {t(I18nKey.BUTTON$CANCEL)}
+            </BrandButton>
+            <BrandButton
               type="button"
-              role="menuitem"
-              className="rounded px-2 py-1.5 text-left text-xs hover:bg-contrast/10"
-              onClick={() => {
-                insertIntoInput(item);
-                onClose?.();
-              }}
-              data-testid={`backlog-insert-${item.id}`}
+              variant="danger"
+              className={SELECTION_BUTTON_CLASSNAME}
+              onClick={deleteSelected}
+              testId="backlog-selection-delete-confirm"
             >
-              {t(I18nKey.CONVERSATION$BACKLOG_INSERT_INTO_INPUT)}
-            </button>
+              {t(I18nKey.BUTTON$DELETE)}
+            </BrandButton>
           </div>
         ) : null}
-        <button
-          type="button"
-          className={BACKLOG_SMALL_BUTTON_CLASSNAME}
-          disabled={isBusy}
-          onClick={() => sendNew(item)}
-          data-testid={`backlog-send-new-${item.id}`}
-        >
-          <Plus className="size-3" aria-hidden />
-          {t(I18nKey.CONVERSATION$BACKLOG_SEND_NEW)}
-        </button>
-        <button
-          type="button"
-          className="ml-auto h-7 rounded-md px-2 text-xs text-feedback-error hover:bg-feedback-error/10"
-          onClick={() => setConfirmId(item.id)}
-          data-testid={`backlog-delete-${item.id}`}
-        >
-          {t(I18nKey.BUTTON$DELETE)}
-        </button>
       </div>
     );
   };
@@ -239,8 +309,9 @@ export function ConversationBacklogPanel({
     );
   };
 
-  const renderItem = (item: BacklogItem) => (
-    <li key={item.id} className="rounded-md p-2.5 hover:bg-contrast/5">
+  const renderItem = (item: BacklogItem) => {
+    const isQueued = item.stage === "backlog";
+    const title = (
       <button
         type="button"
         className="flex w-full items-start gap-2 text-left"
@@ -257,38 +328,49 @@ export function ConversationBacklogPanel({
           {item.title}
         </span>
       </button>
-      {renderMeta(item)}
-      {item.stage === "backlog" ? renderSendActions(item) : null}
-      {confirmId === item.id ? (
-        <div
-          role="alertdialog"
-          className="mt-2 flex items-center gap-2 rounded-md bg-feedback-error/10 px-2 py-1.5 text-xs"
-        >
-          <span className="flex-1">
-            {t(I18nKey.CONVERSATION$BACKLOG_DELETE_CONFIRM)}
-          </span>
-          <button
-            type="button"
-            className={BACKLOG_SMALL_BUTTON_CLASSNAME}
-            onClick={() => setConfirmId(null)}
-          >
-            {t(I18nKey.BUTTON$CANCEL)}
-          </button>
-          <button
-            type="button"
-            className="h-7 rounded-md bg-feedback-error px-2 text-xs text-contrast-foreground"
-            onClick={() => {
-              setConfirmId(null);
-              remove.mutate(item.id);
-            }}
-            data-testid={`backlog-delete-confirm-${item.id}`}
-          >
-            {t(I18nKey.BUTTON$DELETE)}
-          </button>
-        </div>
-      ) : null}
-    </li>
-  );
+    );
+    return (
+      <li
+        key={item.id}
+        className={cn(
+          "rounded-md p-2.5 hover:bg-contrast/5",
+          isQueued && "cursor-grab",
+          selectedIds.has(item.id) && "bg-contrast/5",
+          draggedId === item.id && "opacity-50",
+          dropLineClassName(item.id),
+        )}
+        data-testid={`backlog-card-${item.id}`}
+        data-item-id={item.id}
+        {...(isQueued
+          ? {
+              ...dragSourceProps(item.id),
+              ...dropTargetProps(item.id),
+              onKeyDown: (event: React.KeyboardEvent) =>
+                handleCardKeyDown(event, item.id),
+            }
+          : {})}
+      >
+        {isQueued ? (
+          <div className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-3.5 shrink-0 cursor-pointer"
+              checked={selectedIds.has(item.id)}
+              onChange={() => toggleSelected(item.id)}
+              aria-label={t(I18nKey.CONVERSATION$BACKLOG_SELECT_ITEM, {
+                title: item.title,
+              })}
+              data-testid={`backlog-select-${item.id}`}
+            />
+            <div className="min-w-0 flex-1">{title}</div>
+          </div>
+        ) : (
+          title
+        )}
+        {renderMeta(item)}
+      </li>
+    );
+  };
 
   const renderItems = () => {
     if (query.isPending) {
@@ -330,7 +412,6 @@ export function ConversationBacklogPanel({
     const inProgress = query.data
       .filter((item) => item.stage !== "backlog" && item.stage !== "done")
       .sort((a, b) => stageOrder(b.stage) - stageOrder(a.stage));
-    const queued = query.data.filter((item) => item.stage === "backlog");
     const done = query.data.filter((item) => item.stage === "done");
     return (
       <div className="p-1">
@@ -445,6 +526,7 @@ export function ConversationBacklogPanel({
           </BrandButton>
         </div>
       </form>
+      {queued.length ? renderSelectionBar() : null}
       <div className="min-h-0 overflow-y-auto">{renderItems()}</div>
     </div>
   );

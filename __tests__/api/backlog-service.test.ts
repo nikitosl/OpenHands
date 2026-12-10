@@ -11,6 +11,7 @@ import {
   attachBacklogConversation,
   formatBacklogPrompt,
   loadBacklog,
+  moveBacklogItem,
   parseBacklog,
   removeBacklogItem,
 } from "#/api/backlog-service";
@@ -151,6 +152,35 @@ describe("formatBacklogPrompt", () => {
   });
 });
 
+describe("formatBacklogPrompt for several items", () => {
+  const first = { ...ITEM, ...EMPTY_TRACKING };
+  const second = {
+    ...ITEM,
+    ...EMPTY_TRACKING,
+    id: "b2",
+    title: "Add logout",
+    description: "",
+  };
+
+  it("lists the tasks in the given order", () => {
+    expect(formatBacklogPrompt([first, second])).toMatch(
+      /^1\. Fix login\n\n {3}Users see 500\n\n2\. Add logout\n\n---\n/,
+    );
+  });
+
+  it("tells the agent to track every listed item", () => {
+    const prompt = formatBacklogPrompt([first, second]);
+
+    expect(prompt).toContain('"a1", "b2"');
+    expect(prompt).toContain(".agent/backlog.json");
+    expect(prompt).toMatch(/Edit only these items/);
+  });
+
+  it("keeps the single-item message for one item", () => {
+    expect(formatBacklogPrompt([first])).toBe(formatBacklogPrompt(first));
+  });
+});
+
 describe("backlog file access", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -263,6 +293,66 @@ describe("backlog file access", () => {
       `${JSON.stringify([other], null, 2)}\n`,
       "/repo/.agent/backlog.json",
     );
+  });
+
+  it("removes several items in one write", async () => {
+    const b = { ...ITEM, id: "b2" };
+    const c = { ...TRACKED, id: "c3" };
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM, b, c]));
+
+    await removeBacklogItem("/repo", ["a1", "c3"]);
+
+    expect(uploadTextMock).toHaveBeenCalledTimes(1);
+    expect(uploadTextMock).toHaveBeenCalledWith(
+      `${JSON.stringify([b], null, 2)}\n`,
+      "/repo/.agent/backlog.json",
+    );
+  });
+
+  it("moves an item before or after another and keeps everything else as written", async () => {
+    const b = { ...ITEM, id: "b2", agent_notes: "kept" };
+    const c = { ...TRACKED, id: "c3" };
+    const d = { ...ITEM, id: "d4" };
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM, b, c, d]));
+
+    await moveBacklogItem("/repo", "d4", "b2", "before");
+    expect(
+      JSON.parse(uploadTextMock.mock.calls[0][0]).map(
+        (item: { id: string }) => item.id,
+      ),
+    ).toEqual(["a1", "d4", "b2", "c3"]);
+    expect(JSON.parse(uploadTextMock.mock.calls[0][0])[2]).toEqual(b);
+
+    await moveBacklogItem("/repo", "a1", "c3", "after");
+    expect(
+      JSON.parse(uploadTextMock.mock.calls[1][0]).map(
+        (item: { id: string }) => item.id,
+      ),
+    ).toEqual(["b2", "c3", "a1", "d4"]);
+  });
+
+  it("does not write when a moved item is gone", async () => {
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM]));
+
+    await expect(
+      moveBacklogItem("/repo", "a1", "gone", "before"),
+    ).rejects.toThrow();
+    expect(uploadTextMock).not.toHaveBeenCalled();
+  });
+
+  it("attaches one conversation to several items in one write", async () => {
+    const b = { ...ITEM, id: "b2" };
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([ITEM, b]));
+
+    await attachBacklogConversation("/repo", ["a1", "b2"], { id: "conv-9" });
+
+    expect(uploadTextMock).toHaveBeenCalledTimes(1);
+    const written = JSON.parse(uploadTextMock.mock.calls[0][0]);
+    for (const item of written) {
+      expect(item.conversations).toEqual([
+        { id: "conv-9", title: "", started_at: expect.any(String) },
+      ]);
+    }
   });
 
   it("attaches a conversation without touching the stage or agent fields", async () => {

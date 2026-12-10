@@ -38,6 +38,8 @@ const mergeTailwindClasses = extendTailwindMerge({
         "shadow-badge-inset",
         "shadow-reorder-before",
         "shadow-reorder-after",
+        "shadow-insert-before",
+        "shadow-insert-after",
       ],
     },
   },

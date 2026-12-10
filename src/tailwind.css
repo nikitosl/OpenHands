@@ -143,6 +143,9 @@
     color-mix(in srgb, var(--oh-contrast) 18%, transparent);
   --shadow-reorder-before: inset 0 2px 0 0 var(--oh-focus);
   --shadow-reorder-after: inset 0 -2px 0 0 var(--oh-focus);
+  /* Drop line of drag-to-reorder lists: the theme's strongest ink. */
+  --shadow-insert-before: inset 0 2px 0 0 var(--oh-contrast);
+  --shadow-insert-after: inset 0 -2px 0 0 var(--oh-contrast);
 
   /* Focus / interactive state aliases */
   --color-focus: var(--oh-focus);

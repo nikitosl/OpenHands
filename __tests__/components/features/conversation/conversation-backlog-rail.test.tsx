@@ -145,9 +145,7 @@ describe("ConversationBacklogRail", () => {
     expect(
       within(panel).getByTestId("backlog-group-backlog"),
     ).toBeInTheDocument();
-    expect(
-      within(panel).getByTestId("backlog-send-here-a1"),
-    ).toBeInTheDocument();
+    expect(within(panel).getByTestId("backlog-select-a1")).toBeInTheDocument();
     expect(
       within(panel).getByTestId("backlog-group-done-toggle"),
     ).toBeInTheDocument();
