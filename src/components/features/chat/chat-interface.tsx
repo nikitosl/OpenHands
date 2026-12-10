@@ -103,14 +103,12 @@ function isTextFieldWithText(target: EventTarget | null): boolean {
 }
 
 export function ChatInterface({
-  showGitControlBar = true,
   showEmptyStateSuggestions = true,
   composerDockTarget = null,
   onDockedComposerSubmit,
   minimalComposer = false,
   composerPlaceholder,
 }: {
-  showGitControlBar?: boolean;
   showEmptyStateSuggestions?: boolean;
   composerDockTarget?: HTMLElement | null;
   onDockedComposerSubmit?: () => void;
@@ -806,7 +804,6 @@ export function ChatInterface({
           }}
           disabled={isTask || isNewConversationPending || llmBlocked}
           hasStartedConversation={hasStartedConversation}
-          showGitControlBar={showGitControlBar}
           placeholder={
             isMinimalComposer
               ? t(I18nKey.AUTOMATION_SETUP$DOCKED_COMPOSER_PLACEHOLDER)

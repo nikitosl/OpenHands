@@ -8,7 +8,6 @@ import { useChatAttachmentUpload } from "#/hooks/chat/use-chat-attachment-upload
 import { AgentState } from "#/types/agent-state";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
-import { GitControlBar } from "./git-control-bar";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useAgentState } from "#/hooks/use-agent-state";
 import { useSubConversationTaskPolling } from "#/hooks/query/use-sub-conversation-task-polling";
@@ -20,7 +19,6 @@ interface InteractiveChatBoxProps {
   onSubmit: (message: string, images: File[], files: File[]) => void;
   disabled?: boolean;
   hasStartedConversation?: boolean;
-  showGitControlBar?: boolean;
   placeholder?: string;
   /** Whether the composer saves and restores a draft; see CustomChatInput. */
   persistDraft?: boolean;
@@ -30,7 +28,6 @@ export function InteractiveChatBox({
   onSubmit,
   disabled = false,
   hasStartedConversation,
-  showGitControlBar = true,
   placeholder,
   persistDraft = true,
 }: InteractiveChatBoxProps) {
@@ -92,10 +89,6 @@ export function InteractiveChatBox({
     [handleInterceptedSubmit, persistDraft, routeConversationId],
   );
 
-  const handleSuggestionsClick = (suggestion: string) => {
-    handleSubmit(suggestion);
-  };
-
   const isDisabled =
     disabled ||
     curAgentState === AgentState.AWAITING_USER_CONFIRMATION ||
@@ -115,14 +108,6 @@ export function InteractiveChatBox({
         onSubmit={handleSubmit}
         onFilesPaste={handleUpload}
       />
-      {showGitControlBar ? (
-        <div
-          className="rounded-b-md border-t border-border bg-surface-raised px-3 py-2"
-          data-testid="chat-git-control-bar"
-        >
-          <GitControlBar onSuggestionsClick={handleSuggestionsClick} />
-        </div>
-      ) : null}
     </div>
   );
 }

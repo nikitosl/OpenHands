@@ -56,7 +56,7 @@ export const LIGHT_PLUS_HEROUI = {
 export const LIGHT_PLUS_TOKENS: Partial<
   Record<AgentServerUICssVariableName, string>
 > = {
-  "--oh-color-primary": "#007ACC",
+  "--oh-color-primary": "#1F1F1F",
   "--oh-color-logo": "#6B5700",
   "--oh-color-base": "#FFFFFF",
   "--oh-color-base-secondary": "#F3F3F3",
@@ -106,7 +106,7 @@ export const LIGHT_PLUS_TOKENS: Partial<
   "--oh-scrollbar-hover": "rgba(31, 31, 31, 0.4)",
   "--oh-default": "#E5E5E5",
   "--oh-default-foreground": "#1F1F1F",
-  "--oh-accent": "#007ACC",
+  "--oh-accent": "#1F1F1F",
   "--oh-accent-foreground": "#FFFFFF",
   "--oh-success": "#0E743B",
   "--oh-success-foreground": "#FFFFFF",

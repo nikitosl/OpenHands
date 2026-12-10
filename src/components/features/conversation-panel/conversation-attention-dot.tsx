@@ -25,11 +25,21 @@ export function ConversationAttentionDot({
 }: ConversationAttentionDotProps) {
   const { t } = useTranslation("openhands");
   const seenUpdates = useConversationReadStore((state) => state.seenUpdates);
+  const markedUnread = useConversationReadStore((state) => state.markedUnread);
   const markRead = useConversationReadStore((state) => state.markRead);
+  const setMarkedUnread = useConversationReadStore(
+    (state) => state.setMarkedUnread,
+  );
 
   useEffect(() => {
     if (isActive) markRead(conversationId, updatedAt);
   }, [conversationId, isActive, markRead, updatedAt]);
+
+  // Opening the session clears the user's mark; later updates while it stays
+  // open do not, so marking the open session unread sticks until it is left.
+  useEffect(() => {
+    if (isActive) setMarkedUnread(conversationId, false);
+  }, [conversationId, isActive, setMarkedUnread]);
 
   const effectiveSeenUpdates = isActive
     ? { ...seenUpdates, [conversationId]: updatedAt }
@@ -42,6 +52,7 @@ export function ConversationAttentionDot({
       waiting_for_answer: waitingForAnswer,
     },
     effectiveSeenUpdates,
+    markedUnread,
   );
 
   if (!status) return null;

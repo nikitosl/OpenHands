@@ -20,6 +20,7 @@ import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { useFreeModelsStore } from "#/stores/free-models-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
+import { useConversationReadStore } from "#/stores/conversation-read-store";
 // We'll use the actual i18next implementation but override the translation function
 
 // Mock the t function to return our custom translations
@@ -36,6 +37,8 @@ vi.mock("react-i18next", async () => {
           CONVERSATION$ACP_AGENT_GENERIC: "ACP",
           CONVERSATION_PANEL$PIN_CONVERSATION: "Pin conversation",
           CONVERSATION_PANEL$UNPIN_CONVERSATION: "Unpin conversation",
+          CONVERSATION_PANEL$MARK_UNREAD: "Mark as unread",
+          CONVERSATION_PANEL$MARK_READ: "Mark as read",
         };
         return translations[key] || key;
       },
@@ -428,6 +431,57 @@ describe("ConversationCard", () => {
 
     expect(onDelete).toHaveBeenCalled();
     expect(onContextMenuToggle).toHaveBeenCalledWith(false);
+  });
+
+  it("marks the session unread from its menu so a green dot stays on it", async () => {
+    useConversationReadStore.setState({ markedUnread: {} });
+    const user = userEvent.setup();
+    const onContextMenuToggle = vi.fn();
+    const { rerender } = renderWithProviders(
+      <ConversationCard
+        conversationId="conv-1"
+        executionStatus={ExecutionStatus.IDLE}
+        onArchive={vi.fn()}
+        title="Conversation 1"
+        selectedRepository={null}
+        lastUpdatedAt="2021-10-01T12:00:00Z"
+        contextMenuOpen
+        onContextMenuToggle={onContextMenuToggle}
+      />,
+    );
+
+    await user.click(
+      within(screen.getByTestId("context-menu")).getByRole("button", {
+        name: "Mark as unread",
+      }),
+    );
+
+    expect(onContextMenuToggle).toHaveBeenCalledWith(false);
+    expect(
+      screen.getByTestId("conversation-attention-unread"),
+    ).toBeInTheDocument();
+
+    rerender(
+      <ConversationCard
+        conversationId="conv-1"
+        executionStatus={ExecutionStatus.IDLE}
+        onArchive={vi.fn()}
+        title="Conversation 1"
+        selectedRepository={null}
+        lastUpdatedAt="2021-10-01T12:00:00Z"
+        contextMenuOpen
+        onContextMenuToggle={onContextMenuToggle}
+      />,
+    );
+    await user.click(
+      within(screen.getByTestId("context-menu")).getByRole("button", {
+        name: "Mark as read",
+      }),
+    );
+
+    expect(
+      screen.queryByTestId("conversation-attention-unread"),
+    ).not.toBeInTheDocument();
   });
 
   it("should call onArchive when the archive button is clicked", async () => {

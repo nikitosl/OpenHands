@@ -19,8 +19,15 @@ export function getConversationAttentionStatus(
     "id" | "execution_status" | "updated_at" | "waiting_for_answer"
   >,
   seenUpdates: Readonly<Record<string, string>>,
+  markedUnread: Readonly<Record<string, true>> = {},
 ): ConversationAttentionStatus | null {
   if (conversation.waiting_for_answer) return "attention";
+  if (
+    markedUnread[conversation.id] &&
+    conversation.execution_status !== ExecutionStatus.RUNNING
+  ) {
+    return "unread";
+  }
   switch (conversation.execution_status) {
     case ExecutionStatus.IDLE:
     case ExecutionStatus.WAITING_FOR_CONFIRMATION:

@@ -363,7 +363,6 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
             <ChatInterfaceWrapper
               pendingContent={children}
               isRightPanelShown={!isMobile && isRightPanelShown}
-              showGitControlBar={!isAutomationSetupMode}
               showEmptyStateSuggestions={!isAutomationSetupMode}
               composerDockTarget={composerDockTarget}
               minimalComposer={isMobile && isAutomationSetupMode}

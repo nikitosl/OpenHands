@@ -50,4 +50,23 @@ describe("conversation attention status", () => {
       ),
     ).toBeNull();
   });
+
+  it("shows a session the user marked unread as unread until it runs again", () => {
+    const marked = { "conv-1": true } as const;
+
+    expect(
+      getConversationAttentionStatus(
+        conversation("conv-1", ExecutionStatus.IDLE),
+        { "conv-1": "2026-12-05T10:00:00.000Z" },
+        marked,
+      ),
+    ).toBe("unread");
+    expect(
+      getConversationAttentionStatus(
+        conversation("conv-1", ExecutionStatus.RUNNING),
+        {},
+        marked,
+      ),
+    ).toBe("working");
+  });
 });

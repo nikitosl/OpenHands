@@ -9,7 +9,7 @@ const UPDATED_AT = "2026-12-05T10:00:00.000Z";
 
 describe("ConversationAttentionDot", () => {
   beforeEach(() => {
-    useConversationReadStore.setState({ seenUpdates: {} });
+    useConversationReadStore.setState({ seenUpdates: {}, markedUnread: {} });
   });
 
   it.each([
@@ -76,5 +76,32 @@ describe("ConversationAttentionDot", () => {
     expect(
       screen.getByTestId("conversation-attention-attention"),
     ).toHaveClass("bg-attention-dot");
+  });
+
+  it("keeps a session marked unread green until the user opens it", () => {
+    useConversationReadStore.setState({ markedUnread: { "conv-1": true } });
+    const { rerender } = render(
+      <ConversationAttentionDot
+        conversationId="conv-1"
+        executionStatus={ExecutionStatus.IDLE}
+        updatedAt={UPDATED_AT}
+      />,
+    );
+
+    expect(screen.getByTestId("conversation-attention-unread")).toHaveClass(
+      "bg-unread-dot",
+    );
+
+    rerender(
+      <ConversationAttentionDot
+        conversationId="conv-1"
+        executionStatus={ExecutionStatus.IDLE}
+        updatedAt={UPDATED_AT}
+        isActive
+      />,
+    );
+
+    expect(useConversationReadStore.getState().markedUnread).toEqual({});
+    expect(screen.getByTestId("conversation-attention-attention")).toBeVisible();
   });
 });

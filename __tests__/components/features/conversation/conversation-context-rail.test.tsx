@@ -9,15 +9,39 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   ContextRail,
+  ConversationContextRail,
   GlobalInstructionsContent,
   InstructionsContent,
   McpGatewayList,
-  PlanChecklist,
-  PlanContent,
   SubscriptionLimitsContent,
   SubscriptionLimitsList,
   type ContextRailBlock,
 } from "#/components/features/conversation/conversation-context-rail";
+
+vi.mock("#/hooks/query/use-active-conversation", () => ({
+  useActiveConversation: () => ({ data: undefined }),
+}));
+vi.mock("#/hooks/query/use-backlog", () => ({
+  useBacklog: () => ({ query: { data: [] } }),
+}));
+vi.mock("#/hooks/query/use-workspace-files", () => ({
+  useWorkspaceFiles: () => ({ data: [] }),
+}));
+vi.mock("#/hooks/query/use-workspace-file-content", () => ({
+  useWorkspaceFileContent: () => ({ data: undefined }),
+}));
+vi.mock("#/hooks/query/use-subscription-limits", () => ({
+  useSubscriptionLimits: () => ({ data: undefined }),
+}));
+vi.mock("#/hooks/use-context-window-usage", () => ({
+  useContextWindowUsage: () => null,
+}));
+vi.mock("#/hooks/query/use-mcp-gateway", () => ({
+  useMcpGateway: () => ({ servers: [], isLoading: false }),
+}));
+vi.mock("#/hooks/query/use-global-instructions", () => ({
+  useGlobalInstructions: () => ({ path: null, text: null }),
+}));
 
 /** jsdom has no DragEvent, so the pointer position is set on the event by hand. */
 function dragAt(
@@ -140,81 +164,16 @@ describe("ContextRail", () => {
   });
 });
 
-describe("PlanChecklist", () => {
-  it("shows the session plan with done, current and planned steps", () => {
-    render(
-      <PlanChecklist
-        entries={[
-          {
-            content: "Find the data source",
-            status: "completed",
-            priority: "high",
-          },
-          { content: "Wire the list", status: "in_progress", priority: "high" },
-          { content: "Open PR", status: "pending", priority: "low" },
-        ]}
-      />,
-    );
+describe("ConversationContextRail", () => {
+  it("has no Plan block", () => {
+    localStorage.clear();
+    render(<ConversationContextRail />);
 
-    expect(screen.getByTestId("plan-progress")).toHaveTextContent(
-      "CONVERSATION$PLAN_PROGRESS",
-    );
-    const items = screen.getAllByTestId(/plan-entry-/);
-    expect(items.map((item) => item.dataset.status)).toEqual([
-      "completed",
-      "in_progress",
-      "pending",
-    ]);
-    expect(within(items[0]).getByText("Find the data source")).toHaveClass(
-      "line-through",
-    );
-    expect(within(items[1]).getByText("Wire the list")).toHaveClass(
-      "font-semibold",
-    );
-  });
-
-  it("is empty until the agent makes a plan", () => {
-    render(<PlanChecklist entries={[]} />);
-
-    expect(screen.getByText("CONVERSATION$PLAN_EMPTY")).toBeVisible();
-    expect(screen.queryAllByTestId(/plan-entry-/)).toHaveLength(0);
-  });
-});
-
-describe("PlanContent", () => {
-  it("shows the durable plan and handoff when the agent sent no live plan", () => {
-    render(
-      <PlanContent
-        entries={[]}
-        planPath=".agent/tasks/context/plan.md"
-        planText="# Plan\n\n1. Repair MCP"
-        handoffPath=".agent/tasks/context/handoff.md"
-        handoffText="# Handoff\n\nNext: verify Context"
-      />,
-    );
-
-    expect(screen.getByText(".agent/tasks/context/plan.md")).toBeVisible();
-    expect(screen.getByText(/Repair MCP/)).toBeVisible();
-    expect(screen.getByText(".agent/tasks/context/handoff.md")).toBeVisible();
-    expect(screen.getByText(/Next: verify Context/)).toBeVisible();
-    expect(screen.queryByText("CONVERSATION$PLAN_EMPTY")).toBeNull();
-  });
-
-  it("prefers the live checklist over durable files", () => {
-    render(
-      <PlanContent
-        entries={[
-          { content: "Live step", status: "in_progress", priority: "high" },
-        ]}
-        planPath=".agent/tasks/context/plan.md"
-        planText="Old durable plan"
-        handoffPath={null}
-        handoffText={null}
-      />,
-    );
-
-    expect(screen.getByText("Live step")).toBeVisible();
-    expect(screen.queryByText("Old durable plan")).toBeNull();
+    expect(
+      screen
+        .getAllByTestId(/context-rail-block-/)
+        .map((block) => block.dataset.blockId),
+    ).toEqual(["backlog", "mcp", "instructions", "limits"]);
   });
 });
 
