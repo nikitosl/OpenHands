@@ -5,7 +5,10 @@ import type { Provider } from "#/types/settings";
 import { NavigationLink } from "#/components/shared/navigation-link";
 import { cn } from "#/utils/utils";
 import { isMissingSandboxStatus } from "#/utils/conversation-archive-status";
-import { ConversationCard } from "./conversation-card/conversation-card";
+import {
+  ConversationCard,
+  type ConversationCardSubConversations,
+} from "./conversation-card/conversation-card";
 import { ConversationCardPreview } from "./conversation-card/conversation-card-preview";
 
 interface ConversationPanelRowProps {
@@ -38,6 +41,7 @@ interface ConversationPanelRowProps {
   handleConversationTitleChange: (id: string, title: string) => void;
   handleTogglePin: (conversation: AppConversation) => void;
   setOpenContextMenuId: (id: string | null) => void;
+  subConversations?: ConversationCardSubConversations;
 }
 
 export const ConversationPanelRow = React.memo(function ConversationPanelRow({
@@ -70,6 +74,7 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
   handleConversationTitleChange,
   handleTogglePin,
   setOpenContextMenuId,
+  subConversations,
 }: ConversationPanelRowProps) {
   const runtimeMissing = isMissingSandboxStatus(conversation.sandbox_status);
   return (
@@ -189,6 +194,7 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
           isPinned={isPinned}
           onTogglePin={() => handleTogglePin(conversation)}
           alwaysShowPinIcon={isPinned && !inPinnedSection}
+          subConversations={subConversations}
         />
       </NavigationLink>
     </Tooltip>

@@ -1319,6 +1319,54 @@ describe("ConversationCard", () => {
     });
   });
 
+  describe("Agent tag", () => {
+    it.each([
+      ["claude-code", "cd"],
+      ["codex", "cx"],
+      ["opencode", "oc"],
+    ])(
+      "labels a %s conversation with %s next to the title",
+      (acpServer, code) => {
+        renderWithProviders(
+          <ConversationCard
+            title="Conversation 1"
+            selectedRepository={null}
+            lastUpdatedAt="2021-10-01T12:00:00Z"
+            agentKind="acp"
+            acpServer={acpServer}
+          />,
+        );
+
+        expect(screen.getByTestId("conversation-agent-tag")).toHaveTextContent(
+          code,
+        );
+      },
+    );
+
+    it.each([
+      ["an OpenHands", "openhands", null],
+      ["an unknown ACP", "acp", "gemini"],
+      ["an unidentified ACP", "acp", null],
+    ] as const)(
+      "shows no tag for %s conversation",
+      (_, agentKind, acpServer) => {
+        renderWithProviders(
+          <ConversationCard
+            title="Conversation 1"
+            selectedRepository={null}
+            lastUpdatedAt="2021-10-01T12:00:00Z"
+            agentKind={agentKind}
+            acpServer={acpServer}
+          />,
+        );
+
+        expect(
+          screen.queryByTestId("conversation-agent-tag"),
+        ).not.toBeInTheDocument();
+      },
+    );
+  });
+
   it("calls onTogglePin when the pin button is clicked", async () => {
     const onTogglePin = vi.fn();
     const user = userEvent.setup();

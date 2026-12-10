@@ -9,6 +9,7 @@ import {
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useConversationPanelPreferencesStore } from "#/stores/conversation-panel-preferences-store";
 import { nestSubConversations } from "#/components/features/conversation-panel/conversation-panel-list-helpers";
+import { ExecutionStatus } from "#/types/agent-server/core";
 
 const mockStopConversationMutate = vi.fn();
 vi.mock("#/hooks/mutation/use-unified-stop-conversation", () => ({
@@ -187,6 +188,99 @@ describe("ConversationPanel sub-conversation nesting (chronological)", () => {
     const row = within(nested).getByTestId("sub-conversation-row");
     expect(within(row).getByTestId("conversation-card")).toBeInTheDocument();
     expect(within(row).getByTestId("ellipsis-button")).toBeInTheDocument();
+  });
+});
+
+describe("ConversationPanel sub-conversation parent row controls", () => {
+  setupConversationPanelTest();
+  const navigate = vi.fn();
+
+  beforeEach(async () => {
+    navigate.mockClear();
+    vi.spyOn(
+      AgentServerConversationService,
+      "searchConversations",
+    ).mockResolvedValue({
+      items: [
+        createMockConversation({ id: "parent-conv", title: "Parent" }),
+        createMockConversation({
+          id: "running-child",
+          title: "Running Child",
+          parent_conversation_id: "parent-conv",
+          execution_status: ExecutionStatus.RUNNING,
+        }),
+        createMockConversation({
+          id: "failed-child",
+          title: "Failed Child",
+          parent_conversation_id: "parent-conv",
+          execution_status: ExecutionStatus.ERROR,
+        }),
+      ],
+      next_page_id: null,
+    });
+    renderConversationPanel({ navigation: { navigate } });
+    await screen.findByText("Parent");
+  });
+
+  const parentCard = () =>
+    screen
+      .getAllByTestId("conversation-card")
+      .find((card) => within(card).queryByText("Parent"))!;
+
+  it("puts the expand chevron on the parent row instead of a separate row", () => {
+    const toggle = within(parentCard()).getByTestId(
+      "conversation-sub-conversations-toggle-parent-conv",
+    );
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getAllByTestId(
+        "conversation-sub-conversations-toggle-parent-conv",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("shows one status dot per child, in child order, only while collapsed", async () => {
+    const user = userEvent.setup();
+    const dots = within(parentCard()).getByTestId(
+      "conversation-subtask-dots-parent-conv",
+    );
+    const childDots = within(dots).getAllByTestId("conversation-subtask-dot");
+    expect(childDots.map((dot) => dot.dataset.conversationId)).toEqual([
+      "running-child",
+      "failed-child",
+    ]);
+    // Same states the child rows' own dots show: working, needs attention.
+    expect(childDots.map((dot) => dot.dataset.status)).toEqual([
+      "working",
+      "attention",
+    ]);
+
+    await user.click(
+      within(parentCard()).getByTestId(
+        "conversation-sub-conversations-toggle-parent-conv",
+      ),
+    );
+
+    expect(
+      await screen.findByTestId("conversation-sub-conversations-parent-conv"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("conversation-subtask-dots-parent-conv"),
+    ).toBeNull();
+  });
+
+  it("toggles the children without opening the parent conversation", async () => {
+    const user = userEvent.setup();
+    await user.click(
+      within(parentCard()).getByTestId(
+        "conversation-sub-conversations-toggle-parent-conv",
+      ),
+    );
+
+    expect(
+      await screen.findByTestId("conversation-sub-conversations-parent-conv"),
+    ).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
 

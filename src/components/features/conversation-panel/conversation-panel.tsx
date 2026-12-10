@@ -29,7 +29,7 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
-import { isExecutionActive } from "#/utils/status";
+import { isConversationBusy, isExecutionActive } from "#/utils/status";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation";
 import { ConversationPanelRow } from "./conversation-panel-row";
@@ -43,7 +43,14 @@ import { ConversationActiveTagFilters } from "./conversation-active-tag-filters"
 import { ConversationPanelNewThreadPicker } from "./conversation-panel-new-thread-picker";
 import { ConversationGroupFolderList } from "./conversation-group-folder-list";
 import { ConversationPanelPinnedSection } from "./conversation-panel-pinned-section";
-import { ConversationSubConversationGroup } from "./conversation-sub-conversation-group";
+import {
+  ConversationSubConversationGroup,
+  type SubConversationRowState,
+} from "./conversation-sub-conversation-group";
+import {
+  ArchiveBlockedModal,
+  type ArchiveBlockedSubtask,
+} from "./archive-blocked-modal";
 import {
   applyAutomationConversationFilter,
   applyGroupFolderOrder,
@@ -77,7 +84,10 @@ import {
 import { uniqueById } from "#/utils/unique-by-id";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { isEffectivelyArchivedConversation } from "#/utils/conversation-archive-status";
-import type { SandboxStatus } from "#/api/conversation-service/agent-server-conversation-service.types";
+import type {
+  AppConversation,
+  SandboxStatus,
+} from "#/api/conversation-service/agent-server-conversation-service.types";
 
 interface ConversationPanelProps {
   onClose?: () => void;
@@ -117,6 +127,11 @@ export function ConversationPanel({
     confirmExitConversationModalVisible,
     setConfirmExitConversationModalVisible,
   ] = React.useState(false);
+  // Set when archiving was refused because subtasks are still working.
+  const [archiveBlocked, setArchiveBlocked] = React.useState<{
+    title: string;
+    subtasks: ArchiveBlockedSubtask[];
+  } | null>(null);
   const [confirmDeleteAllVisible, setConfirmDeleteAllVisible] =
     React.useState(false);
   const [deleteAllPreparation, setDeleteAllPreparation] = React.useState<
@@ -483,6 +498,37 @@ export function ConversationPanel({
           )
           .map((conversation) => conversation.id),
       ),
+    [allLoadedConversations],
+  );
+
+  // Every loaded descendant of a conversation (children, grandchildren, ...),
+  // archived or not, so archive and unarchive act on the whole subtask tree.
+  const getLoadedDescendants = React.useCallback(
+    (conversationId: string): AppConversation[] => {
+      const childrenByParentId = new Map<string, AppConversation[]>();
+      for (const conversation of allLoadedConversations) {
+        const parentId = conversation.parent_conversation_id;
+        if (parentId) {
+          childrenByParentId.set(parentId, [
+            ...(childrenByParentId.get(parentId) ?? []),
+            conversation,
+          ]);
+        }
+      }
+      const descendants: AppConversation[] = [];
+      const seen = new Set([conversationId]);
+      const queue = [conversationId];
+      while (queue.length > 0) {
+        for (const child of childrenByParentId.get(queue.shift()!) ?? []) {
+          if (!seen.has(child.id)) {
+            seen.add(child.id);
+            descendants.push(child);
+            queue.push(child.id);
+          }
+        }
+      }
+      return descendants;
+    },
     [allLoadedConversations],
   );
 
@@ -1052,24 +1098,51 @@ export function ConversationPanel({
     [],
   );
 
+  // A conversation is archived together with its whole subtask tree, and
+  // only once none of its subtasks is still working.
   const handleArchiveProject = React.useCallback(
-    (conversationId: string) => {
+    (conversationId: string, title?: string) => {
       const conversation = allLoadedConversations.find(
         (candidate) => candidate.id === conversationId,
       );
-      // Archiving also clears the pin: an archived row leaves the pinned
-      // section together with the main list.
-      updateConversationTagFlags({
-        conversationId,
-        currentTags: conversation?.tags,
-        changes: {
-          [ARCHIVED_CONVERSATION_TAG_KEY]: true,
-          [PINNED_CONVERSATION_TAG_KEY]: false,
-        },
-      });
-      removeArchivedConversation(activeBackend.id, conversationId);
-      unpinConversation(activeBackend.id, conversationId);
-      if (conversationId === currentConversationId) {
+      const descendants = getLoadedDescendants(conversationId).filter(
+        (descendant) => !isRowArchived(descendant),
+      );
+      const busyDescendants = descendants.filter((descendant) =>
+        isConversationBusy(
+          descendant.execution_status,
+          descendant.waiting_for_answer,
+        ),
+      );
+      if (busyDescendants.length > 0) {
+        setArchiveBlocked({
+          title: title ?? conversation?.title ?? conversationId,
+          subtasks: busyDescendants.map((descendant) => ({
+            conversation: descendant,
+            title: getTitle(descendant.id, descendant.title).title,
+          })),
+        });
+        return;
+      }
+      const targets = [
+        { id: conversationId, tags: conversation?.tags },
+        ...descendants,
+      ];
+      for (const target of targets) {
+        // Archiving also clears the pin: an archived row leaves the pinned
+        // section together with the main list.
+        updateConversationTagFlags({
+          conversationId: target.id,
+          currentTags: target.tags,
+          changes: {
+            [ARCHIVED_CONVERSATION_TAG_KEY]: true,
+            [PINNED_CONVERSATION_TAG_KEY]: false,
+          },
+        });
+        removeArchivedConversation(activeBackend.id, target.id);
+        unpinConversation(activeBackend.id, target.id);
+      }
+      if (targets.some((target) => target.id === currentConversationId)) {
         navigate("/conversations");
       }
     },
@@ -1077,6 +1150,9 @@ export function ConversationPanel({
       activeBackend.id,
       allLoadedConversations,
       currentConversationId,
+      getLoadedDescendants,
+      getTitle,
+      isRowArchived,
       navigate,
       removeArchivedConversation,
       unpinConversation,
@@ -1111,23 +1187,34 @@ export function ConversationPanel({
 
   // Unarchiving needs no confirmation: it restores a row the user can archive
   // again in one click, and nothing about the conversation itself changes.
+  // Archived subtasks come back together with their parent.
   const handleUnarchiveProject = React.useCallback(
     (conversationId: string) => {
       const conversation = allLoadedConversations.find(
         (candidate) => candidate.id === conversationId,
       );
-      updateConversationTagFlags({
-        conversationId,
-        currentTags: conversation?.tags,
-        changes: { [ARCHIVED_CONVERSATION_TAG_KEY]: false },
-      });
-      // Drain any pre-migration localStorage entry for the same row so the
-      // migration effect cannot resurrect the archive it just cleared.
-      removeArchivedConversation(activeBackend.id, conversationId);
+      const targets = [
+        { id: conversationId, tags: conversation?.tags },
+        ...getLoadedDescendants(conversationId).filter((descendant) =>
+          archivedIdSet.has(descendant.id),
+        ),
+      ];
+      for (const target of targets) {
+        updateConversationTagFlags({
+          conversationId: target.id,
+          currentTags: target.tags,
+          changes: { [ARCHIVED_CONVERSATION_TAG_KEY]: false },
+        });
+        // Drain any pre-migration localStorage entry for the same row so the
+        // migration effect cannot resurrect the archive it just cleared.
+        removeArchivedConversation(activeBackend.id, target.id);
+      }
     },
     [
       activeBackend.id,
       allLoadedConversations,
+      archivedIdSet,
+      getLoadedDescendants,
       removeArchivedConversation,
       updateConversationTagFlags,
     ],
@@ -1285,7 +1372,11 @@ export function ConversationPanel({
   const renderConversationCard = React.useCallback(
     (
       conversation: (typeof conversations)[number],
-      options?: { inPinnedSection?: boolean; folderId?: string },
+      options?: {
+        inPinnedSection?: boolean;
+        folderId?: string;
+        subConversations?: SubConversationRowState;
+      },
     ) => {
       if (conversation.broken_reason) {
         return (
@@ -1399,6 +1490,20 @@ export function ConversationPanel({
           handleConversationTitleChange={handleConversationTitleChange}
           handleTogglePin={handleTogglePin}
           setOpenContextMenuId={setOpenContextMenuId}
+          subConversations={
+            options?.subConversations && {
+              expanded: options.subConversations.expanded,
+              onToggle: options.subConversations.onToggle,
+              regionId: options.subConversations.regionId,
+              children: options.subConversations.children.map((child) => ({
+                id: child.id,
+                executionStatus: child.execution_status,
+                waitingForAnswer: child.waiting_for_answer,
+                updatedAt: child.updated_at,
+                isArchived: isRowArchived(child),
+              })),
+            }
+          }
         />
       );
     },
@@ -1630,16 +1735,19 @@ export function ConversationPanel({
                 }
                 expandedIds={expandedSubConversationParentIds}
                 onToggle={toggleSubConversationParentExpanded}
-                renderParent={(parent) =>
-                  renderConversationCard(parent, { folderId })
+                renderParent={(parent, subConversations) =>
+                  renderConversationCard(parent, { folderId, subConversations })
                 }
-                renderChild={(child) => (
+                renderChild={(child, subConversations) => (
                   <div
                     key={child.id}
                     data-testid="sub-conversation-row"
                     data-conversation-id={child.id}
                   >
-                    {renderConversationCard(child, { folderId })}
+                    {renderConversationCard(child, {
+                      folderId,
+                      subConversations,
+                    })}
                   </div>
                 )}
               />
@@ -1658,14 +1766,16 @@ export function ConversationPanel({
                 subConversations={row.children}
                 expandedIds={expandedSubConversationParentIds}
                 onToggle={toggleSubConversationParentExpanded}
-                renderParent={(parent) => renderConversationCard(parent)}
-                renderChild={(child) => (
+                renderParent={(parent, subConversations) =>
+                  renderConversationCard(parent, { subConversations })
+                }
+                renderChild={(child, subConversations) => (
                   <div
                     key={child.id}
                     data-testid="sub-conversation-row"
                     data-conversation-id={child.id}
                   >
-                    {renderConversationCard(child)}
+                    {renderConversationCard(child, { subConversations })}
                   </div>
                 )}
               />
@@ -1750,6 +1860,14 @@ export function ConversationPanel({
             setConfirmDeleteAllVisible(false);
           }}
           onCancel={handleCancelDeleteAll}
+        />
+      )}
+
+      {archiveBlocked && (
+        <ArchiveBlockedModal
+          conversationTitle={archiveBlocked.title}
+          subtasks={archiveBlocked.subtasks}
+          onClose={() => setArchiveBlocked(null)}
         />
       )}
 
