@@ -14,7 +14,9 @@ import { invalidateConversationQueries } from "./conversation-mutation-utils";
 
 /** The ACP launch fields the home page picker can save. */
 export type AcpSelection =
-  { acp_model: string | null } | { acp_effort: string | null };
+  | { acp_model: string | null }
+  | { acp_effort: string | null }
+  | { acp_ultracode: boolean };
 
 /**
  * Save a home-page ACP pick as the launch default.

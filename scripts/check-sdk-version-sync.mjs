@@ -230,7 +230,18 @@ function readClientPin() {
   const pkg = JSON.parse(
     readFileSync(join(projectRoot, "package.json"), "utf-8"),
   );
-  return pkg.dependencies?.[CLIENT_PACKAGE_NAME] ?? null;
+  const pin = pkg.dependencies?.[CLIENT_PACKAGE_NAME] ?? null;
+  // A `file:` pin is the sibling fork checkout; its package.json has the version.
+  if (pin?.startsWith("file:")) {
+    const clientPkg = JSON.parse(
+      readFileSync(
+        join(projectRoot, pin.slice("file:".length), "package.json"),
+        "utf-8",
+      ),
+    );
+    return clientPkg.version ?? null;
+  }
+  return pin;
 }
 
 /**

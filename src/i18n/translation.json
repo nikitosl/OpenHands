@@ -45520,5 +45520,41 @@
     "tr": "Başlık",
     "uk": "Назва",
     "id": "Judul"
+  },
+  "CONVERSATION$DYNAMIC_WORKFLOW": {
+    "en": "Dynamic workflow",
+    "ja": "動的ワークフロー",
+    "zh-CN": "动态工作流",
+    "zh-TW": "動態工作流程",
+    "ko-KR": "동적 워크플로",
+    "no": "Dynamisk arbeidsflyt",
+    "ar": "سير عمل ديناميكي",
+    "de": "Dynamischer Workflow",
+    "fr": "Workflow dynamique",
+    "it": "Workflow dinamico",
+    "pt": "Fluxo dinâmico",
+    "es": "Flujo dinámico",
+    "ca": "Flux dinàmic",
+    "tr": "Dinamik iş akışı",
+    "uk": "Динамічний воркфлоу",
+    "id": "Alur kerja dinamis"
+  },
+  "CONVERSATION$DYNAMIC_WORKFLOW_HINT": {
+    "en": "The agent runs workflows of subagents on any task",
+    "ja": "エージェントがどのタスクでもサブエージェントのワークフローを実行します",
+    "zh-CN": "代理在任何任务上运行子代理工作流",
+    "zh-TW": "代理在任何任務上執行子代理工作流程",
+    "ko-KR": "에이전트가 모든 작업에서 하위 에이전트 워크플로를 실행합니다",
+    "no": "Agenten kjører arbeidsflyter med underagenter på alle oppgaver",
+    "ar": "يشغّل الوكيل سير عمل من وكلاء فرعيين في أي مهمة",
+    "de": "Der Agent führt bei jeder Aufgabe Workflows aus Subagenten aus",
+    "fr": "L'agent exécute des workflows de sous-agents sur chaque tâche",
+    "it": "L'agente esegue workflow di sottoagenti su qualsiasi attività",
+    "pt": "O agente executa fluxos de subagentes em qualquer tarefa",
+    "es": "El agente ejecuta flujos de subagentes en cualquier tarea",
+    "ca": "L'agent executa fluxos de subagents en qualsevol tasca",
+    "tr": "Ajan her görevde alt ajan iş akışları çalıştırır",
+    "uk": "Агент запускає воркфлоу із субагентів на будь-якій задачі",
+    "id": "Agen menjalankan alur kerja subagen pada tugas apa pun"
   }
 }

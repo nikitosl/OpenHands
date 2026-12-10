@@ -204,15 +204,17 @@ describe("check-sdk-version-sync helpers", () => {
   });
 
   describe("readClientPin", () => {
-    it("uses an exact registry pin that a fresh CI checkout can install", () => {
+    it("takes the client from the sibling fork checkout", () => {
       const packageJson = JSON.parse(
         readFileSync("package.json", "utf-8"),
       ) as { dependencies: Record<string, string> };
 
-      expect(packageJson.dependencies[CLIENT_PACKAGE_NAME]).toBe("1.66.0");
+      expect(packageJson.dependencies[CLIENT_PACKAGE_NAME]).toBe(
+        "file:../agentic-harness-llm-adapter/clients/typescript",
+      );
     });
 
-    it("returns the exact client version this repo ships", () => {
+    it("returns the version of the client checkout this repo ships", () => {
       expect(readClientPin()).toBe("1.66.0");
     });
   });

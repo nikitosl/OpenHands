@@ -1060,6 +1060,18 @@ describe("toAppConversation", () => {
     ]);
   });
 
+  it("carries whether the ACP session runs dynamic workflows", () => {
+    const result = toAppConversation({
+      ...baseInfo,
+      agent: { kind: "ACPAgent" },
+      acp_ultracode_supported: true,
+      acp_current_ultracode: true,
+    });
+
+    expect(result.acp_ultracode_supported).toBe(true);
+    expect(result.acp_current_ultracode).toBe(true);
+  });
+
   it("prefers ACP runtime model fields over configured acp_model", () => {
     const result = toAppConversation({
       ...baseInfo,

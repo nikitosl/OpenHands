@@ -46,6 +46,11 @@ vi.mock("#/hooks/mutation/use-switch-acp-effort", () => ({
   useSwitchAcpEffort: () => ({ mutate: switchAcpEffortMutate }),
 }));
 
+const switchAcpUltracodeMutate = vi.fn();
+vi.mock("#/hooks/mutation/use-switch-acp-ultracode", () => ({
+  useSwitchAcpUltracode: () => ({ mutate: switchAcpUltracodeMutate }),
+}));
+
 // What the session and the agent report; empty unless a test sets them.
 const sessionModelsMock = vi.fn();
 vi.mock("#/hooks/query/use-acp-session-models", () => ({
@@ -488,6 +493,51 @@ describe("ChatInputModel", () => {
       conversationId: "test-conversation-id",
       effort: "low",
     });
+  });
+
+  it("turns dynamic workflows on from the menu when the session offers them", () => {
+    sessionModelsMock.mockReturnValue(CLAUDE_MODELS);
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "test-conversation-id",
+        agent_kind: "acp",
+        acp_server: "claude-code",
+        llm_model: "opus[1m]",
+        acp_ultracode_supported: true,
+        acp_current_ultracode: false,
+      },
+    });
+
+    renderWithProviders(<ChatInputModel />);
+    fireEvent.click(screen.getByTestId("chat-input-llm-model"));
+    const toggle = screen.getByRole("switch", {
+      name: "CONVERSATION$DYNAMIC_WORKFLOW",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(toggle);
+    expect(switchAcpUltracodeMutate).toHaveBeenCalledWith({
+      conversationId: "test-conversation-id",
+      enabled: true,
+    });
+  });
+
+  it("offers no dynamic workflow switch when the session lacks it", () => {
+    sessionModelsMock.mockReturnValue(CLAUDE_MODELS);
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "test-conversation-id",
+        agent_kind: "acp",
+        acp_server: "claude-code",
+        llm_model: "opus[1m]",
+        acp_ultracode_supported: false,
+      },
+    });
+
+    renderWithProviders(<ChatInputModel />);
+    fireEvent.click(screen.getByTestId("chat-input-llm-model"));
+
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it.each([undefined, []])(
