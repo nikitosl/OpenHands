@@ -22,6 +22,7 @@ import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation"
 import { I18nKey } from "#/i18n/declaration";
 import { formControlMultilineFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
+import { BacklogItemDetails } from "./conversation-backlog-details";
 import { BacklogStageBadge } from "./conversation-backlog-stage";
 
 export const BACKLOG_SMALL_BUTTON_CLASSNAME = cn(
@@ -78,7 +79,6 @@ interface ConversationBacklogPanelProps {
   onDraftChange: (draft: string) => void;
   /** Absent when the panel is inline (context rail) and cannot be closed. */
   onClose?: () => void;
-  onOpenDetails: (id: string) => void;
   variant?: "popover" | "inline";
 }
 
@@ -88,7 +88,6 @@ export function ConversationBacklogPanel({
   draft,
   onDraftChange,
   onClose,
-  onOpenDetails,
   variant = "popover",
 }: ConversationBacklogPanelProps) {
   const { t } = useTranslation("openhands");
@@ -103,21 +102,26 @@ export function ConversationBacklogPanel({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const { draggedId, dragSourceProps, dropTargetProps, dropLineClassName } =
     useDragReorder((id, targetId, position) =>
       move.mutate({ id, targetId, position }),
     );
 
-  // Only "Backlog" cards can be reordered and selected, in file order.
+  // Any card can be selected; only "Backlog" cards can be reordered.
   const queued = query.data?.filter((item) => item.stage === "backlog") ?? [];
-  const selected = queued.filter((item) => selectedIds.has(item.id));
+  const selected = query.data?.filter((item) => selectedIds.has(item.id)) ?? [];
 
-  const toggleSelected = (id: string) =>
-    setSelectedIds((current) => {
+  const toggleIn = (setIds: typeof setSelectedIds) => (id: string) =>
+    setIds((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  const toggleSelected = toggleIn(setSelectedIds);
+  const toggleExpanded = toggleIn(setExpandedIds);
   const clearSelection = () => {
     setSelectedIds(new Set());
     setIsConfirmingDelete(false);
@@ -310,14 +314,24 @@ export function ConversationBacklogPanel({
   };
 
   const renderItem = (item: BacklogItem) => {
-    const isQueued = item.stage === "backlog";
+    const isExpanded = expandedIds.has(item.id);
+    // An expanded card is not draggable, so its text can be selected.
+    const isDraggable = item.stage === "backlog" && !isExpanded;
     const title = (
       <button
         type="button"
         className="flex w-full items-start gap-2 text-left"
-        onClick={() => onOpenDetails(item.id)}
+        onClick={() => toggleExpanded(item.id)}
+        aria-expanded={isExpanded}
         data-testid={`backlog-item-${item.id}`}
       >
+        <ChevronRight
+          className={cn(
+            "mt-1 size-3 shrink-0 text-muted transition-transform",
+            isExpanded && "rotate-90 text-contrast",
+          )}
+          aria-hidden
+        />
         <BacklogStageBadge stage={item.stage} />
         <span
           className={cn(
@@ -334,14 +348,15 @@ export function ConversationBacklogPanel({
         key={item.id}
         className={cn(
           "rounded-md p-2.5 hover:bg-contrast/5",
-          isQueued && "cursor-grab",
+          isDraggable && "cursor-grab",
+          isExpanded && "bg-contrast/5",
           selectedIds.has(item.id) && "bg-contrast/5",
           draggedId === item.id && "opacity-50",
           dropLineClassName(item.id),
         )}
         data-testid={`backlog-card-${item.id}`}
         data-item-id={item.id}
-        {...(isQueued
+        {...(isDraggable
           ? {
               ...dragSourceProps(item.id),
               ...dropTargetProps(item.id),
@@ -350,24 +365,21 @@ export function ConversationBacklogPanel({
             }
           : {})}
       >
-        {isQueued ? (
-          <div className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-3.5 shrink-0 cursor-pointer"
-              checked={selectedIds.has(item.id)}
-              onChange={() => toggleSelected(item.id)}
-              aria-label={t(I18nKey.CONVERSATION$BACKLOG_SELECT_ITEM, {
-                title: item.title,
-              })}
-              data-testid={`backlog-select-${item.id}`}
-            />
-            <div className="min-w-0 flex-1">{title}</div>
-          </div>
-        ) : (
-          title
-        )}
+        <div className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-3.5 shrink-0 cursor-pointer"
+            checked={selectedIds.has(item.id)}
+            onChange={() => toggleSelected(item.id)}
+            aria-label={t(I18nKey.CONVERSATION$BACKLOG_SELECT_ITEM, {
+              title: item.title,
+            })}
+            data-testid={`backlog-select-${item.id}`}
+          />
+          <div className="min-w-0 flex-1">{title}</div>
+        </div>
         {renderMeta(item)}
+        {isExpanded ? <BacklogItemDetails item={item} /> : null}
       </li>
     );
   };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
@@ -11,7 +11,6 @@ import {
   formControlMutedHoverClassName,
   formControlTransitionClassName,
 } from "#/utils/form-control-classes";
-import { ConversationBacklogDetails } from "./conversation-backlog-details";
 import { ConversationBacklogPanel } from "./conversation-backlog-panel";
 
 /** Same 28px header button as Git actions. */
@@ -32,14 +31,10 @@ export function ConversationBacklogToggle() {
   const { t } = useTranslation("openhands");
   const { data: conversation } = useActiveConversation();
   const [isOpen, setIsOpen] = useState(false);
-  const [detailsId, setDetailsId] = useState<string | null>(null);
   // Lives here, not in the panel, so closing the panel keeps unsent text.
   const [draft, setDraft] = useState("");
-  // The details drawer is portaled out of this container; clicks in it are not "outside".
-  const detailsRef = useRef<HTMLElement>(null);
-  const containerRef = useClickOutsideElement<HTMLDivElement>(
-    () => setIsOpen(false),
-    detailsRef,
+  const containerRef = useClickOutsideElement<HTMLDivElement>(() =>
+    setIsOpen(false),
   );
 
   // The selected workspace is the repo the user picked; worktree
@@ -48,24 +43,19 @@ export function ConversationBacklogToggle() {
     conversation?.selected_workspace?.trim() ||
     conversation?.workspace?.working_dir?.trim() ||
     null;
-  const backlog = useBacklog(workingDir, {
-    poll: isOpen || detailsId !== null,
-  });
-  const details = backlog.query.data?.find((item) => item.id === detailsId);
+  const backlog = useBacklog(workingDir, { poll: isOpen });
   const openCount = backlog.query.data?.filter(
     (item) => item.stage !== "done",
   ).length;
 
   useEffect(() => {
-    if (!isOpen && !detailsId) return undefined;
+    if (!isOpen) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setIsOpen(false);
-      setDetailsId(null);
+      if (event.key === "Escape") setIsOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, detailsId]);
+  }, [isOpen]);
 
   if (!workingDir) return null;
 
@@ -77,7 +67,6 @@ export function ConversationBacklogToggle() {
       <button
         type="button"
         onClick={() => {
-          setDetailsId(null);
           if (!isOpen) backlog.query.refetch();
           setIsOpen((open) => !open);
         }}
@@ -106,26 +95,6 @@ export function ConversationBacklogToggle() {
           draft={draft}
           onDraftChange={setDraft}
           onClose={() => setIsOpen(false)}
-          onOpenDetails={(id) => {
-            setIsOpen(false);
-            setDetailsId(id);
-          }}
-        />
-      ) : null}
-      {details ? (
-        <ConversationBacklogDetails
-          drawerRef={detailsRef}
-          item={details}
-          workingDir={workingDir}
-          backlog={backlog}
-          onBack={() => {
-            setDetailsId(null);
-            setIsOpen(true);
-          }}
-          onClose={() => {
-            setDetailsId(null);
-            setIsOpen(true);
-          }}
         />
       ) : null}
     </div>

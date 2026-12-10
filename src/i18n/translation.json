@@ -44621,24 +44621,6 @@
     "ca": "Nova sessió",
     "id": "Sesi baru"
   },
-  "CONVERSATION$BACKLOG_DELETE_CONFIRM": {
-    "en": "Delete this task?",
-    "ja": "このタスクを削除しますか?",
-    "zh-CN": "删除此任务?",
-    "zh-TW": "刪除此任務?",
-    "ko-KR": "이 작업을 삭제할까요?",
-    "no": "Slette denne oppgaven?",
-    "it": "Eliminare questa attività?",
-    "pt": "Excluir esta tarefa?",
-    "es": "¿Eliminar esta tarea?",
-    "ar": "حذف هذه المهمة؟",
-    "fr": "Supprimer cette tâche ?",
-    "tr": "Bu görev silinsin mi?",
-    "de": "Diese Aufgabe löschen?",
-    "uk": "Видалити це завдання?",
-    "ca": "Vols suprimir aquesta tasca?",
-    "id": "Hapus tugas ini?"
-  },
   "CONVERSATION$BACKLOG_SENT_HERE": {
     "en": "Task sent to this session",
     "ja": "タスクをこのセッションに送信しました",
@@ -45106,24 +45088,6 @@
     "uk": "Історія етапів",
     "ca": "Historial d’etapes",
     "id": "Riwayat tahapan"
-  },
-  "CONVERSATION$BACKLOG_SEND_AGAIN_HERE": {
-    "en": "Send again here",
-    "ja": "ここで再送信",
-    "zh-CN": "再次发送到此会话",
-    "zh-TW": "再次傳送到此對話",
-    "ko-KR": "여기로 다시 보내기",
-    "no": "Send på nytt her",
-    "ar": "إعادة الإرسال هنا",
-    "de": "Hier erneut senden",
-    "fr": "Renvoyer ici",
-    "it": "Invia di nuovo qui",
-    "pt": "Enviar novamente aqui",
-    "es": "Volver a enviar aquí",
-    "tr": "Buraya yeniden gönder",
-    "uk": "Надіслати ще раз сюди",
-    "ca": "Torna a enviar aquí",
-    "id": "Kirim lagi ke sini"
   },
   "AUTOMATION_SETUP$ALL_EVENTS": {
     "en": "All events",
