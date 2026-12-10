@@ -23,7 +23,11 @@ import { useMcpGateway } from "#/hooks/query/use-mcp-gateway";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
 import { useWorkspaceFileContent } from "#/hooks/query/use-workspace-file-content";
 import { I18nKey } from "#/i18n/declaration";
-import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
+import {
+  isMcpServiceStatus,
+  type McpGatewayServer,
+  type McpGatewayStatus,
+} from "#/utils/mcp-gateway";
 import { moveRelative } from "#/utils/move-relative";
 import type { ProviderLimits } from "#/utils/subscription-limits";
 import {
@@ -226,7 +230,8 @@ const MCP_STATUS_LABEL: Record<McpGatewayStatus, I18nKey> = {
   expired: I18nKey.CONVERSATION$MCP_STATUS_EXPIRED,
   login_required: I18nKey.CONVERSATION$MCP_STATUS_LOGIN_REQUIRED,
   unreachable: I18nKey.CONVERSATION$MCP_STATUS_UNREACHABLE,
-  local: I18nKey.CONVERSATION$MCP_STATUS_LOCAL,
+  running: I18nKey.CONVERSATION$MCP_STATUS_RUNNING,
+  not_starting: I18nKey.CONVERSATION$MCP_STATUS_NOT_STARTING,
 };
 
 const MCP_STATUS_DOT: Record<McpGatewayStatus, string> = {
@@ -234,8 +239,15 @@ const MCP_STATUS_DOT: Record<McpGatewayStatus, string> = {
   expired: "bg-green-500/50",
   login_required: "bg-yellow-400",
   unreachable: "bg-red-500",
-  local: "bg-muted",
+  running: "bg-green-500",
+  not_starting: "bg-red-500",
 };
+
+/** Servers that answer: remote ones with a working login, service ones that start. */
+export const countMcpConnected = (servers: McpGatewayServer[]) =>
+  servers.filter((server) =>
+    ["connected", "expired", "running"].includes(server.status),
+  ).length;
 
 interface McpGatewayListProps {
   servers: McpGatewayServer[];
@@ -243,7 +255,6 @@ interface McpGatewayListProps {
   error: boolean;
   reconnecting: string | null;
   onReconnect: (name: string) => void;
-  onCheckAll: () => void;
 }
 
 export function SubscriptionLimitsList({
@@ -316,77 +327,103 @@ export function SubscriptionLimitsContent({
   );
 }
 
+function McpServerRow({
+  server,
+  reconnecting,
+  onReconnect,
+}: {
+  server: McpGatewayServer;
+  reconnecting: string | null;
+  onReconnect: (name: string) => void;
+}) {
+  const { t } = useTranslation("openhands");
+  return (
+    <li
+      data-testid={`mcp-server-${server.name}`}
+      data-status={server.status}
+      className="flex items-center gap-2 text-xs"
+    >
+      <span
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          MCP_STATUS_DOT[server.status],
+        )}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-medium text-content">{server.name}</span>
+        <span className="text-muted">
+          {" · "}
+          {t(MCP_STATUS_LABEL[server.status])}
+        </span>
+      </span>
+      {!isMcpServiceStatus(server.status) ? (
+        <button
+          type="button"
+          className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+          disabled={reconnecting !== null}
+          onClick={() => onReconnect(server.name)}
+          aria-label={`${t(I18nKey.CONVERSATION$MCP_RECONNECT)} ${server.name}`}
+        >
+          <RefreshCw
+            className={cn(
+              "size-3",
+              reconnecting === server.name && "animate-spin",
+            )}
+            aria-hidden
+          />
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
 export function McpGatewayList({
   servers,
   isLoading,
   error,
   reconnecting,
   onReconnect,
-  onCheckAll,
 }: McpGatewayListProps) {
   const { t } = useTranslation("openhands");
+  if (servers.length === 0) {
+    return isLoading ? null : (
+      <p className="text-xs text-muted">
+        {t(error ? I18nKey.COMMON$FETCH_ERROR : I18nKey.COMMON$NO_RESULTS)}
+      </p>
+    );
+  }
+  const groups = [
+    {
+      id: "service",
+      title: I18nKey.CONVERSATION$MCP_GROUP_SERVICE,
+      servers: servers.filter((server) => isMcpServiceStatus(server.status)),
+    },
+    {
+      id: "remote",
+      title: I18nKey.CONVERSATION$MCP_GROUP_REMOTE,
+      servers: servers.filter((server) => !isMcpServiceStatus(server.status)),
+    },
+  ].filter((group) => group.servers.length > 0);
   return (
     <div className="space-y-2">
-      {servers.length === 0 && !isLoading ? (
-        <p className="text-xs text-muted">
-          {t(error ? I18nKey.COMMON$FETCH_ERROR : I18nKey.COMMON$NO_RESULTS)}
-        </p>
-      ) : (
-        <ul className="space-y-1.5">
-          {servers.map((server) => (
-            <li
-              key={server.name}
-              data-testid={`mcp-server-${server.name}`}
-              data-status={server.status}
-              className="flex items-center gap-2 text-xs"
-            >
-              <span
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  MCP_STATUS_DOT[server.status],
-                )}
-                aria-hidden
+      {groups.map((group) => (
+        <section key={group.id} data-testid={`mcp-group-${group.id}`}>
+          <h4 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted">
+            {t(group.title)}
+          </h4>
+          <ul className="space-y-1.5">
+            {group.servers.map((server) => (
+              <McpServerRow
+                key={server.name}
+                server={server}
+                reconnecting={reconnecting}
+                onReconnect={onReconnect}
               />
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-medium text-content">{server.name}</span>
-                <span className="text-muted">
-                  {" · "}
-                  {t(MCP_STATUS_LABEL[server.status])}
-                </span>
-              </span>
-              {server.status !== "local" ? (
-                <button
-                  type="button"
-                  className={BACKLOG_SMALL_BUTTON_CLASSNAME}
-                  disabled={reconnecting !== null}
-                  onClick={() => onReconnect(server.name)}
-                  aria-label={`${t(I18nKey.CONVERSATION$MCP_RECONNECT)} ${server.name}`}
-                >
-                  <RefreshCw
-                    className={cn(
-                      "size-3",
-                      reconnecting === server.name && "animate-spin",
-                    )}
-                    aria-hidden
-                  />
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      <button
-        type="button"
-        className={BACKLOG_SMALL_BUTTON_CLASSNAME}
-        disabled={isLoading}
-        onClick={onCheckAll}
-      >
-        <RefreshCw
-          className={cn("size-3", isLoading && "animate-spin")}
-          aria-hidden
-        />
-        {t(I18nKey.CONVERSATION$MCP_CHECK_ALL)}
-      </button>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -509,9 +546,7 @@ export function ConversationContextRail() {
 
   const openBacklog =
     backlog.query.data?.filter((item) => item.stage !== "done") ?? [];
-  const mcpConnected = mcp.servers.filter(
-    (server) => server.status === "connected" || server.status === "expired",
-  ).length;
+  const mcpConnected = countMcpConnected(mcp.servers);
   const highestLimit = [
     ...(limits.data?.flatMap((provider) => provider.windows) ?? []).map(
       (window) => window.usedPercent,
@@ -559,7 +594,6 @@ export function ConversationContextRail() {
             error={mcp.error}
             reconnecting={mcp.reconnecting}
             onReconnect={mcp.reconnect}
-            onCheckAll={mcp.checkAll}
           />
         ),
       },

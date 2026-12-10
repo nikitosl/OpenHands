@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ContextRail,
   ConversationContextRail,
+  countMcpConnected,
   GlobalInstructionsContent,
   InstructionsContent,
   McpGatewayList,
@@ -182,20 +183,19 @@ describe("McpGatewayList", () => {
     { name: "webwiki", status: "connected" as const },
     { name: "knowledge-base", status: "expired" as const },
     { name: "site-watch", status: "login_required" as const },
-    { name: "cian", status: "local" as const },
+    { name: "playwright", status: "running" as const },
+    { name: "delegate", status: "not_starting" as const },
   ];
 
   it("shows each server with its status and a reconnect action", async () => {
     const user = userEvent.setup();
     const onReconnect = vi.fn();
-    const onCheckAll = vi.fn();
     render(
       <McpGatewayList
         servers={servers}
         isLoading={false}
         reconnecting={null}
         onReconnect={onReconnect}
-        onCheckAll={onCheckAll}
         error={false}
       />,
     );
@@ -207,52 +207,82 @@ describe("McpGatewayList", () => {
       within(row).getByRole("button", { name: /CONVERSATION\$MCP_RECONNECT/ }),
     );
     expect(onReconnect).toHaveBeenCalledWith("site-watch");
-
     expect(
-      within(screen.getByTestId("mcp-server-cian")).queryByRole("button"),
+      screen.queryByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
     ).toBeNull();
+  });
 
-    await user.click(
-      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
+  it("lists service servers in their own group, checked but without reconnect", () => {
+    render(
+      <McpGatewayList
+        servers={servers}
+        isLoading={false}
+        reconnecting={null}
+        onReconnect={vi.fn()}
+        error={false}
+      />,
     );
-    expect(onCheckAll).toHaveBeenCalledOnce();
+
+    const service = screen.getByTestId("mcp-group-service");
+    const remote = screen.getByTestId("mcp-group-remote");
+    expect(service).toHaveTextContent("CONVERSATION$MCP_GROUP_SERVICE");
+    expect(remote).toHaveTextContent("CONVERSATION$MCP_GROUP_REMOTE");
+    expect(
+      within(service)
+        .getAllByTestId(/^mcp-server-/)
+        .map((row) => row.dataset.status),
+    ).toEqual(["running", "not_starting"]);
+    expect(within(remote).getAllByTestId(/^mcp-server-/)).toHaveLength(3);
+    expect(screen.getByTestId("mcp-server-playwright")).toHaveTextContent(
+      "CONVERSATION$MCP_STATUS_RUNNING",
+    );
+    expect(screen.getByTestId("mcp-server-delegate")).toHaveTextContent(
+      "CONVERSATION$MCP_STATUS_NOT_STARTING",
+    );
+    expect(within(service).queryByRole("button")).toBeNull();
   });
 
   it("says when no servers are configured", () => {
-    const onCheckAll = vi.fn();
     render(
       <McpGatewayList
         servers={[]}
         isLoading={false}
         reconnecting={null}
         onReconnect={vi.fn()}
-        onCheckAll={onCheckAll}
         error={false}
       />,
     );
 
     expect(screen.getByText("COMMON$NO_RESULTS")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
-    ).toBeVisible();
   });
 
-  it("keeps refresh available when the gateway check fails", () => {
+  it("says when the gateway check fails", () => {
     render(
       <McpGatewayList
         servers={[]}
         isLoading={false}
         reconnecting={null}
         onReconnect={vi.fn()}
-        onCheckAll={vi.fn()}
         error
       />,
     );
 
     expect(screen.getByText("COMMON$FETCH_ERROR")).toBeVisible();
+  });
+});
+
+describe("countMcpConnected", () => {
+  it("counts running service servers alongside connected remote ones", () => {
     expect(
-      screen.getByRole("button", { name: "CONVERSATION$MCP_CHECK_ALL" }),
-    ).toBeVisible();
+      countMcpConnected([
+        { name: "a", status: "connected" },
+        { name: "b", status: "expired" },
+        { name: "c", status: "login_required" },
+        { name: "d", status: "unreachable" },
+        { name: "e", status: "running" },
+        { name: "f", status: "not_starting" },
+      ]),
+    ).toBe(3);
   });
 });
 
