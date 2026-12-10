@@ -37,6 +37,8 @@ import { ThoughtEventMessage } from "./event-message-components/thought-event-me
 import { CollapsibleThinking } from "./event-message-components/collapsible-thinking";
 import { HookExecutionEventMessage } from "./event-message-components/hook-execution-event-message";
 import { CorrectiveNudgeMessage } from "./event-message-components/corrective-nudge-message";
+import { SubtaskResultMessage } from "./event-message-components/subtask-result-message";
+import { parseSubtaskReport } from "./event-content-helpers/subtask-report";
 import {
   createSkillReadyEvent,
   shouldShowSkillReadyEvent,
@@ -388,6 +390,11 @@ function EventMessageComponent({
 
     if (isCorrectiveNudge(messageEvent)) {
       return <CorrectiveNudgeMessage event={messageEvent} />;
+    }
+
+    const subtaskReport = parseSubtaskReport(messageEvent);
+    if (subtaskReport) {
+      return <SubtaskResultMessage report={subtaskReport} />;
     }
 
     // Check if this is a user message that should display a Skill Ready event

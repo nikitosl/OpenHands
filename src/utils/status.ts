@@ -31,6 +31,22 @@ export function canStopRuntime(
   return isExecutionActive(executionStatus) || sandboxStatus === "RUNNING";
 }
 
+/**
+ * Whether a conversation is still in the middle of its work: running, waiting
+ * for a tool confirmation, or waiting for the user to answer a question.
+ * Unlike {@link isExecutionActive}, an idle or finished conversation is not busy.
+ */
+export function isConversationBusy(
+  executionStatus: ExecutionStatus | null | undefined,
+  waitingForAnswer?: boolean,
+): boolean {
+  return (
+    !!waitingForAnswer ||
+    executionStatus === ExecutionStatus.RUNNING ||
+    executionStatus === ExecutionStatus.WAITING_FOR_CONFIRMATION
+  );
+}
+
 export function isExecutionPaused(
   status: ExecutionStatus | null | undefined,
 ): boolean {

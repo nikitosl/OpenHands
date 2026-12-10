@@ -1,5 +1,5 @@
 import React from "react";
-import { Pin } from "lucide-react";
+import { ChevronDown, ChevronRight, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ACPModelOption } from "#/constants/acp-providers";
 import { useTracking } from "#/hooks/use-tracking";
@@ -24,6 +24,20 @@ import { ConversationCardFooter } from "./conversation-card-footer";
 import { ConversationStatusBadges } from "./conversation-status-badges";
 import { isMissingSandboxStatus } from "#/utils/conversation-archive-status";
 import { useDownloadConversation } from "#/hooks/use-download-conversation";
+import { ConversationAgentTag } from "../conversation-agent-tag";
+import {
+  ConversationSubtaskDots,
+  type SubtaskDotState,
+} from "../conversation-subtask-dots";
+
+/** The direct children of a parent row and whether they are listed below it. */
+export interface ConversationCardSubConversations {
+  expanded: boolean;
+  onToggle: () => void;
+  /** Id of the element that lists the children while expanded. */
+  regionId: string;
+  children: readonly SubtaskDotState[];
+}
 
 interface ConversationCardProps {
   onClick?: () => void;
@@ -89,6 +103,11 @@ interface ConversationCardProps {
   isShared?: boolean;
   /** Adds a "Share with Org users" switch to the menu; receives the new state. */
   onToggleShared?: (isShared: boolean) => void;
+  /**
+   * Present on a parent row: a chevron at the start of the row expands or
+   * collapses its children, and the collapsed row shows their status dots.
+   */
+  subConversations?: ConversationCardSubConversations;
 }
 
 export function ConversationCard({
@@ -130,6 +149,7 @@ export function ConversationCard({
   alwaysShowPinIcon = false,
   isShared = false,
   onToggleShared,
+  subConversations,
 }: ConversationCardProps) {
   const { t } = useTranslation("openhands");
   const { trackDownloadVsCodeButtonClicked } = useTracking();
@@ -253,6 +273,14 @@ export function ConversationCard({
     onContextMenuToggle?.(false);
   };
 
+  const handleToggleSubConversations = (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    subConversations?.onToggle();
+  };
+
   const handleTogglePin = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -317,6 +345,25 @@ export function ConversationCard({
     >
       <div className="flex items-center w-full min-w-0">
         <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
+          {subConversations ? (
+            <button
+              type="button"
+              data-testid={`conversation-sub-conversations-toggle-${conversationId}`}
+              aria-expanded={subConversations.expanded}
+              aria-controls={subConversations.regionId}
+              aria-label={t(I18nKey.CONVERSATION_PANEL$SUB_CONVERSATIONS, {
+                count: subConversations.children.length,
+              })}
+              onClick={handleToggleSubConversations}
+              className="-ml-1.5 -mr-1 flex shrink-0 cursor-pointer items-center justify-center rounded text-muted hover:text-contrast"
+            >
+              {subConversations.expanded ? (
+                <ChevronDown size={14} aria-hidden />
+              ) : (
+                <ChevronRight size={14} aria-hidden />
+              )}
+            </button>
+          ) : null}
           <ConversationCardHeader
             title={title}
             titlePending={titlePending}
@@ -331,6 +378,13 @@ export function ConversationCard({
             lastUpdatedAt={lastUpdatedAt}
             isActive={isActive}
           />
+          {subConversations && !subConversations.expanded ? (
+            <ConversationSubtaskDots
+              parentId={conversationId}
+              subtasks={subConversations.children}
+            />
+          ) : null}
+          <ConversationAgentTag agentKind={agentKind} acpServer={acpServer} />
           {sandboxStatus === "ERROR" && !effectiveArchived && (
             <ConversationStatusBadges />
           )}
