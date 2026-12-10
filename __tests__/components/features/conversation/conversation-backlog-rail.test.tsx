@@ -169,20 +169,18 @@ describe("ConversationBacklogRail", () => {
     );
   });
 
-  it("opens item details and returns to the list", async () => {
+  it("expands and collapses an item in place", async () => {
     const user = userEvent.setup();
     renderWithProviders(<RailHarness />);
 
     await user.click(await screen.findByTestId("backlog-item-c3"));
-    const details = screen.getByTestId("conversation-backlog-details");
+    const details = screen.getByTestId("backlog-details-c3");
     expect(
       within(details).getByText("React to incoming messages"),
     ).toBeInTheDocument();
-
-    await user.click(screen.getByTestId("backlog-details-back"));
     expect(screen.queryByTestId("conversation-backlog-details")).toBeNull();
-    expect(
-      screen.getByTestId("conversation-backlog-panel"),
-    ).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("backlog-item-c3"));
+    expect(screen.queryByTestId("backlog-details-c3")).toBeNull();
   });
 });

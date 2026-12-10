@@ -257,27 +257,33 @@ describe("ConversationBacklogToggle", () => {
     expect(navigate).toHaveBeenCalledWith("/conversations/conv-8");
   });
 
-  it("opens read-only details with conversations, links, artifacts and history", async () => {
+  it("expands a card in place with conversations, links, artifacts and history", async () => {
     loadBacklog.mockResolvedValue([IN_REVIEW]);
     const navigate = vi.fn();
     const user = await openPanel(navigate);
+    const toggle = await screen.findByTestId("backlog-item-c3");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("backlog-details-c3")).not.toBeInTheDocument();
 
-    await user.click(await screen.findByTestId("backlog-item-c3"));
+    await user.click(toggle);
 
-    const details = screen.getByTestId("conversation-backlog-details");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.queryByTestId("conversation-backlog-panel"),
+      screen.getByTestId("conversation-backlog-panel"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("conversation-backlog-details"),
     ).not.toBeInTheDocument();
+    const details = within(screen.getByTestId("backlog-card-c3")).getByTestId(
+      "backlog-details-c3",
+    );
     expect(
       within(details).getByText("React to incoming messages"),
     ).toBeInTheDocument();
-    const current = within(details).getByTestId("backlog-stage-mr");
-    expect(current).toHaveAttribute("aria-current", "step");
-    expect(
-      within(details).queryByRole("button", {
-        name: "CONVERSATION$BACKLOG_STAGE_DONE",
-      }),
-    ).not.toBeInTheDocument();
+    expect(within(details).getByTestId("backlog-stage-mr")).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
     expect(
       within(details).getByRole("link", { name: /!42 reactions/ }),
     ).toHaveAttribute("href", "https://git/mr/42");
@@ -290,58 +296,44 @@ describe("ConversationBacklogToggle", () => {
     expect(
       within(details).getAllByTestId("backlog-history-entry"),
     ).toHaveLength(2);
+    expect(
+      within(details).queryByRole("button", { name: "BUTTON$DELETE" }),
+    ).not.toBeInTheDocument();
 
     await user.click(
       within(details).getByRole("button", { name: /First try/ }),
     );
     expect(navigate).toHaveBeenCalledWith("/conversations/conv-7");
+    expect(screen.getByTestId("backlog-details-c3")).toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("backlog-details-c3")).not.toBeInTheDocument();
   });
 
-  it("returns from details to the list", async () => {
-    loadBacklog.mockResolvedValue([IN_REVIEW]);
+  it("keeps several cards expanded at once", async () => {
     const user = await openPanel();
 
-    await user.click(await screen.findByTestId("backlog-item-c3"));
-    await user.click(screen.getByTestId("backlog-details-back"));
+    await user.click(await screen.findByTestId("backlog-item-a1"));
+    await user.click(screen.getByTestId("backlog-item-b2"));
 
-    expect(
-      screen.queryByTestId("conversation-backlog-details"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByTestId("conversation-backlog-panel"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("backlog-details-a1")).toBeInTheDocument();
+    expect(screen.getByTestId("backlog-details-b2")).toBeInTheDocument();
   });
 
-  it("returns to the list when the details are closed", async () => {
-    loadBacklog.mockResolvedValue([IN_REVIEW]);
+  it("selects and deletes a task that is already in progress", async () => {
+    loadBacklog.mockResolvedValue([IN_REVIEW, ITEM]);
+    removeBacklogItem.mockResolvedValue([ITEM]);
     const user = await openPanel();
 
-    await user.click(await screen.findByTestId("backlog-item-c3"));
-    await user.click(screen.getByRole("button", { name: "BUTTON$CLOSE" }));
-
-    expect(
-      screen.queryByTestId("conversation-backlog-details"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByTestId("conversation-backlog-panel"),
-    ).toBeInTheDocument();
-  });
-
-  it("deletes an item from its details after confirmation", async () => {
-    loadBacklog.mockResolvedValue([IN_REVIEW]);
-    removeBacklogItem.mockResolvedValue([]);
-    const user = await openPanel();
-
-    await user.click(await screen.findByTestId("backlog-item-c3"));
-    await user.click(screen.getByTestId("backlog-delete-c3"));
-    await user.click(screen.getByTestId("backlog-delete-confirm-c3"));
-
-    expect(removeBacklogItem).toHaveBeenCalledWith("/repo", "c3");
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId("conversation-backlog-details"),
-      ).not.toBeInTheDocument(),
+    await user.click(await screen.findByTestId("backlog-select-c3"));
+    expect(screen.getByTestId("backlog-card-c3")).not.toHaveAttribute(
+      "draggable",
     );
+    await user.click(screen.getByTestId("backlog-selection-delete"));
+    await user.click(screen.getByTestId("backlog-selection-delete-confirm"));
+
+    expect(removeBacklogItem).toHaveBeenCalledWith("/repo", ["c3"]);
   });
 
   it("re-reads the backlog every 10 seconds while open to pick up agent edits", async () => {
