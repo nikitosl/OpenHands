@@ -118,6 +118,16 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
       <NavigationLink
         to={href}
         onClick={(event) => {
+          // A lead row opens its conversation and shows its subtasks; once
+          // open, clicking it again only folds or unfolds the subtasks.
+          if (subConversations && isActive) {
+            event.preventDefault();
+            subConversations.onToggle();
+            return;
+          }
+          if (subConversations && !subConversations.expanded) {
+            subConversations.onToggle();
+          }
           onClose?.();
           if (
             !event.defaultPrevented &&

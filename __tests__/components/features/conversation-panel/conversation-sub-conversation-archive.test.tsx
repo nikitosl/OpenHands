@@ -171,9 +171,7 @@ describe("ConversationPanel archiving a conversation with subtasks", () => {
     ]);
     renderConversationPanel();
     await screen.findByText("Parent");
-    await user.click(
-      screen.getByTestId("conversation-sub-conversations-toggle-parent"),
-    );
+    await user.click(screen.getByText("Parent"));
     await screen.findByText("Child");
 
     await openMenuAndClick(user, "Child", "archive-button");

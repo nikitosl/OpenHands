@@ -494,7 +494,7 @@ describe("Sidebar", () => {
     const sidebar = getDesktopSidebar(false);
 
     // Assert
-    expect(sidebar).toHaveClass("md:w-75", "md:min-w-75");
+    expect(sidebar).toHaveClass("md:w-85", "md:min-w-85");
     expect(screen.queryByTestId("sidebar-resize-handle")).toBeNull();
   });
 

@@ -102,6 +102,25 @@ describe("ConversationCard", () => {
     expect(card).toHaveTextContent(timeRegex);
   });
 
+  it("keeps the time in a fixed-width column so agent labels line up", () => {
+    // "2m", "12s" and "22h" differ in width; a fixed column keeps the agent
+    // label just before it at the same x on every row.
+    renderWithProviders(
+      <ConversationCard
+        onDelete={onDelete}
+        onChangeTitle={onChangeTitle}
+        title="Conversation 1"
+        selectedRepository={null}
+        lastUpdatedAt="2021-10-01T12:00:00Z"
+        agentKind="acp"
+        acpServer="codex"
+      />,
+    );
+
+    const timeLabel = screen.getByRole("time").parentElement!;
+    expect(timeLabel).toHaveClass("w-8", "text-right");
+  });
+
   it("should render the selectedRepository if available", () => {
     const { rerender } = renderWithProviders(
       <ConversationCard
