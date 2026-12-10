@@ -29,11 +29,24 @@ function makeHome() {
   const harness = join(home, "harness");
   mkdirSync(bin);
   mkdirSync(join(harness, ".rulesync-local"), { recursive: true });
+  // Answers `initialize` like a real stdio MCP server, then stays up.
+  const fakeServer = join(bin, "fake-mcp.mjs");
+  writeFileSync(
+    fakeServer,
+    `import readline from "node:readline";
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id } = JSON.parse(line);
+  console.log(JSON.stringify({ jsonrpc: "2.0", id, result: {} }));
+});
+setInterval(() => {}, 1000);
+`,
+  );
   writeFileSync(
     join(harness, ".rulesync-local", "mcp.json"),
     JSON.stringify({
       mcpServers: {
-        local: { type: "stdio", command: "python", args: ["server.py"] },
+        local: { type: "stdio", command: "node", args: [fakeServer] },
+        broken: { type: "stdio", command: "false" },
         "with-token": {
           type: "stdio",
           command: "npx",
@@ -155,7 +168,8 @@ describe("MCP_GATEWAY_STATUS_COMMAND", () => {
     expect(stdout).not.toContain(FAKE_TOKEN);
     expect(stdout).not.toContain("127.0.0.1");
     expect(parseMcpGatewayStatus(stdout)).toEqual([
-      { name: "local", status: "local" },
+      { name: "local", status: "running" },
+      { name: "broken", status: "not_starting" },
       { name: "with-token", status: "unreachable" },
       { name: "no-token", status: "login_required" },
     ]);

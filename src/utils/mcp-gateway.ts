@@ -1,5 +1,14 @@
 export type McpGatewayStatus =
-  "connected" | "expired" | "login_required" | "unreachable" | "local";
+  | "connected"
+  | "expired"
+  | "login_required"
+  | "unreachable"
+  | "running"
+  | "not_starting";
+
+/** Service servers run as local processes inside each agent: no login. */
+export const isMcpServiceStatus = (status: McpGatewayStatus) =>
+  status === "running" || status === "not_starting";
 
 export interface McpGatewayServer {
   name: string;
@@ -11,7 +20,8 @@ const STATUSES: McpGatewayStatus[] = [
   "expired",
   "login_required",
   "unreachable",
-  "local",
+  "running",
+  "not_starting",
 ];
 
 // Shared by both scripts: the cross-agent MCP gateway is declared in the
@@ -52,12 +62,64 @@ const remoteOf = (server) => {
 // Runs on the local Agent Server. Prints one JSON line per server with its
 // name and status only: tokens stay inside the script, and every failure
 // reduces to a status. Tokens are never refreshed here because rotating them
-// would invalidate the ones mcp-remote holds.
+// would invalidate the ones mcp-remote holds. A service server (any other
+// stdio server) is started on its own, asked to `initialize` and stopped:
+// that answers whether it starts, with no tool call and so no side effects.
 const STATUS_SCRIPT = String.raw`
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 const TIMEOUT_MS = 8000;
+const SERVICE_TIMEOUT_MS = 15000;
+const initialize = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "agent-canvas", version: "1" },
+  },
+};
+const probeService = (server) =>
+  new Promise((resolve) => {
+    let child;
+    let settled = false;
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {}
+      resolve(status);
+    };
+    const timer = setTimeout(() => finish("not_starting"), SERVICE_TIMEOUT_MS);
+    try {
+      child = spawn(server.command, server.args ?? [], {
+        detached: true,
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+    } catch {
+      finish("not_starting");
+      return;
+    }
+    child.on("error", () => finish("not_starting"));
+    child.on("exit", () => finish("not_starting"));
+    child.stdin.on("error", () => {});
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      try {
+        if (JSON.parse(line).id === 1) finish("running");
+      } catch {}
+    });
+    child.stdin.write(JSON.stringify(initialize) + "\n");
+  });
 const statusOf = async (server) => {
   const remote = remoteOf(server);
-  if (!remote) return "local";
+  if (!remote) {
+    return typeof server?.command === "string"
+      ? probeService(server)
+      : "not_starting";
+  }
   const hash = createHash("md5").update(remote.url).digest("hex");
   const tokens = readJson(
     join(homedir(), ".mcp-auth", "mcp-remote-v1", hash + "_tokens.json"),
@@ -71,16 +133,7 @@ const statusOf = async (server) => {
         Accept: "application/json, text/event-stream",
         Authorization: "Bearer " + tokens.access_token,
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "agent-canvas", version: "1" },
-        },
-      }),
+      body: JSON.stringify(initialize),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     await response.body?.cancel();

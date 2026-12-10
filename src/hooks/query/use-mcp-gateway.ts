@@ -92,6 +92,5 @@ export const useMcpGateway = () => {
     error: query.isError,
     reconnecting,
     reconnect,
-    checkAll: () => query.refetch(),
   };
 };
