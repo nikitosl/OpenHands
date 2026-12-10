@@ -29,7 +29,7 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
-import { isConversationBusy, isExecutionActive } from "#/utils/status";
+import { isExecutionActive } from "#/utils/status";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation";
 import { ConversationPanelRow } from "./conversation-panel-row";
@@ -47,10 +47,6 @@ import {
   ConversationSubConversationGroup,
   type SubConversationRowState,
 } from "./conversation-sub-conversation-group";
-import {
-  ArchiveBlockedModal,
-  type ArchiveBlockedSubtask,
-} from "./archive-blocked-modal";
 import {
   applyAutomationConversationFilter,
   applyGroupFolderOrder,
@@ -127,11 +123,6 @@ export function ConversationPanel({
     confirmExitConversationModalVisible,
     setConfirmExitConversationModalVisible,
   ] = React.useState(false);
-  // Set when archiving was refused because subtasks are still working.
-  const [archiveBlocked, setArchiveBlocked] = React.useState<{
-    title: string;
-    subtasks: ArchiveBlockedSubtask[];
-  } | null>(null);
   const [confirmDeleteAllVisible, setConfirmDeleteAllVisible] =
     React.useState(false);
   const [deleteAllPreparation, setDeleteAllPreparation] = React.useState<
@@ -1098,32 +1089,16 @@ export function ConversationPanel({
     [],
   );
 
-  // A conversation is archived together with its whole subtask tree, and
-  // only once none of its subtasks is still working.
+  // A conversation is archived together with its whole subtask tree, even
+  // while subtasks are still working: whether to wait is the user's call.
   const handleArchiveProject = React.useCallback(
-    (conversationId: string, title?: string) => {
+    (conversationId: string) => {
       const conversation = allLoadedConversations.find(
         (candidate) => candidate.id === conversationId,
       );
       const descendants = getLoadedDescendants(conversationId).filter(
         (descendant) => !isRowArchived(descendant),
       );
-      const busyDescendants = descendants.filter((descendant) =>
-        isConversationBusy(
-          descendant.execution_status,
-          descendant.waiting_for_answer,
-        ),
-      );
-      if (busyDescendants.length > 0) {
-        setArchiveBlocked({
-          title: title ?? conversation?.title ?? conversationId,
-          subtasks: busyDescendants.map((descendant) => ({
-            conversation: descendant,
-            title: getTitle(descendant.id, descendant.title).title,
-          })),
-        });
-        return;
-      }
       const targets = [
         { id: conversationId, tags: conversation?.tags },
         ...descendants,
@@ -1151,7 +1126,6 @@ export function ConversationPanel({
       allLoadedConversations,
       currentConversationId,
       getLoadedDescendants,
-      getTitle,
       isRowArchived,
       navigate,
       removeArchivedConversation,
@@ -1860,14 +1834,6 @@ export function ConversationPanel({
             setConfirmDeleteAllVisible(false);
           }}
           onCancel={handleCancelDeleteAll}
-        />
-      )}
-
-      {archiveBlocked && (
-        <ArchiveBlockedModal
-          conversationTitle={archiveBlocked.title}
-          subtasks={archiveBlocked.subtasks}
-          onClose={() => setArchiveBlocked(null)}
         />
       )}
 

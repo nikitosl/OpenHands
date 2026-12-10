@@ -70,7 +70,7 @@ const archivedIds = () =>
 describe("ConversationPanel archiving a conversation with subtasks", () => {
   setupConversationPanelTest();
 
-  it("refuses to archive while a subtask is busy and lists the busy subtasks", async () => {
+  it("archives the whole tree even while subtasks are working or waiting", async () => {
     const user = userEvent.setup();
     serveConversations([
       createMockConversation({ id: "parent", title: "Parent" }),
@@ -103,24 +103,16 @@ describe("ConversationPanel archiving a conversation with subtasks", () => {
 
     await openMenuAndClick(user, "Parent", "archive-button");
 
-    const modal = await screen.findByTestId("archive-blocked-modal");
-    const subtasks = within(modal).getAllByTestId("archive-blocked-subtask");
-    expect(subtasks.map((row) => row.dataset.conversationId)).toEqual([
-      "running",
-      "asking",
-    ]);
-    expect(subtasks[0]).toHaveTextContent("Running Child");
-    expect(subtasks[0]).toHaveTextContent("cx");
-    expect(subtasks[0]).toHaveTextContent("AGENT_STATUS$RUNNING_TASK");
-    expect(subtasks[1]).toHaveTextContent("oc");
-    expect(subtasks[1]).toHaveTextContent("PROJECTS$GROUP_NEEDS_YOU");
-    expect(
-      AgentServerConversationService.updateConversationTagFlags,
-    ).not.toHaveBeenCalled();
-
-    await user.click(within(modal).getByTestId("archive-blocked-ok"));
+    // Working subtasks do not hold the archive back: that is the user's call.
+    await waitFor(() =>
+      expect(archivedIds().sort()).toEqual([
+        "asking",
+        "done",
+        "parent",
+        "running",
+      ]),
+    );
     expect(screen.queryByTestId("archive-blocked-modal")).toBeNull();
-    expect(screen.getByText("Parent")).toBeInTheDocument();
   });
 
   it("archives the parent together with every descendant when none is busy", async () => {
