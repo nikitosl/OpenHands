@@ -1362,6 +1362,23 @@ describe("ConversationCard", () => {
       },
     );
 
+    it("gives every agent label the same width so labels line up", () => {
+      renderWithProviders(
+        <ConversationCard
+          title="Conversation 1"
+          selectedRepository={null}
+          lastUpdatedAt="2021-10-01T12:00:00Z"
+          agentKind="acp"
+          acpServer="claude-code"
+        />,
+      );
+
+      expect(screen.getByTestId("conversation-agent-tag")).toHaveClass(
+        "w-5",
+        "text-center",
+      );
+    });
+
     it.each([
       ["an OpenHands", "openhands", null],
       ["an unknown ACP", "acp", "gemini"],
