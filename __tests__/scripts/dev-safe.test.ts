@@ -6,7 +6,7 @@
 // the Node environment has the standard WHATWG URL behavior that honors
 // the file:// base.
 import net from "node:net";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -44,6 +44,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -797,6 +798,88 @@ describe("buildAgentServerCommand", () => {
     ).toThrow(/must be an absolute path/);
   });
 });
+
+describe.skipIf(spawnSync("uvx", ["--version"]).status !== 0)(
+  "buildAgentServerCommand with a real uvx",
+  () => {
+    // Writes a minimal SDK checkout: each workspace package is a setuptools
+    // project whose module lives under the openhands namespace.
+    function writePackage(root: string, name: string, module: string) {
+      const dir = path.join(root, name, "openhands", module);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "__init__.py"), "");
+      writeFileSync(
+        path.join(root, name, "pyproject.toml"),
+        [
+          "[build-system]",
+          'requires = ["setuptools"]',
+          'build-backend = "setuptools.build_meta"',
+          "[project]",
+          `name = "${name}"`,
+          'version = "0.0.1"',
+          ...(name === "openhands-agent-server"
+            ? [
+                "[project.scripts]",
+                'agent-server = "openhands.agent_server.__main__:main"',
+              ]
+            : []),
+        ].join("\n"),
+      );
+    }
+
+    function writeMain(root: string, marker: string) {
+      writeFileSync(
+        path.join(
+          root,
+          "openhands-agent-server/openhands/agent_server/__main__.py",
+        ),
+        [
+          "import openhands.agent_server as package",
+          "def main():",
+          `    print("${marker}", package.__file__)`,
+        ].join("\n"),
+      );
+    }
+
+    function runAgentServer(sdk: string) {
+      const { command, args } = buildAgentServerCommand({
+        OH_AGENT_SERVER_LOCAL_PATH: sdk,
+      });
+      const result = spawnSync(command, args, { encoding: "utf8" });
+      expect(result.stderr).not.toMatch(/error/i);
+      return result.stdout.trim();
+    }
+
+    it(
+      "runs the current checkout source after it changes",
+      () => {
+        // uv used to rerun a cached build of the checkout, so the stand kept
+        // the old agent-server code after the checkout was updated.
+        const sdk = realpathSync(
+          mkdtempSync(path.join(tmpdir(), "sdk-checkout-")),
+        );
+        try {
+          writePackage(sdk, "openhands-agent-server", "agent_server");
+          writePackage(sdk, "openhands-sdk", "sdk");
+          writePackage(sdk, "openhands-tools", "tools");
+          const imported = path.join(
+            sdk,
+            "openhands-agent-server/openhands/agent_server/__init__.py",
+          );
+
+          writeMain(sdk, "before");
+          expect(runAgentServer(sdk)).toBe(`before ${imported}`);
+
+          writeMain(sdk, "after");
+          expect(runAgentServer(sdk)).toBe(`after ${imported}`);
+        } finally {
+          rmSync(sdk, { recursive: true, force: true });
+        }
+      },
+      120_000,
+    );
+  },
+);
 
 describe("buildUvxPythonArgs", () => {
   const defaults = JSON.parse(
