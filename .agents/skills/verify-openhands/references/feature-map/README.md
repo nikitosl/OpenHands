@@ -108,7 +108,7 @@ Maintenance baseline: main@a15ed04c86f8df9fb32e623e50668cdeddbe58b7 (2026-12-09)
   `control-openhands conversation start --workspace qa-repo --prompt ...`. It
   drives Open Workspace and the folder browser, which has no path field
   (`workspace open qa-repo` does only the picking). `--remote` only sets
-  `origin`, which is enough for the repo/branch links and Pull/Push chips;
+  `origin`, which is enough for the repo and branch links;
   on a repo that already exists it still sets or updates `origin` and reports
   `remoteChanged`. A family that needs a remote on the shared repo uses its
   own name instead (`qa-f27-repo`), so F08's `qa-repo` keeps none.
@@ -238,7 +238,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F04 | [Conversation list and folders](F04-conversation-list.md) | sidebar list, View presets, workspace folders, tags, rename/pin/archive/delete, load more | sidebar on every page | several conversations; fixture repos | 44 |
 | F05 | [Composer, slash commands and plan mode](F05-composer.md) | send, drafts, attachments, model pill, slash commands, `/goal`, plan mode, dictation | home and conversation composer | LLM | 30 |
 | F06 | [Agent activity](F06-agent-activity.md) | messages, tool events, thinking, empty state, confirmation mode, stop/resume, errors, branching | `/conversations/<id>` | LLM | 44 |
-| F07 | [Conversation page, header and menu](F07-conversation-page.md) | title rename, status menu, ⋯ menu (skills, hooks, tools, export, download, cost, stop, delete), git bar, overview | sidebar row, URL, `/panel` | LLM; fixture repo; Cloud items blocked | 27 |
+| F07 | [Conversation page, header and menu](F07-conversation-page.md) | title rename, status menu, ⋯ menu (skills, hooks, tools, export, download, cost, stop, delete), Git actions menu, overview | sidebar row, URL, `/panel` | LLM; fixture repo; Cloud items blocked | 25 |
 | F08 | [Workspace drawer: files and changes](F08-workspace-files-and-changes.md) | Files tab, Commits and uncommitted changes, diff viewer, file links in chat | panel toggle, file links | LLM; fixture repo | 35 |
 | F09 | [Settings shell and navigation](F09-settings-shell.md) | settings navigation, phone hub, deep links, backend note | gear, command menu, URLs | baseline; deep links before `llm preset` | 17 |
 | F10 | [LLM profiles](F10-llm-profiles.md) | list, add, edit, rename, duplicate, delete, default, advanced fields, validation | `/settings/llm` | fresh run; DeepSeek key | 35 |
@@ -264,7 +264,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F30 | [Experimental features and reactions](F30-experimental-features.md) | Experimental settings page, flag switches, notice; agent and user emoji reactions, picker placement | `/settings/experimental`, settings navigation, command menu; reactions under messages | LLM; local backend (Cloud hides it) | 7 |
 | F31 | [Factories](F31-factories.md) | Factories list and factory pages, create and rename, the dashboard limited to one factory, moving an automation out of a factory, the experimental switch | sidebar **Factories**, `/factories`, `/factories/<id>`, an automation's actions menu | local backend with Agent Server 1.63.1 or newer and an automation service with factories; member view: blocked | 13 |
 
-31 families, 845 sub-features. `control-openhands map ids` lists every ID with its file.
+31 families, 843 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 

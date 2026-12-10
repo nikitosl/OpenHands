@@ -2734,7 +2734,7 @@ async function cmdFixture({ positional, flags }) {
     ]) {
       execFileSync("git", args, { cwd: dir, env: gitEnv });
     }
-    // A remote URL lets the UI show repo/branch links and Pull/Push chips;
+    // A remote URL lets the UI show repo and branch links;
     // nothing is fetched or pushed.
     if (remote)
       execFileSync("git", ["remote", "add", "origin", remote], { cwd: dir });

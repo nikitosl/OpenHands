@@ -7983,6 +7983,7 @@
       "feature_ids": [
         "F07.git-control-bar"
       ],
+      "map_note": "F07.git-control-bar was removed from the feature map on 2026-12-10 with the chat git control bar; no current map entry tracks this issue.",
       "map_file": ".agents/skills/verify-openhands/references/feature-map/F07-conversation-page.md",
       "basis": "known-issue",
       "reason": "The original Git probe stdout/interleaving that temporarily puts a filename in the branch badge; dirty state alone is not a deterministic trigger.",
