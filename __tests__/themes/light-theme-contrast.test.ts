@@ -117,6 +117,13 @@ it("keeps Light+ backend hosts and uploaded-file details readable on interactive
   );
 });
 
+it("fills Light+ primary buttons with the text ink, not blue", () => {
+  const ink = surfaceColor("light-plus", "--oh-contrast");
+
+  expect(surfaceColor("light-plus", "--oh-color-primary")).toEqual(ink);
+  expect(surfaceColor("light-plus", "--oh-accent")).toEqual(ink);
+});
+
 describe.each(LIGHT_THEMES)("%s shared-control contrast", (theme) => {
   it("keeps filled-button labels readable", () => {
     for (const [fill, label] of [

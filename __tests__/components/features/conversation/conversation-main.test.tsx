@@ -67,14 +67,12 @@ vi.mock("#/components/features/chat/chat-interface", () => {
   const { createPortal } = require("react-dom");
   return {
     ChatInterface: ({
-      showGitControlBar = true,
       showEmptyStateSuggestions = true,
       composerDockTarget = null,
       onDockedComposerSubmit,
       minimalComposer = false,
       composerPlaceholder,
     }: {
-      showGitControlBar?: boolean;
       showEmptyStateSuggestions?: boolean;
       composerDockTarget?: HTMLElement | null;
       onDockedComposerSubmit?: () => void;
@@ -88,7 +86,6 @@ vi.mock("#/components/features/chat/chat-interface", () => {
         <>
           <div
             data-testid="chat-interface"
-            data-show-git-control-bar={showGitControlBar ? "true" : "false"}
             data-show-empty-state-suggestions={
               showEmptyStateSuggestions ? "true" : "false"
             }
@@ -382,10 +379,7 @@ describe("ConversationMain - Layout Transition Stability", () => {
   ])("renders ChatInterface at %s width", (_name, isMobile) => {
     mockIsMobile = isMobile;
     renderConversationMain();
-    expect(screen.getByTestId("chat-interface")).toHaveAttribute(
-      "data-show-git-control-bar",
-      "true",
-    );
+    expect(screen.getByTestId("chat-interface")).toBeInTheDocument();
   });
 
   it.each([
@@ -436,10 +430,6 @@ describe("ConversationMain - Layout Transition Stability", () => {
       screen.getByTestId("automation-setup-conversation-title"),
     ).toHaveTextContent("Daily Morning Haiku");
     expect(screen.getByTestId("automation-setup-create")).toBeInTheDocument();
-    expect(screen.getByTestId("chat-interface")).toHaveAttribute(
-      "data-show-git-control-bar",
-      "false",
-    );
     expect(screen.getByTestId("chat-interface")).toHaveAttribute(
       "data-show-empty-state-suggestions",
       "false",
@@ -495,10 +485,6 @@ describe("ConversationMain - Layout Transition Stability", () => {
     expect(screen.queryByTestId("chat-pane-header")).not.toBeInTheDocument();
     expect(screen.getByTestId("conversation-chat-panel")).not.toHaveClass(
       "hidden",
-    );
-    expect(screen.getByTestId("chat-interface")).toHaveAttribute(
-      "data-show-git-control-bar",
-      "false",
     );
     expect(screen.getByTestId("chat-interface")).toHaveAttribute(
       "data-show-empty-state-suggestions",

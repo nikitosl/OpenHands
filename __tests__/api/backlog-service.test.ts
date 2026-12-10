@@ -14,15 +14,21 @@ import {
   moveBacklogItem,
   parseBacklog,
   removeBacklogItem,
+  updateBacklogItem,
 } from "#/api/backlog-service";
 
 const downloadAsTextMock = vi.fn();
 const uploadTextMock = vi.fn();
+const uploadFileObjectMock = vi.fn();
 const getHomeMock = vi.fn();
 
 vi.mock("@openhands/typescript-client/workspace/remote-workspace", () => ({
   RemoteWorkspace: vi.fn(function RemoteWorkspaceMock() {
-    return { downloadAsText: downloadAsTextMock, uploadText: uploadTextMock };
+    return {
+      downloadAsText: downloadAsTextMock,
+      uploadText: uploadTextMock,
+      uploadFileObject: uploadFileObjectMock,
+    };
   }),
 }));
 
@@ -198,6 +204,7 @@ describe("backlog file access", () => {
     setActiveSelection({ backendId: "local-1" });
     getHomeMock.mockResolvedValue({ home: "/Users/test" });
     uploadTextMock.mockResolvedValue({ success: true });
+    uploadFileObjectMock.mockResolvedValue({ success: true });
   });
 
   it("loads .agent/backlog.json from the working directory", async () => {
@@ -413,5 +420,73 @@ describe("backlog file access", () => {
     await expect(addBacklogItem("/repo", { title: "X" })).rejects.toThrow(
       "read-only",
     );
+  });
+
+  it("saves files attached to a new item next to the backlog and lists them as artifacts", async () => {
+    downloadAsTextMock.mockResolvedValue("[]");
+    const screenshot = new File(["png"], "screen shot.png");
+
+    const [item] = await addBacklogItem("/repo", {
+      title: "Fix export",
+      files: [screenshot],
+    });
+
+    const path = `.agent/backlog-attachments/${item.id}/screen shot.png`;
+    expect(uploadFileObjectMock).toHaveBeenCalledWith(
+      screenshot,
+      `/repo/${path}`,
+    );
+    expect(item.artifacts).toEqual([{ label: "screen shot.png", path }]);
+  });
+
+  it("edits a queued item's text, drops removed attachments and adds new ones", async () => {
+    const queued = {
+      ...ITEM,
+      ...EMPTY_TRACKING,
+      agent_notes: "kept",
+      artifacts: [
+        { label: "old.txt", path: ".agent/backlog-attachments/a1/old.txt" },
+        { label: "log", url: "https://ci/log" },
+      ],
+    };
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([queued]));
+    const csv = new File(["1,2"], "big.csv");
+
+    await updateBacklogItem("/repo", "a1", {
+      title: " Fix login on Safari ",
+      description: "Users see 500\nalso on iPad",
+      artifacts: [{ label: "log", url: "https://ci/log" }],
+      files: [csv],
+    });
+
+    expect(uploadFileObjectMock).toHaveBeenCalledWith(
+      csv,
+      "/repo/.agent/backlog-attachments/a1/big.csv",
+    );
+    expect(JSON.parse(uploadTextMock.mock.calls[0][0])).toEqual([
+      {
+        ...queued,
+        title: "Fix login on Safari",
+        description: "Users see 500\nalso on iPad",
+        artifacts: [
+          { label: "log", url: "https://ci/log" },
+          { label: "big.csv", path: ".agent/backlog-attachments/a1/big.csv" },
+        ],
+      },
+    ]);
+  });
+
+  it("refuses to edit an item the agent has already taken", async () => {
+    downloadAsTextMock.mockResolvedValue(JSON.stringify([TRACKED]));
+
+    await expect(
+      updateBacklogItem("/repo", TRACKED.id, {
+        title: "X",
+        description: "",
+        artifacts: [],
+        files: [],
+      }),
+    ).rejects.toThrow();
+    expect(uploadTextMock).not.toHaveBeenCalled();
   });
 });

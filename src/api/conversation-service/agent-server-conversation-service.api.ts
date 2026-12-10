@@ -426,6 +426,11 @@ function requireDirectConversationInfo(item: unknown): DirectConversationInfo {
     available_models: normalizeAcpModels(item.available_models),
     current_effort: stringOrNull(item.current_effort),
     available_efforts: normalizeAcpEfforts(item.available_efforts),
+    acp_ultracode_supported: item.acp_ultracode_supported === true,
+    acp_current_ultracode:
+      typeof item.acp_current_ultracode === "boolean"
+        ? item.acp_current_ultracode
+        : null,
   };
 }
 
@@ -1382,6 +1387,15 @@ class AgentServerConversationService {
       conversationId,
       effort,
     );
+  }
+
+  static async switchAcpUltracode(
+    conversationId: string,
+    enabled: boolean,
+  ): Promise<void> {
+    await new ConversationClient(
+      getAgentServerClientOptions(),
+    ).switchAcpUltracode(conversationId, enabled);
   }
 }
 

@@ -136,6 +136,8 @@ export interface DirectConversationInfo {
   current_model_name?: string | null;
   available_models?: ACPModelInfo[] | null;
   current_effort?: string | null;
+  acp_ultracode_supported?: boolean;
+  acp_current_ultracode?: boolean | null;
   available_efforts?: ACPEffortOption[] | null;
   workspace?: {
     working_dir?: string | null;
@@ -463,6 +465,8 @@ export function toAppConversation(
       ? toAcpModelOptions(info.available_models)
       : null,
     acp_current_effort: isAcp ? (info.current_effort ?? null) : null,
+    acp_ultracode_supported: isAcp && Boolean(info.acp_ultracode_supported),
+    acp_current_ultracode: isAcp ? (info.acp_current_ultracode ?? null) : null,
     acp_available_efforts: isAcp
       ? toAcpEffortChoices(info.available_efforts)
       : null,

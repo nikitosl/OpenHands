@@ -40,6 +40,8 @@ export interface ChatInputModelState {
   /** The effort row's Agent default chip, or null when it isn't offered. */
   agentDefaultEffortLabel: string | null;
   showAcpPicker: boolean;
+  /** Dynamic workflows in the live session; null when it offers none. */
+  ultracode: boolean | null;
   switchConversationId: string | null;
   /** Whether a picker change is saved to the active profile for later launches. */
   persistsForNewSessions: boolean;
@@ -207,6 +209,10 @@ export function useChatInputModelState({
     selectedEffort,
     agentDefaultEffortLabel,
     showAcpPicker,
+    ultracode:
+      switchConversationId && conversation?.acp_ultracode_supported
+        ? (conversation.acp_current_ultracode ?? false)
+        : null,
     switchConversationId,
     persistsForNewSessions,
     destinationPath,

@@ -22,13 +22,16 @@ import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation"
 import { I18nKey } from "#/i18n/declaration";
 import { formControlMultilineFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
+import {
+  AttachFilesButton,
+  AttachmentChips,
+  BACKLOG_SMALL_BUTTON_CLASSNAME,
+  filesFromDrop,
+} from "./conversation-backlog-attachments";
 import { BacklogItemDetails } from "./conversation-backlog-details";
 import { BacklogStageBadge } from "./conversation-backlog-stage";
 
-export const BACKLOG_SMALL_BUTTON_CLASSNAME = cn(
-  "inline-flex h-7 items-center gap-1 rounded-md border border-control px-2 text-xs text-contrast",
-  "hover:bg-contrast/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
-);
+export { BACKLOG_SMALL_BUTTON_CLASSNAME };
 
 /** Compact brand buttons of the selection bar. */
 const SELECTION_BUTTON_CLASSNAME = "h-7 min-h-7 px-2.5 text-xs";
@@ -97,6 +100,7 @@ export function ConversationBacklogPanel({
   const { busyId, sendHere, sendNew } = useBacklogSend(workingDir, backlog);
 
   const [titleError, setTitleError] = useState(false);
+  const [draftFiles, setDraftFiles] = useState<File[]>([]);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDoneOpen, setIsDoneOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
@@ -157,8 +161,17 @@ export function ConversationBacklogPanel({
       return;
     }
     add.mutate(
-      { title, description: rest.join("\n") },
-      { onSuccess: () => onDraftChange("") },
+      {
+        title,
+        description: rest.join("\n"),
+        ...(draftFiles.length ? { files: draftFiles } : {}),
+      },
+      {
+        onSuccess: () => {
+          onDraftChange("");
+          setDraftFiles([]);
+        },
+      },
     );
   };
 
@@ -379,7 +392,9 @@ export function ConversationBacklogPanel({
           <div className="min-w-0 flex-1">{title}</div>
         </div>
         {renderMeta(item)}
-        {isExpanded ? <BacklogItemDetails item={item} /> : null}
+        {isExpanded ? (
+          <BacklogItemDetails item={item} update={backlog.update} />
+        ) : null}
       </li>
     );
   };
@@ -516,6 +531,13 @@ export function ConversationBacklogPanel({
               addDraft();
             }
           }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            const files = filesFromDrop(event);
+            if (!files.length) return;
+            event.preventDefault();
+            setDraftFiles((current) => [...current, ...files]);
+          }}
           rows={3}
           placeholder={t(I18nKey.CONVERSATION$BACKLOG_NEW_TASK_PLACEHOLDER)}
           aria-label={t(I18nKey.CONVERSATION$BACKLOG_NEW_TASK_PLACEHOLDER)}
@@ -523,8 +545,20 @@ export function ConversationBacklogPanel({
           className={cn(formControlMultilineFieldClassName, "resize-y")}
           data-testid="backlog-new-task"
         />
+        <AttachmentChips
+          names={draftFiles.map((file) => file.name)}
+          onRemove={(index) =>
+            setDraftFiles((current) => current.filter((_, i) => i !== index))
+          }
+        />
         <div className="flex items-center justify-between gap-2">
-          <span role="alert" className="text-xs text-feedback-error">
+          <AttachFilesButton
+            testId="backlog-new-task-files"
+            onFiles={(files) =>
+              setDraftFiles((current) => [...current, ...files])
+            }
+          />
+          <span role="alert" className="mr-auto text-xs text-feedback-error">
             {titleError ? t(I18nKey.CONVERSATION$BACKLOG_TITLE_REQUIRED) : null}
           </span>
           <BrandButton

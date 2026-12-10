@@ -3,15 +3,11 @@ import {
   useEffect,
   useMemo,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import {
   ChevronDown,
-  Circle,
-  CircleCheck,
-  CircleDot,
   CircleGauge,
   FileText,
   ListTodo,
@@ -26,13 +22,9 @@ import { useGlobalInstructions } from "#/hooks/query/use-global-instructions";
 import { useMcpGateway } from "#/hooks/query/use-mcp-gateway";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
 import { useWorkspaceFileContent } from "#/hooks/query/use-workspace-file-content";
-import { useWorkspaceFiles } from "#/hooks/query/use-workspace-files";
 import { I18nKey } from "#/i18n/declaration";
-import { useEventStore } from "#/stores/use-event-store";
-import type { ACPPlanEntry } from "#/types/agent-server/core/events/acp-plan-event";
 import type { McpGatewayServer, McpGatewayStatus } from "#/utils/mcp-gateway";
 import { moveRelative } from "#/utils/move-relative";
-import { getSessionPlan, getTaskStatePaths } from "#/utils/session-plan";
 import type { ProviderLimits } from "#/utils/subscription-limits";
 import {
   formatCompactTokenCount,
@@ -227,128 +219,6 @@ function TextSource({ text }: { text: string | null | undefined }) {
       {text.trim()}
     </pre>
   );
-}
-
-const PLAN_STATUS_ICON = {
-  completed: <CircleCheck className="size-4 text-content" aria-hidden />,
-  in_progress: <CircleDot className="size-4 text-content" aria-hidden />,
-  pending: <Circle className="size-4 text-muted" aria-hidden />,
-} as const;
-
-export function PlanChecklist({ entries }: { entries: ACPPlanEntry[] }) {
-  const { t } = useTranslation("openhands");
-  if (entries.length === 0) {
-    return (
-      <p className="text-xs text-muted">{t(I18nKey.CONVERSATION$PLAN_EMPTY)}</p>
-    );
-  }
-  const done = entries.filter((entry) => entry.status === "completed").length;
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface">
-          <div
-            className="h-full w-(--plan-done-width) rounded-full bg-content"
-            style={
-              {
-                "--plan-done-width": `${(done / entries.length) * 100}%`,
-              } as CSSProperties
-            }
-          />
-        </div>
-        <span
-          data-testid="plan-progress"
-          className="shrink-0 text-3xs text-muted"
-        >
-          {t(I18nKey.CONVERSATION$PLAN_PROGRESS, {
-            done,
-            total: entries.length,
-          })}
-        </span>
-      </div>
-      <ul className="space-y-1.5">
-        {entries.map((entry, index) => (
-          <li
-            // Entries have no id; the agent resends the whole list each time.
-            key={index}
-            data-testid={`plan-entry-${index}`}
-            data-status={entry.status}
-            className="flex items-start gap-2 text-xs"
-          >
-            <span className="mt-px shrink-0">
-              {PLAN_STATUS_ICON[entry.status] ?? PLAN_STATUS_ICON.pending}
-            </span>
-            <span
-              className={cn(
-                entry.status === "completed" && "text-muted line-through",
-                entry.status === "in_progress" && "font-semibold text-content",
-              )}
-            >
-              {entry.content}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-interface PlanContentProps {
-  entries: ACPPlanEntry[];
-  planPath: string | null;
-  planText: string | null | undefined;
-  handoffPath: string | null;
-  handoffText: string | null | undefined;
-}
-
-export function PlanContent({
-  entries,
-  planPath,
-  planText,
-  handoffPath,
-  handoffText,
-}: PlanContentProps) {
-  if (entries.length > 0) return <PlanChecklist entries={entries} />;
-  if (!planText?.trim() && !handoffText?.trim()) {
-    return <PlanChecklist entries={[]} />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {planText?.trim() ? (
-        <section data-testid="durable-plan-content">
-          {planPath ? (
-            <p className="mb-2 break-all font-mono text-3xs text-muted">
-              {planPath}
-            </p>
-          ) : null}
-          <TextSource text={planText} />
-        </section>
-      ) : null}
-      {handoffText?.trim() ? (
-        <section
-          data-testid="durable-handoff-content"
-          className={cn(
-            planText?.trim() && "border-t border-border-subtle pt-3",
-          )}
-        >
-          {handoffPath ? (
-            <p className="mb-2 break-all font-mono text-3xs text-muted">
-              {handoffPath}
-            </p>
-          ) : null}
-          <TextSource text={handoffText} />
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function firstMeaningfulLine(text: string | null | undefined) {
-  return text
-    ?.split("\n")
-    .map((line) => line.replace(/^#+\s*/, "").trim())
-    .find(Boolean);
 }
 
 const MCP_STATUS_LABEL: Record<McpGatewayStatus, I18nKey> = {
@@ -626,30 +496,12 @@ export function InstructionsContent({
 export function ConversationContextRail() {
   const { t } = useTranslation("openhands");
   const { data: conversation } = useActiveConversation();
-  const events = useEventStore((state) => state.events);
-  const plan = useMemo(() => getSessionPlan(events), [events]);
-  const workspaceFiles = useWorkspaceFiles();
   const projectInstructions = useWorkspaceFileContent("AGENTS.md");
   const workingDir =
     conversation?.selected_workspace?.trim() ||
     conversation?.workspace?.working_dir?.trim() ||
     null;
   const backlog = useBacklog(workingDir, { poll: true });
-  const taskStatePaths = useMemo(
-    () =>
-      getTaskStatePaths(
-        backlog.query.data ?? [],
-        conversation?.id,
-        workspaceFiles.data ?? [],
-      ),
-    [backlog.query.data, conversation?.id, workspaceFiles.data],
-  );
-  const durablePlan = useWorkspaceFileContent(taskStatePaths.planPath, {
-    refetchInterval: taskStatePaths.planPath ? 5_000 : false,
-  });
-  const durableHandoff = useWorkspaceFileContent(taskStatePaths.handoffPath, {
-    refetchInterval: taskStatePaths.handoffPath ? 5_000 : false,
-  });
   const limits = useSubscriptionLimits();
   const contextUsage = useContextWindowUsage();
   const mcp = useMcpGateway();
@@ -657,8 +509,6 @@ export function ConversationContextRail() {
 
   const openBacklog =
     backlog.query.data?.filter((item) => item.stage !== "done") ?? [];
-  const planDone = plan.filter((entry) => entry.status === "completed").length;
-  const planCurrent = plan.find((entry) => entry.status === "in_progress");
   const mcpConnected = mcp.servers.filter(
     (server) => server.status === "connected" || server.status === "expired",
   ).length;
@@ -681,37 +531,6 @@ export function ConversationContextRail() {
 
   const blocks = useMemo<ContextRailBlock[]>(
     () => [
-      {
-        id: "plan",
-        icon: <ListTodo aria-hidden />,
-        title: t(I18nKey.COMMON$PLAN),
-        summary:
-          plan.length === 0
-            ? (firstMeaningfulLine(durablePlan.data?.text) ??
-              firstMeaningfulLine(durableHandoff.data?.text) ??
-              taskStatePaths.planPath ??
-              taskStatePaths.handoffPath ??
-              t(I18nKey.CONVERSATION$PLAN_EMPTY_SUMMARY))
-            : [
-                t(I18nKey.CONVERSATION$PLAN_PROGRESS, {
-                  done: planDone,
-                  total: plan.length,
-                }),
-                planCurrent?.content,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-        content: (
-          <PlanContent
-            entries={plan}
-            planPath={taskStatePaths.planPath}
-            planText={durablePlan.data?.text}
-            handoffPath={taskStatePaths.handoffPath}
-            handoffText={durableHandoff.data?.text}
-          />
-        ),
-        defaultOpen: true,
-      },
       {
         id: "backlog",
         icon: <ListTodo aria-hidden />,
@@ -777,8 +596,6 @@ export function ConversationContextRail() {
     ],
     [
       backlog,
-      durableHandoff.data?.text,
-      durablePlan.data?.text,
       globalInstructions.path,
       globalInstructions.text,
       contextUsage,
@@ -788,13 +605,8 @@ export function ConversationContextRail() {
       mcp,
       mcpConnected,
       openBacklog,
-      plan,
-      planCurrent?.content,
-      planDone,
       projectInstructions.data?.text,
       t,
-      taskStatePaths.handoffPath,
-      taskStatePaths.planPath,
       workingDir,
     ],
   );

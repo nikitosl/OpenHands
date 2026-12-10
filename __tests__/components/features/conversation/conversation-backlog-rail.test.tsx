@@ -12,6 +12,7 @@ const {
   addBacklogItem,
   removeBacklogItem,
   attachBacklogConversation,
+  updateBacklogItem,
   send,
   createConversation,
   conversationState,
@@ -23,6 +24,7 @@ const {
   addBacklogItem: vi.fn(),
   removeBacklogItem: vi.fn(),
   attachBacklogConversation: vi.fn(),
+  updateBacklogItem: vi.fn(),
   send: vi.fn(),
   createConversation: vi.fn(),
   conversationState: { value: null as Record<string, unknown> | null },
@@ -37,6 +39,7 @@ vi.mock("#/api/backlog-service", async (importOriginal) => ({
   addBacklogItem,
   removeBacklogItem,
   attachBacklogConversation,
+  updateBacklogItem,
 }));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
@@ -128,6 +131,7 @@ describe("ConversationBacklogRail", () => {
     archivedState.value = false;
     loadBacklog.mockResolvedValue([ITEM, IN_REVIEW, SHIPPED]);
     addBacklogItem.mockResolvedValue([ITEM, IN_REVIEW, SHIPPED, OTHER]);
+    updateBacklogItem.mockResolvedValue([ITEM, IN_REVIEW, SHIPPED]);
     send.mockResolvedValue({ queued: false });
     useConversationStore.setState({ messageToSend: null });
   });
@@ -182,5 +186,78 @@ describe("ConversationBacklogRail", () => {
 
     await user.click(screen.getByTestId("backlog-item-c3"));
     expect(screen.queryByTestId("backlog-details-c3")).toBeNull();
+  });
+
+  it("attaches files to a new task and lets one be removed before adding", async () => {
+    const user = userEvent.setup();
+    const shot = new File(["png"], "shot.png", { type: "image/png" });
+    const log = new File(["log"], "log.txt", { type: "text/plain" });
+    renderWithProviders(<RailHarness />);
+
+    await user.type(await screen.findByTestId("backlog-new-task"), "Fix export");
+    await user.upload(screen.getByTestId("backlog-new-task-files"), [shot, log]);
+    await user.click(
+      screen.getByRole("button", {
+        name: "CONVERSATION$BACKLOG_REMOVE_ATTACHMENT",
+        description: "log.txt",
+      }),
+    );
+    await user.click(screen.getByTestId("backlog-add-submit"));
+
+    await waitFor(() =>
+      expect(addBacklogItem).toHaveBeenCalledWith("/repo", {
+        title: "Fix export",
+        description: "",
+        files: [shot],
+      }),
+    );
+  });
+
+  it("edits a queued item in place and attaches a file to it", async () => {
+    const user = userEvent.setup();
+    const csv = new File(["1,2"], "big.csv", { type: "text/csv" });
+    loadBacklog.mockResolvedValue([
+      { ...ITEM, artifacts: [{ label: "old.txt", path: "old.txt" }] },
+      IN_REVIEW,
+    ]);
+    renderWithProviders(<RailHarness />);
+
+    await user.click(await screen.findByTestId("backlog-item-a1"));
+    const details = screen.getByTestId("backlog-details-a1");
+    await user.click(within(details).getByRole("button", { name: "BUTTON$EDIT" }));
+    const title = within(details).getByTestId("backlog-edit-title");
+    await user.clear(title);
+    await user.type(title, "Fix login on Safari");
+    await user.click(
+      within(details).getByRole("button", {
+        name: "CONVERSATION$BACKLOG_REMOVE_ATTACHMENT",
+        description: "old.txt",
+      }),
+    );
+    await user.upload(within(details).getByTestId("backlog-edit-files"), csv);
+    await user.click(within(details).getByRole("button", { name: "BUTTON$SAVE" }));
+
+    await waitFor(() =>
+      expect(updateBacklogItem).toHaveBeenCalledWith("/repo", "a1", {
+        title: "Fix login on Safari",
+        description: "Users see 500",
+        artifacts: [],
+        files: [csv],
+      }),
+    );
+    expect(within(details).queryByTestId("backlog-edit-title")).toBeNull();
+  });
+
+  it("offers no editing once the agent has taken the item", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RailHarness />);
+
+    await user.click(await screen.findByTestId("backlog-item-c3"));
+
+    expect(
+      within(screen.getByTestId("backlog-details-c3")).queryByRole("button", {
+        name: "BUTTON$EDIT",
+      }),
+    ).toBeNull();
   });
 });

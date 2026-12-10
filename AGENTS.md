@@ -8,6 +8,7 @@
 
 - This checkout is the fork `nikitosl/OpenHands` of `OpenHands/OpenHands`. Branch every change from `main` and merge it through a pull request into `main`.
 - The fork no longer merges upstream. Port a specific upstream fix by hand when it is needed.
+- `@openhands/typescript-client` comes from the sibling fork checkout `../agentic-harness-llm-adapter/clients/typescript` (it has fork-only endpoints such as `switchAcpUltracode`). Build it there (`npm ci && npm run build`) before `npm ci` here, and rebuild it after pulling fork changes to the client.
 - The app runs only as a local web app on macOS: there is no desktop (Electron) build, Docker image, Helm chart, npm publication, or Windows/Linux support.
 
 ## i18n workflow

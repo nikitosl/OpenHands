@@ -1,10 +1,21 @@
-import React from "react";
-import { ExternalLink } from "lucide-react";
+import React, { useState } from "react";
+import { ExternalLink, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BACKLOG_STAGES, type BacklogItem } from "#/api/backlog-service";
+import { BrandButton } from "#/components/features/settings/brand-button";
 import { useNavigation } from "#/context/navigation-context";
+import type { useBacklog } from "#/hooks/query/use-backlog";
 import { I18nKey } from "#/i18n/declaration";
+import {
+  formControlFieldClassName,
+  formControlMultilineFieldClassName,
+} from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
+import {
+  AttachFilesButton,
+  AttachmentChips,
+  BACKLOG_SMALL_BUTTON_CLASSNAME,
+} from "./conversation-backlog-attachments";
 import {
   BACKLOG_STAGE_LABEL_KEYS,
   isKnownStage,
@@ -40,17 +51,150 @@ const formatTime = (value: string) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
 
+type BacklogUpdate = ReturnType<typeof useBacklog>["update"];
+
+/** Edit form of a queued item: its text, kept attachments and new files. */
+function BacklogItemEditor({
+  item,
+  update,
+  onDone,
+}: {
+  item: BacklogItem;
+  update: BacklogUpdate;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation("openhands");
+  const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(item.description);
+  const [artifacts, setArtifacts] = useState(item.artifacts);
+  const [files, setFiles] = useState<File[]>([]);
+
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!title.trim()) return;
+    update.mutate(
+      { id: item.id, edit: { title, description, artifacts, files } },
+      { onSuccess: onDone },
+    );
+  };
+
+  return (
+    <form onSubmit={save} className="mt-3 flex flex-col gap-2">
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        aria-label={t(I18nKey.CONVERSATION$BACKLOG_ITEM_TITLE)}
+        aria-invalid={!title.trim()}
+        className={formControlFieldClassName}
+        data-testid="backlog-edit-title"
+      />
+      <textarea
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        rows={4}
+        aria-label={t(I18nKey.FORM$DESCRIPTION)}
+        className={cn(formControlMultilineFieldClassName, "resize-y")}
+      />
+      <AttachmentChips
+        names={[
+          ...artifacts.map((artifact) => artifact.label || artifact.path || ""),
+          ...files.map((file) => file.name),
+        ]}
+        onRemove={(index) => {
+          if (index < artifacts.length) {
+            setArtifacts((current) => current.filter((_, i) => i !== index));
+          } else {
+            const fileIndex = index - artifacts.length;
+            setFiles((current) => current.filter((_, i) => i !== fileIndex));
+          }
+        }}
+      />
+      <div className="flex items-center justify-end gap-1.5">
+        <AttachFilesButton
+          testId="backlog-edit-files"
+          onFiles={(added) => setFiles((current) => [...current, ...added])}
+        />
+        <span className="flex-1" />
+        <BrandButton
+          type="button"
+          variant="secondary"
+          className="h-7 min-h-7 px-2.5 text-xs"
+          onClick={onDone}
+        >
+          {t(I18nKey.BUTTON$CANCEL)}
+        </BrandButton>
+        <BrandButton
+          type="submit"
+          variant="primary"
+          className="h-7 min-h-7 px-2.5 text-xs"
+          isDisabled={!title.trim() || update.isPending}
+        >
+          {t(I18nKey.BUTTON$SAVE)}
+        </BrandButton>
+      </div>
+    </form>
+  );
+}
+
 /**
  * Everything recorded on one backlog item, shown under its card when the
- * card is expanded. Read-only: actions live in the panel's selection bar.
+ * card is expanded. An item the agent has not taken yet can be edited and
+ * given files here; other actions live in the panel's selection bar.
  */
-export function BacklogItemDetails({ item }: { item: BacklogItem }) {
+export function BacklogItemDetails({
+  item,
+  update,
+}: {
+  item: BacklogItem;
+  update: BacklogUpdate;
+}) {
   const { t } = useTranslation("openhands");
   const { navigate } = useNavigation();
+  const [isEditing, setIsEditing] = useState(false);
   const latestConversationId = item.conversations.at(-1)?.id;
+  const isQueued = item.stage === "backlog";
+
+  if (isEditing) {
+    return (
+      <div data-testid={`backlog-details-${item.id}`}>
+        <BacklogItemEditor
+          item={item}
+          update={update}
+          onDone={() => setIsEditing(false)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mt-3" data-testid={`backlog-details-${item.id}`}>
+      {isQueued ? (
+        <div className="mb-3 flex gap-1.5">
+          <button
+            type="button"
+            className={BACKLOG_SMALL_BUTTON_CLASSNAME}
+            onClick={() => setIsEditing(true)}
+          >
+            <Pencil className="size-3" aria-hidden />
+            {t(I18nKey.BUTTON$EDIT)}
+          </button>
+          <AttachFilesButton
+            testId={`backlog-attach-${item.id}`}
+            disabled={update.isPending}
+            onFiles={(files) =>
+              update.mutate({
+                id: item.id,
+                edit: {
+                  title: item.title,
+                  description: item.description,
+                  artifacts: item.artifacts,
+                  files,
+                },
+              })
+            }
+          />
+        </div>
+      ) : null}
       <ol
         className="flex gap-1"
         aria-label={t(I18nKey.CONVERSATION$BACKLOG_STAGES_HINT)}

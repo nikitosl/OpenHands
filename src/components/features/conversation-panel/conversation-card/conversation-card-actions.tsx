@@ -6,6 +6,7 @@ import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { canStopRuntime, isExecutionPaused } from "#/utils/status";
 import type { SandboxStatus } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
+import { useConversationReadStore } from "#/stores/conversation-read-store";
 import { ConversationCardContextMenu } from "./conversation-card-context-menu";
 import { EllipsisButton } from "../ellipsis-button";
 import { AppearancePortal } from "#/components/shared/appearance-portal";
@@ -55,6 +56,12 @@ export function ConversationCardActions({
   const isPaused = isExecutionPaused(executionStatus);
   const canStop = canStopRuntime(executionStatus, sandboxStatus);
   const anchorRef = useRef<HTMLButtonElement>(null);
+  const isMarkedUnread = useConversationReadStore((state) =>
+    Boolean(conversationId && state.markedUnread[conversationId]),
+  );
+  const setMarkedUnread = useConversationReadStore(
+    (state) => state.setMarkedUnread,
+  );
   const [, bumpPosition] = useReducer((i: number) => i + 1, 0);
   useCloseOnEscape(
     contextMenuOpen,
@@ -139,6 +146,17 @@ export function ConversationCardActions({
             onNewConversationInSandbox={onNewConversationInSandbox}
             onEdit={onEdit}
             onEditTags={onEditTags}
+            onToggleUnread={
+              conversationId
+                ? (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMarkedUnread(conversationId, !isMarkedUnread);
+                    onContextMenuToggle(false);
+                  }
+                : undefined
+            }
+            isMarkedUnread={isMarkedUnread}
             onDownloadViaVSCode={
               conversationId && showOptions ? onDownloadViaVSCode : undefined
             }

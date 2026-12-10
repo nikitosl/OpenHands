@@ -205,6 +205,9 @@ export interface AppConversation {
   acp_available_models?: ACPModelOption[] | null;
   /** Reasoning effort the ACP session reports for its current model. */
   acp_current_effort?: string | null;
+  /** Whether the session can run dynamic workflows (Claude Code ultracode). */
+  acp_ultracode_supported?: boolean;
+  acp_current_ultracode?: boolean | null;
   /** Effort levels the ACP session offers for its current model. */
   acp_available_efforts?: ACPEffortChoice[] | null;
   /**

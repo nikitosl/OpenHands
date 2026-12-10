@@ -10,6 +10,8 @@ import {
   Archive,
   ArchiveRestore,
   Gauge,
+  Mail,
+  MailOpen,
   Share2,
   SquarePlus,
   Tags,
@@ -34,6 +36,9 @@ interface ConversationCardContextMenuProps {
   ) => void;
   onEdit?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onEditTags?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Toggles the user's unread mark; the label follows `isMarkedUnread`. */
+  onToggleUnread?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  isMarkedUnread?: boolean;
   onDisplayCost?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onShowAgentTools?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onShowSkills?: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -60,6 +65,8 @@ export function ConversationCardContextMenu({
   onNewConversationInSandbox,
   onEdit,
   onEditTags,
+  onToggleUnread,
+  isMarkedUnread = false,
   onDisplayCost,
   onShowAgentTools,
   onShowSkills,
@@ -137,6 +144,28 @@ export function ConversationCardContextMenu({
               <ConversationNameContextMenuIconText
                 icon={<Tags className="h-4 w-4" aria-hidden />}
                 text={t(I18nKey.CONVERSATION$EDIT_TAGS)}
+              />
+            </ContextMenuListItem>
+          ),
+          onToggleUnread && (
+            <ContextMenuListItem
+              key="toggle-unread-button"
+              testId="toggle-unread-button"
+              onClick={onToggleUnread}
+            >
+              <ConversationNameContextMenuIconText
+                icon={
+                  isMarkedUnread ? (
+                    <MailOpen className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Mail className="h-4 w-4" aria-hidden />
+                  )
+                }
+                text={t(
+                  isMarkedUnread
+                    ? I18nKey.CONVERSATION_PANEL$MARK_READ
+                    : I18nKey.CONVERSATION_PANEL$MARK_UNREAD,
+                )}
               />
             </ContextMenuListItem>
           ),

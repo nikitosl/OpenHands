@@ -5,6 +5,8 @@ import {
 } from "#/hooks/use-chat-input-model-state";
 import { useSwitchAcpModel } from "#/hooks/mutation/use-switch-acp-model";
 import { useSwitchAcpEffort } from "#/hooks/mutation/use-switch-acp-effort";
+import { useSwitchAcpUltracode } from "#/hooks/mutation/use-switch-acp-ultracode";
+import { ToggleSwitchVisual } from "#/ui/toggle-switch";
 import { ComboboxCaretInline } from "#/ui/combobox-caret";
 import SettingsGearIcon from "#/icons/settings-gear.svg?react";
 import CheckIcon from "#/icons/checkmark.svg?react";
@@ -53,6 +55,7 @@ export function ChatInputModelMenuContent({
   const { t } = useTranslation("openhands");
   const switchAcpModel = useSwitchAcpModel();
   const switchAcpEffort = useSwitchAcpEffort();
+  const switchAcpUltracode = useSwitchAcpUltracode();
   const hasModelRows = model.showAcpPicker || Boolean(model.displayModel);
   const showSettingsLink = true;
 
@@ -168,6 +171,36 @@ export function ChatInputModelMenuContent({
                   </button>
                 ))}
               </div>
+            </li>
+          )}
+          {model.ultracode !== null && model.switchConversationId && (
+            <li role="presentation" className="px-2 pt-2 pb-1">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={model.ultracode}
+                aria-label={t(I18nKey.CONVERSATION$DYNAMIC_WORKFLOW)}
+                data-testid="chat-input-acp-ultracode"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  switchAcpUltracode.mutate({
+                    conversationId: model.switchConversationId!,
+                    enabled: !model.ultracode,
+                  });
+                }}
+                className="flex w-full items-center gap-2 text-left"
+              >
+                <span className="flex-1">
+                  <span className="block text-sm leading-5 text-foreground">
+                    {t(I18nKey.CONVERSATION$DYNAMIC_WORKFLOW)}
+                  </span>
+                  <span className="block text-xs leading-4 text-text-dim">
+                    {t(I18nKey.CONVERSATION$DYNAMIC_WORKFLOW_HINT)}
+                  </span>
+                </span>
+                <ToggleSwitchVisual enabled={model.ultracode} size="sm" />
+              </button>
             </li>
           )}
         </>

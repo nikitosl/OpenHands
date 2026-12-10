@@ -7,7 +7,9 @@ import {
   loadBacklog,
   moveBacklogItem,
   removeBacklogItem,
+  updateBacklogItem,
   type BacklogDraft,
+  type BacklogEdit,
   type BacklogItem,
 } from "#/api/backlog-service";
 import { type DropPosition, moveRelative } from "#/utils/move-relative";
@@ -36,6 +38,12 @@ export function useBacklog(
 
   const add = useMutation({
     mutationFn: (draft: BacklogDraft) => addBacklogItem(workingDir!, draft),
+    onSuccess: setItems,
+  });
+
+  const update = useMutation({
+    mutationFn: ({ id, edit }: { id: string; edit: BacklogEdit }) =>
+      updateBacklogItem(workingDir!, id, edit),
     onSuccess: setItems,
   });
 
@@ -82,5 +90,5 @@ export function useBacklog(
     onSuccess: setItems,
   });
 
-  return { query, add, remove, move, attach };
+  return { query, add, update, remove, move, attach };
 }
