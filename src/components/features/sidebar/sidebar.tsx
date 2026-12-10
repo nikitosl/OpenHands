@@ -307,7 +307,7 @@ export function Sidebar() {
           hidden && "md:w-0 md:min-w-0 md:p-0 md:border-r-0 overflow-hidden",
           !hidden && collapsed
             ? "md:w-15 md:min-w-15 md:px-2.5"
-            : !hidden && "md:w-75 md:min-w-75 pb-2 md:pl-2.5 md:pr-0",
+            : !hidden && "md:w-85 md:min-w-85 pb-2 md:pl-2.5 md:pr-0",
           currentPath === "/" && "md:pb-3",
         )}
       >

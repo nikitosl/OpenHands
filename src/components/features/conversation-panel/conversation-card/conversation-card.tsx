@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronRight, Pin } from "lucide-react";
+import { Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ACPModelOption } from "#/constants/acp-providers";
 import { useTracking } from "#/hooks/use-tracking";
@@ -104,8 +104,8 @@ interface ConversationCardProps {
   /** Adds a "Share with Org users" switch to the menu; receives the new state. */
   onToggleShared?: (isShared: boolean) => void;
   /**
-   * Present on a parent row: a chevron at the start of the row expands or
-   * collapses its children, and the collapsed row shows their status dots.
+   * Present on a parent row: clicking the row folds or unfolds its children
+   * (see ConversationPanelRow), and the folded row shows their status dots.
    */
   subConversations?: ConversationCardSubConversations;
 }
@@ -273,14 +273,6 @@ export function ConversationCard({
     onContextMenuToggle?.(false);
   };
 
-  const handleToggleSubConversations = (
-    event: React.MouseEvent<HTMLButtonElement>,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    subConversations?.onToggle();
-  };
-
   const handleTogglePin = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -345,25 +337,6 @@ export function ConversationCard({
     >
       <div className="flex items-center w-full min-w-0">
         <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
-          {subConversations ? (
-            <button
-              type="button"
-              data-testid={`conversation-sub-conversations-toggle-${conversationId}`}
-              aria-expanded={subConversations.expanded}
-              aria-controls={subConversations.regionId}
-              aria-label={t(I18nKey.CONVERSATION_PANEL$SUB_CONVERSATIONS, {
-                count: subConversations.children.length,
-              })}
-              onClick={handleToggleSubConversations}
-              className="-ml-1.5 -mr-1 flex shrink-0 cursor-pointer items-center justify-center rounded text-muted hover:text-contrast"
-            >
-              {subConversations.expanded ? (
-                <ChevronDown size={14} aria-hidden />
-              ) : (
-                <ChevronRight size={14} aria-hidden />
-              )}
-            </button>
-          ) : null}
           <ConversationCardHeader
             title={title}
             titlePending={titlePending}
@@ -408,7 +381,8 @@ export function ConversationCard({
           {!showPersistentPinIcon && (createdAt ?? lastUpdatedAt) && (
             <p
               className={cn(
-                "text-xs text-muted text-right whitespace-nowrap transition-opacity -translate-x-1.5",
+                // A fixed width keeps the agent label before it aligned.
+                "w-8 text-xs text-muted text-right whitespace-nowrap transition-opacity -translate-x-1.5",
                 hasHoverActions && hoverRevealYieldClassName(contextMenuOpen),
               )}
             >

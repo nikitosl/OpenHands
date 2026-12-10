@@ -147,17 +147,14 @@ describe("ConversationPanel sub-conversation nesting (chronological)", () => {
     const cards = screen.getAllByTestId("conversation-card");
     expect(cards).toHaveLength(1);
 
-    const toggle = screen.getByTestId(
-      "conversation-sub-conversations-toggle-parent-conv",
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByTestId("conversation-sub-conversations-toggle-parent-conv"),
+    ).toBeNull();
   });
 
-  it("expands to reveal the nested child row, then collapses", async () => {
+  it("expands to reveal the nested child row", async () => {
     const user = userEvent.setup();
-    const toggle = screen.getByTestId(
-      "conversation-sub-conversations-toggle-parent-conv",
-    );
+    const toggle = screen.getByText("Parent Conversation");
     await user.click(toggle);
 
     const nested = await screen.findByTestId(
@@ -165,22 +162,11 @@ describe("ConversationPanel sub-conversation nesting (chronological)", () => {
     );
     const row = within(nested).getByTestId("sub-conversation-row");
     expect(row).toHaveAttribute("data-conversation-id", "child-conv");
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    await user.click(toggle);
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId("conversation-sub-conversations-parent-conv"),
-      ).toBeNull(),
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps the full conversation card and actions on nested rows", async () => {
     const user = userEvent.setup();
-    await user.click(
-      screen.getByTestId("conversation-sub-conversations-toggle-parent-conv"),
-    );
+    await user.click(screen.getByText("Parent Conversation"));
 
     const nested = await screen.findByTestId(
       "conversation-sub-conversations-parent-conv",
@@ -227,16 +213,13 @@ describe("ConversationPanel sub-conversation parent row controls", () => {
       .getAllByTestId("conversation-card")
       .find((card) => within(card).queryByText("Parent"))!;
 
-  it("puts the expand chevron on the parent row instead of a separate row", () => {
-    const toggle = within(parentCard()).getByTestId(
-      "conversation-sub-conversations-toggle-parent-conv",
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  it("has no expand chevron: the parent row itself toggles its children", () => {
     expect(
-      screen.getAllByTestId(
-        "conversation-sub-conversations-toggle-parent-conv",
-      ),
-    ).toHaveLength(1);
+      screen.queryByTestId("conversation-sub-conversations-toggle-parent-conv"),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId("conversation-sub-conversations-parent-conv"),
+    ).toBeNull();
   });
 
   it("shows one status dot per child, in child order, only while collapsed", async () => {
@@ -255,11 +238,7 @@ describe("ConversationPanel sub-conversation parent row controls", () => {
       "attention",
     ]);
 
-    await user.click(
-      within(parentCard()).getByTestId(
-        "conversation-sub-conversations-toggle-parent-conv",
-      ),
-    );
+    await user.click(within(parentCard()).getByText("Parent"));
 
     expect(
       await screen.findByTestId("conversation-sub-conversations-parent-conv"),
@@ -269,17 +248,57 @@ describe("ConversationPanel sub-conversation parent row controls", () => {
     ).toBeNull();
   });
 
-  it("toggles the children without opening the parent conversation", async () => {
+  it("opens an unopened parent and expands its children", async () => {
     const user = userEvent.setup();
-    await user.click(
-      within(parentCard()).getByTestId(
-        "conversation-sub-conversations-toggle-parent-conv",
-      ),
-    );
+    await user.click(within(parentCard()).getByText("Parent"));
 
     expect(
       await screen.findByTestId("conversation-sub-conversations-parent-conv"),
     ).toBeInTheDocument();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(String(navigate.mock.calls[0][0])).toContain("parent-conv");
+  });
+});
+
+describe("ConversationPanel sub-conversation open parent row", () => {
+  setupConversationPanelTest();
+  const navigate = vi.fn();
+
+  beforeEach(async () => {
+    navigate.mockClear();
+    vi.spyOn(
+      AgentServerConversationService,
+      "searchConversations",
+    ).mockResolvedValue({
+      items: [
+        createMockConversation({ id: "parent-conv", title: "Parent" }),
+        createMockConversation({
+          id: "child-conv",
+          title: "Child",
+          parent_conversation_id: "parent-conv",
+        }),
+      ],
+      next_page_id: null,
+    });
+    renderConversationPanel({
+      navigation: { navigate, conversationId: "parent-conv" },
+    });
+    await screen.findByText("Parent");
+  });
+
+  it("stays on the open parent and toggles its children", async () => {
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Parent"));
+    expect(
+      await screen.findByTestId("conversation-sub-conversations-parent-conv"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByText("Parent"));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("conversation-sub-conversations-parent-conv"),
+      ).toBeNull(),
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 });
@@ -315,9 +334,7 @@ describe("ConversationPanel sub-conversation nesting (grandchildren)", () => {
 
   it("reveals a grandchild only after expanding its parent child", async () => {
     const user = userEvent.setup();
-    await user.click(
-      screen.getByTestId("conversation-sub-conversations-toggle-parent-conv"),
-    );
+    await user.click(screen.getByText("Parent Conversation"));
 
     const parentRegion = await screen.findByTestId(
       "conversation-sub-conversations-parent-conv",
@@ -327,11 +344,7 @@ describe("ConversationPanel sub-conversation nesting (grandchildren)", () => {
     ).toHaveAttribute("data-conversation-id", "child-conv");
     expect(screen.queryByText("Grandchild Conversation")).toBeNull();
 
-    await user.click(
-      within(parentRegion).getByTestId(
-        "conversation-sub-conversations-toggle-child-conv",
-      ),
-    );
+    await user.click(within(parentRegion).getByText("Child Conversation"));
 
     const childRegion = await screen.findByTestId(
       "conversation-sub-conversations-child-conv",
@@ -380,10 +393,10 @@ describe("ConversationPanel sub-conversation nesting (grouped folders)", () => {
     const cards = within(folder).getAllByTestId("conversation-card");
     expect(cards).toHaveLength(1);
 
-    const toggle = within(folder).getByTestId(
-      "conversation-sub-conversations-toggle-parent-conv",
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    within(folder).getByText("Parent Conversation");
+    expect(
+      screen.queryByTestId("conversation-sub-conversations-parent-conv"),
+    ).toBeNull();
   });
 
   it("keeps a registered workspace folder that was empty before nesting", async () => {
@@ -444,11 +457,7 @@ describe("ConversationPanel sub-conversation nesting (cross-folder grouped)", ()
     );
     expect(within(folder).getAllByTestId("conversation-card")).toHaveLength(1);
 
-    await user.click(
-      within(folder).getByTestId(
-        "conversation-sub-conversations-toggle-parent-conv",
-      ),
-    );
+    await user.click(within(folder).getByText("Parent Conversation"));
 
     const nested = await screen.findByTestId(
       "conversation-sub-conversations-parent-conv",
@@ -465,20 +474,12 @@ describe("ConversationPanel sub-conversation nesting (cross-folder grouped)", ()
       "thread-folder-ws--workspace-alpha",
     );
 
-    await user.click(
-      within(folder).getByTestId(
-        "conversation-sub-conversations-toggle-parent-conv",
-      ),
-    );
+    await user.click(within(folder).getByText("Parent Conversation"));
     const parentRegion = await screen.findByTestId(
       "conversation-sub-conversations-parent-conv",
     );
 
-    await user.click(
-      within(parentRegion).getByTestId(
-        "conversation-sub-conversations-toggle-child-conv",
-      ),
-    );
+    await user.click(within(parentRegion).getByText("Child Conversation"));
     const childRegion = await screen.findByTestId(
       "conversation-sub-conversations-child-conv",
     );
