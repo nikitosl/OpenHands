@@ -141,11 +141,15 @@ async function codex() {
   return { id: "codex", plan: usage.plan_type ?? null, windows };
 }
 
+// Strings are matched first and kept, so comment markers and commas inside
+// them survive. Comments go before trailing commas: "a, // x\n}".
+const keepStrings = (pattern) => (text) =>
+  text.replace(new RegExp('("(?:\\\\.|[^"\\\\])*")|' + pattern, "g"), (match, string) => string ?? "");
+
 function readJsonc(file) {
-  const json = readFileSync(file, "utf8")
-    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (match, string) => string ?? "")
-    .replace(/,(\s*[}\]])/g, "$1");
-  return JSON.parse(json);
+  const withoutComments = keepStrings("//[^\\n]*|/\\*[\\s\\S]*?\\*/");
+  const withoutTrailingCommas = keepStrings(",(?=\\s*[}\\]])");
+  return JSON.parse(withoutTrailingCommas(withoutComments(readFileSync(file, "utf8"))));
 }
 
 function opencodeConfig() {
@@ -162,12 +166,13 @@ function opencodeConfig() {
   throw new LimitError("no_key");
 }
 
-const DURATION_SECONDS = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, M: 2592000, Y: 31536000 };
+// Bifrost reset durations; a month is 30 days.
+const DURATION_SECONDS = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, M: 2592000, Q: 7776000, Y: 31536000 };
 
 function bifrostWindows(limit, now) {
   return ["request", "token"].flatMap((unit) => {
     const max = limit?.[unit + "_max_limit"];
-    const duration = /^(\d+)([smhdwMY])$/.exec(limit?.[unit + "_reset_duration"] ?? "");
+    const duration = /^(\d+)([smhdwMQY])$/.exec(limit?.[unit + "_reset_duration"] ?? "");
     if (!max || !duration) return [];
     const period = Number(duration[1]) * DURATION_SECONDS[duration[2]];
     const resetsAt = Date.parse(limit[unit + "_last_reset"]) + period * 1000;

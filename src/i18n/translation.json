@@ -33133,7 +33133,7 @@
     "fr": "Requêtes par {{period}}",
     "tr": "{{period}} başına istek",
     "de": "Anfragen pro {{period}}",
-    "uk": "Запити за {{period}}",
+    "uk": "Запити / {{period}}",
     "ca": "Sol·licituds per {{period}}",
     "id": "Permintaan per {{period}}"
   },
@@ -33151,7 +33151,7 @@
     "fr": "Jetons par {{period}}",
     "tr": "{{period}} başına token",
     "de": "Tokens pro {{period}}",
-    "uk": "Токени за {{period}}",
+    "uk": "Токени / {{period}}",
     "ca": "Tokens per {{period}}",
     "id": "Token per {{period}}"
   },

@@ -128,12 +128,10 @@ export function ProviderLimitsBlock({
           })}
         </span>
       )}
-      {provider.windows.map((limit) => (
-        <LimitRow
-          key={`${limit.kind}-${limit.period}`}
-          window={limit}
-          now={now}
-        />
+      {/* Windows come in a fixed order; Bifrost may report two of the
+          same kind and length from different sources. */}
+      {provider.windows.map((limit, index) => (
+        <LimitRow key={index} window={limit} now={now} />
       ))}
     </div>
   );

@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,6 +12,14 @@ import {
 const FAKE_CLAUDE_TOKEN = ["sk", "ant", "oat01", "x".repeat(40)].join("-");
 const FAKE_CODEX_TOKEN = ["fake", "codex", "token", "y".repeat(40)].join("-");
 const FAKE_BIFROST_KEY = ["sk", "bf", "z".repeat(36)].join("-");
+// JSONC stripping must leave commas, braces and slashes inside strings alone.
+const FAKE_LITERAL_KEY = ["sk", "bf", "q,}//w/*e*/", "r".repeat(20)].join("-");
+const SECRETS = [
+  FAKE_CLAUDE_TOKEN,
+  FAKE_CODEX_TOKEN,
+  FAKE_BIFROST_KEY,
+  FAKE_LITERAL_KEY,
+];
 
 function runCommand(
   setup: (home: string, bin: string) => void,
@@ -21,7 +29,7 @@ function runCommand(
   const bin = join(home, "bin");
   mkdirSync(bin);
   setup(home, bin);
-  return execFileSync("bash", ["-c", SUBSCRIPTION_LIMITS_COMMAND], {
+  const result = spawnSync("bash", ["-c", SUBSCRIPTION_LIMITS_COMMAND], {
     encoding: "utf8",
     env: {
       HOME: home,
@@ -33,6 +41,11 @@ function runCommand(
     },
     timeout: 30_000,
   });
+  for (const secret of SECRETS) {
+    expect(result.stdout).not.toContain(secret);
+    expect(result.stderr).not.toContain(secret);
+  }
+  return result.stdout;
 }
 
 function writeFakeSecurity(bin: string, secret: string) {
@@ -42,7 +55,11 @@ function writeFakeSecurity(bin: string, secret: string) {
   chmodSync(path, 0o755);
 }
 
-function writeOpencodeConfig(home: string, baseURL: string) {
+function writeOpencodeConfig(
+  home: string,
+  baseURL: string,
+  apiKey = "{env:TEST_BIFROST_VK}",
+) {
   const dir = join(home, ".config", "opencode");
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -51,7 +68,7 @@ function writeOpencodeConfig(home: string, baseURL: string) {
   // Bifrost gateway
   "provider": {
     "bifrost": {
-      "options": { "baseURL": "${baseURL}/v1", "apiKey": "{env:TEST_BIFROST_VK}" },
+      "options": { "baseURL": "${baseURL}/v1", "apiKey": ${JSON.stringify(apiKey)} },
     },
   },
   "model": "bifrost/vllm/qwen4-35b-a3b",
@@ -64,12 +81,15 @@ function writeOpencodeConfig(home: string, baseURL: string) {
 const servers: ReturnType<typeof spawn>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.kill()));
 
-function startQuotaServer(quota: unknown): Promise<string> {
+function startQuotaServer(
+  quota: unknown,
+  key = FAKE_BIFROST_KEY,
+): Promise<string> {
   const server = spawn(process.execPath, [
     "-e",
     `require("node:http").createServer((req, res) => {
       const ok = req.url === "/api/governance/virtual-keys/quota" &&
-        req.headers["x-bf-vk"] === ${JSON.stringify(FAKE_BIFROST_KEY)};
+        req.headers["x-bf-vk"] === ${JSON.stringify(key)};
       res.writeHead(ok ? 200 : 401, { "Content-Type": "application/json" });
       res.end(ok ? ${JSON.stringify(JSON.stringify(quota))} : "{}");
     }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });`,
@@ -156,8 +176,10 @@ describe("OpenCode limits from Bifrost", () => {
         request_reset_duration: "1h",
         request_current_usage: 400_000,
         request_last_reset: iso(now - 600_000),
-        token_current_usage: 8_862_818,
-        token_last_reset: iso(now - 600_000),
+        token_max_limit: 1_000_000_000,
+        token_reset_duration: "1Q",
+        token_current_usage: 100_000_000,
+        token_last_reset: iso(now - 86_400_000),
       },
       model_configs: [
         {
@@ -166,8 +188,18 @@ describe("OpenCode limits from Bifrost", () => {
           rate_limit: {
             token_max_limit: 15_000_000,
             token_reset_duration: "1h",
-            token_current_usage: 1,
+            token_current_usage: 15_000_000,
             token_last_reset: iso(now),
+          },
+        },
+        {
+          model_name: "qwen4-35b-a3b",
+          provider: "vllm",
+          rate_limit: {
+            token_max_limit: 15_000_000,
+            token_reset_duration: "1h",
+            token_current_usage: 1_500_000,
+            token_last_reset: iso(now - 60_000),
           },
         },
       ],
@@ -197,19 +229,44 @@ describe("OpenCode limits from Bifrost", () => {
       plan: "bifrost",
       error: null,
     });
-    expect(opencode.windows).toHaveLength(2);
+    expect(opencode.windows).toHaveLength(4);
     expect(opencode.windows[0]).toMatchObject({
       kind: "requests",
       period: 3600,
       usedPercent: 1,
     });
     expect(opencode.windows[0].resetsAt).toBe(now - 600_000 + 3_600_000);
-    // The 30-second window has passed: Bifrost resets it on the next request.
     expect(opencode.windows[1]).toMatchObject({
+      kind: "tokens",
+      period: 90 * 86_400,
+      usedPercent: 10,
+    });
+    expect(opencode.windows[2]).toMatchObject({
+      kind: "tokens",
+      period: 3600,
+      usedPercent: 10,
+    });
+    // The 30-second window has passed: Bifrost resets it on the next request.
+    expect(opencode.windows[3]).toMatchObject({
       kind: "tokens",
       period: 30,
       usedPercent: 0,
     });
-    expect(opencode.windows[1].resetsAt).toBeGreaterThan(now);
+    expect(opencode.windows[3].resetsAt).toBeGreaterThan(now);
+  });
+});
+
+it("sends a literal key from the config unchanged", async () => {
+  const url = await startQuotaServer({ rate_limit: null }, FAKE_LITERAL_KEY);
+
+  const stdout = runCommand(
+    (home) => writeOpencodeConfig(home, url, FAKE_LITERAL_KEY),
+    { NO_PROXY: "127.0.0.1" },
+  );
+
+  expect(parseSubscriptionLimits(stdout)[2]).toMatchObject({
+    id: "opencode",
+    error: null,
+    windows: [],
   });
 });

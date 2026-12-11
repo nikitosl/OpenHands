@@ -168,6 +168,33 @@ describe("SubscriptionLimitsSection", () => {
     );
   });
 
+  it("renders same-length windows from different Bifrost sources", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const hourlyTokens = {
+      kind: "tokens" as const,
+      period: 3600,
+      usedPercent: 10,
+      resetsAt: Date.now() + 1000,
+    };
+    queryState.data = [
+      {
+        id: "opencode",
+        plan: "bifrost",
+        error: null,
+        windows: [hourlyTokens, { ...hourlyTokens, usedPercent: 20 }],
+      },
+    ];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(
+      screen.getAllByText("CONVERSATION$SUBSCRIPTION_LIMITS_TOKENS"),
+    ).toHaveLength(2);
+    expect(errors.mock.calls.flat().map(String).join(" ")).not.toContain(
+      "same key",
+    );
+    errors.mockRestore();
+  });
+
   it("asks for the Bifrost key when OpenCode has none", () => {
     queryState.data = [
       CLAUDE,
