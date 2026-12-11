@@ -32,14 +32,8 @@ const FINE_HOVER_RESERVE_CLASSES = [
   "[@media(hover:hover)_and_(pointer:fine)]:group-focus-within:min-w-15",
 ] as const;
 
-const FINE_HOVER_PINNED_TIMESTAMP_CLASSES = [
-  "[@media(hover:hover)_and_(pointer:fine)]:flex",
-  "[@media(hover:hover)_and_(pointer:fine)]:group-hover:hidden",
-  "[@media(hover:hover)_and_(pointer:fine)]:group-focus-within:hidden",
-] as const;
-
 /**
- * Overlay action chrome (ellipsis, pin, etc.): always interactable on touch;
+ * Overlay action chrome (ellipsis, etc.): always interactable on touch;
  * hover/focus-reveal only on fine-pointer hover devices.
  */
 export function hoverRevealActionClassName(forceVisible = false): string {
@@ -76,19 +70,4 @@ export function hoverRevealReserveClassName(forceReserved = false): string {
   }
 
   return cn("min-w-15", ...FINE_HOVER_RESERVE_CLASSES);
-}
-
-/**
- * Absolute-positioned timestamp that sits under a pinned-card ellipsis slot:
- * shown at rest on fine-pointer devices, hidden when the row reveals actions
- * (or when the menu is open / on touch where the ellipsis stays visible).
- */
-export function hoverRevealPinnedTimestampClassName(
-  forceHidden = false,
-): string {
-  if (forceHidden) {
-    return "hidden";
-  }
-
-  return cn("hidden", ...FINE_HOVER_PINNED_TIMESTAMP_CLASSES);
 }

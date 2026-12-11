@@ -24,7 +24,6 @@ interface ConversationPanelRowProps {
   contextMenuOpen: boolean;
   contextMenuId: string;
   isInMobileDrawer: boolean;
-  inPinnedSection: boolean;
   allowEditTags: boolean;
   showHoverMetadata: boolean;
   showRepoBranchMetadata: boolean;
@@ -57,7 +56,6 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
   contextMenuOpen,
   contextMenuId,
   isInMobileDrawer,
-  inPinnedSection,
   allowEditTags,
   showHoverMetadata,
   showRepoBranchMetadata,
@@ -203,7 +201,6 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
           isArchived={isArchived}
           isPinned={isPinned}
           onTogglePin={() => handleTogglePin(conversation)}
-          alwaysShowPinIcon={isPinned && !inPinnedSection}
           subConversations={subConversations}
         />
       </NavigationLink>

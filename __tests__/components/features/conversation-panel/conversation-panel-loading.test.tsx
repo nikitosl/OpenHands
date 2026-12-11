@@ -294,8 +294,7 @@ describe("ConversationPanel list loading", () => {
     // observe the UI while `isFetching` is true — the exact window in
     // which the buggy `isFetching`-gated code flashed the skeleton.
     let resolveRefetch:
-      | ((value: { items: never[]; next_page_id: null }) => void)
-      | undefined;
+      ((value: { items: never[]; next_page_id: null }) => void) | undefined;
     const searchConversationsSpy = vi.spyOn(
       AgentServerConversationService,
       "searchConversations",
@@ -678,9 +677,6 @@ describe("ConversationPanel list loading", () => {
       expect(
         within(pinnedSection).getAllByTestId("conversation-card"),
       ).toHaveLength(1);
-      expect(
-        within(pinnedSection).getByTestId("conversation-pin-toggle-2"),
-      ).toBeInTheDocument();
     });
 
     it("renders pinned conversations only in the pinned section in chronological mode", async () => {
@@ -769,10 +765,8 @@ describe("ConversationPanel list loading", () => {
         "conversation-panel-pinned-section",
       );
       const pinnedCard = within(pinnedSection).getByTestId("conversation-card");
-      await user.hover(pinnedCard);
-      await user.click(
-        within(pinnedSection).getByTestId("conversation-pin-toggle-2"),
-      );
+      await user.click(within(pinnedCard).getByTestId("ellipsis-button"));
+      await user.click(await screen.findByTestId("pin-button"));
 
       await waitFor(() => {
         expect(

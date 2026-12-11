@@ -1403,8 +1403,7 @@ describe("ConversationCard", () => {
     );
   });
 
-  it("calls onTogglePin when the pin button is clicked", async () => {
-    const onTogglePin = vi.fn();
+  it("does not show a pin button on the row", async () => {
     const user = userEvent.setup();
 
     renderWithProviders(
@@ -1414,19 +1413,53 @@ describe("ConversationCard", () => {
         lastUpdatedAt="2021-10-01T12:00:00Z"
         conversationId="conversation-1"
         onDelete={vi.fn()}
-        onTogglePin={onTogglePin}
+        onTogglePin={vi.fn()}
+        isPinned
       />,
     );
 
-    const card = screen.getByTestId("conversation-card");
-    await user.hover(card);
-    await user.click(
-      screen.getByTestId("conversation-pin-toggle-conversation-1"),
-    );
-    expect(onTogglePin).toHaveBeenCalledTimes(1);
+    await user.hover(screen.getByTestId("conversation-card"));
+    expect(
+      screen.queryByTestId("conversation-pin-toggle-conversation-1"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("time")).toBeInTheDocument();
   });
 
-  it("keeps the pin icon visible without hover when alwaysShowPinIcon is set", () => {
+  it("offers Pin in the menu right below Stop and calls onTogglePin", async () => {
+    const onTogglePin = vi.fn();
+    const onContextMenuToggle = vi.fn();
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <ConversationCard
+        title="Conversation 1"
+        selectedRepository={null}
+        lastUpdatedAt="2021-10-01T12:00:00Z"
+        conversationId="conversation-1"
+        executionStatus={ExecutionStatus.RUNNING}
+        sandboxStatus="RUNNING"
+        onDelete={vi.fn()}
+        onStop={vi.fn()}
+        onTogglePin={onTogglePin}
+        contextMenuOpen
+        onContextMenuToggle={onContextMenuToggle}
+      />,
+    );
+
+    const menu = screen.getByTestId("context-menu");
+    const items = within(menu)
+      .getAllByRole("button")
+      .map((item) => item.getAttribute("data-testid"));
+    expect(items.indexOf("pin-button")).toBe(items.indexOf("stop-button") + 1);
+
+    const pinButton = within(menu).getByTestId("pin-button");
+    expect(pinButton).toHaveTextContent("Pin conversation");
+    await user.click(pinButton);
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+    expect(onContextMenuToggle).toHaveBeenCalledWith(false);
+  });
+
+  it("labels the menu item Unpin for a pinned conversation", () => {
     renderWithProviders(
       <ConversationCard
         title="Conversation 1"
@@ -1436,14 +1469,14 @@ describe("ConversationCard", () => {
         onDelete={vi.fn()}
         onTogglePin={vi.fn()}
         isPinned
-        alwaysShowPinIcon
+        contextMenuOpen
+        onContextMenuToggle={vi.fn()}
       />,
     );
 
-    expect(
-      screen.getByTestId("conversation-pin-toggle-conversation-1"),
-    ).toBeVisible();
-    expect(screen.getByRole("time")).toBeInTheDocument();
+    expect(screen.getByTestId("pin-button")).toHaveTextContent(
+      "Unpin conversation",
+    );
   });
 
   it("dims the title and grays the dot for an explicitly archived row with a present runtime", () => {
