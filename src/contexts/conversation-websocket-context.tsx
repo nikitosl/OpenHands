@@ -942,7 +942,7 @@ export function ConversationWebSocketProvider({
               useReplySuggestionsStore
                 .getState()
                 .setSuggestions(conversationId, event.value);
-              // The sidebar dot reads waiting_for_answer from the list.
+              // The list carries the replies and the update time of the row.
               if (!isReplay) {
                 queryClient.invalidateQueries({
                   queryKey: ["user", "conversations"],

@@ -953,6 +953,21 @@ describe("toAppConversation", () => {
     });
   });
 
+  it("does not mark offered replies as waiting for an answer", () => {
+    const result = toAppConversation({
+      ...baseInfo,
+      reply_suggestions: [{ text: "Проверяй каждый день", send: true }],
+    });
+
+    expect(result.reply_suggestions).toHaveLength(1);
+    expect(result.waiting_for_answer).toBe(false);
+  });
+
+  it("marks an open question as waiting for an answer", () => {
+    const result = toAppConversation({ ...baseInfo, waiting_for_answer: true });
+    expect(result.waiting_for_answer).toBe(true);
+  });
+
   it("falls back to the default title when the backend returns null", () => {
     const result = toAppConversation({ ...baseInfo, title: null });
     expect(result.title).toBe("Conversation 372eb");
