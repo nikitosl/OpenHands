@@ -526,10 +526,8 @@ export function toAppConversation(
     sub_conversation_ids: info.sub_conversation_ids ?? [],
     parent_conversation_id: info.parent_conversation_id ?? null,
     reply_suggestions: info.reply_suggestions ?? [],
-    // Offered replies mean the agent asked in plain text and waits as well.
-    waiting_for_answer:
-      info.waiting_for_answer === true ||
-      (info.reply_suggestions?.length ?? 0) > 0,
+    // Only an open question waits; offered replies are options, not a block.
+    waiting_for_answer: info.waiting_for_answer === true,
   };
 }
 
