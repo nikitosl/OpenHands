@@ -54,4 +54,14 @@ describe("CompactConversationRow", () => {
       ).toBeInTheDocument();
     },
   );
+
+  it("keeps the red error mark when the sandbox failed", () => {
+    renderRow({
+      executionStatus: ExecutionStatus.RUNNING,
+      sandboxStatus: "ERROR",
+    });
+    expect(
+      within(row()).getByTestId("conversation-status-error"),
+    ).toBeInTheDocument();
+  });
 });

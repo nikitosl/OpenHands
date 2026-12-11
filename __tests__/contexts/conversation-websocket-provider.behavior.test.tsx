@@ -1636,6 +1636,44 @@ describe("Conversation websocket behavior", () => {
     expect(row()?.execution_status).toBe("finished");
   });
 
+  it("does not let an older list fetch hide a new question", async () => {
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    const stalePage = {
+      pages: [{ items: [{ id: "conv-main", waiting_for_answer: false }] }],
+      pageParams: [undefined],
+    };
+    queryClient.setQueryData(listKey, stalePage);
+    let resolveStale: (value: typeof stalePage) => void = () => undefined;
+    const staleFetch = queryClient
+      .fetchQuery({
+        queryKey: listKey,
+        queryFn: () =>
+          new Promise<typeof stalePage>((resolve) => {
+            resolveStale = resolve;
+          }),
+      })
+      .catch(() => undefined);
+
+    dispatchMain({
+      ...baseEvent("second-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+    resolveStale(stalePage);
+    await act(async () => {
+      await staleFetch;
+    });
+
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(true);
+  });
+
   it("marks the planner's sidebar row when the planner asks a question", () => {
     const { queryClient } = renderProvider({
       subConversations: [makeSubConversation()],

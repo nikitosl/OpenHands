@@ -439,7 +439,7 @@ describe("useWebSocket", () => {
     try {
       // A message from conversation A's socket can already be queued when
       // the user switches to conversation B; it must not reach B's handler.
-      const { rerender, unmount } = renderHook(
+      const { result, rerender, unmount } = renderHook(
         ({ url }) => useWebSocket(url, { onMessage }),
         { initialProps: { url: "ws://acme.com/a" } },
       );
@@ -451,6 +451,11 @@ describe("useWebSocket", () => {
       expect(onMessage).not.toHaveBeenCalled();
 
       act(() => socketB.emitMessage("from B"));
+      expect(onMessage).toHaveBeenCalledOnce();
+
+      // Nor do frames queued before a disconnect.
+      act(() => result.current.disconnect());
+      act(() => socketB.emitMessage("after disconnect"));
       expect(onMessage).toHaveBeenCalledOnce();
 
       unmount();

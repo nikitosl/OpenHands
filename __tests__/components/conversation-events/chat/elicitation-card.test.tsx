@@ -208,6 +208,37 @@ it("keeps the session waiting while another question is still open", async () =>
   ).toBe(true);
 });
 
+it("does not let a planner question keep the parent session waiting", async () => {
+  const queryClient = new QueryClient();
+  const listKey = ["user", "conversations", 20, "local", null];
+  queryClient.setQueryData(listKey, {
+    pages: [{ items: [{ id: conversationId, waiting_for_answer: true }] }],
+    pageParams: [undefined],
+  });
+  const plannerQuestion = {
+    ...singleQuestion,
+    id: "planner-question",
+    isFromPlanningAgent: true,
+  } as ACPElicitationRequestEvent;
+  useEventStore.getState().addEvents([plannerQuestion]);
+  useEventStore.getState().addEvents([singleQuestion]);
+  renderWithProviders(
+    <QueryClientProvider client={queryClient}>
+      <Transcript />
+    </QueryClientProvider>,
+  );
+
+  await userEvent.click(screen.getAllByRole("button", { name: /SQLite/ })[1]);
+
+  await waitFor(() =>
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer?: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(false),
+  );
+});
+
 it("sends own words from the Other field", async () => {
   useEventStore.getState().addEvents([singleQuestion]);
   renderWithProviders(<Transcript />);

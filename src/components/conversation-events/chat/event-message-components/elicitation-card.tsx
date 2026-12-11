@@ -43,16 +43,26 @@ const genericMessages = new Set([
 const filled = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value.length > 0 : !!value?.trim();
 
-/** Whether a question other than `requestId` still waits for an answer. */
-const hasOtherOpenQuestion = (requestId: string) => {
+/** Questions answered here whose answer event has not come back yet. */
+const answeredLocally = new Set<string>();
+
+/**
+ * Whether another question of the same agent (the session's own, or its
+ * planner's) still waits for an answer.
+ */
+const hasOtherOpenQuestion = (request: ACPElicitationRequestEvent) => {
   const { events } = useEventStore.getState();
-  const answered = new Set(
-    events.filter(isACPElicitationResponseEvent).map((e) => e.request_id),
-  );
+  const fromPlanner = (event: object) =>
+    "isFromPlanningAgent" in event && event.isFromPlanningAgent === true;
+  const answered = new Set([
+    ...answeredLocally,
+    ...events.filter(isACPElicitationResponseEvent).map((e) => e.request_id),
+  ]);
   return events.some(
     (event) =>
       isACPElicitationRequestEvent(event) &&
-      event.id !== requestId &&
+      event.id !== request.id &&
+      fromPlanner(event) === fromPlanner(request) &&
       !answered.has(event.id),
   );
 };
@@ -155,7 +165,8 @@ export const ElicitationCard = React.memo(function ElicitationCard({
       // The sidebar polls slowly; stop showing the session as waiting for an
       // answer now, unless another question is still open, then let the list
       // confirm it with the server.
-      if (!hasOtherOpenQuestion(request.id)) {
+      answeredLocally.add(request.id);
+      if (!hasOtherOpenQuestion(request)) {
         patchConversationInCache(queryClient, conversationId, {
           waiting_for_answer: false,
         });

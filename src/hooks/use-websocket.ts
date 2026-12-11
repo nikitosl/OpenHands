@@ -87,9 +87,11 @@ export const useWebSocket = (url: string, options?: WebSocketHookOptions) => {
       // Deliberately no `lastMessage` state here: nothing reads it, and a
       // React state write per frame re-renders this hook's owner on every
       // streamed token. Consumers subscribe via `onMessage`.
-      // A replaced socket (another conversation, or a reconnect) can still
-      // deliver queued frames; they would reach the new socket's handler.
-      if (wsRef.current !== ws) return;
+      // A replaced or disconnected socket (another conversation, a reconnect)
+      // can still deliver queued frames; they would reach the new handler.
+      if (wsRef.current !== ws || !allowedToReconnectRef.current.has(ws)) {
+        return;
+      }
       optionsRef.current?.onMessage?.(event);
     };
 

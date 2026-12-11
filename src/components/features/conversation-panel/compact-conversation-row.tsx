@@ -76,14 +76,15 @@ export function CompactConversationRow({
   const backendScopedPath = useBackendScopedPath();
   const disableAnimation = import.meta.env.MODE === "test";
   const effectiveArchived = isArchived ?? isMissingSandboxStatus(sandboxStatus);
-  // Same dot as the expanded sidebar; an archived row keeps its archive mark.
+  // Same dot as the expanded sidebar; an archived row keeps its archive mark
+  // and a failed sandbox its red error mark.
   // The row itself is only a dot, so it shows a grey one when nothing is due.
   const dot = (inRow: boolean) =>
-    effectiveArchived ? (
+    effectiveArchived || sandboxStatus === "ERROR" ? (
       <ConversationStatusDot
         executionStatus={executionStatus}
         sandboxStatus={sandboxStatus}
-        isArchived
+        isArchived={effectiveArchived}
         showTooltip={false}
       />
     ) : (

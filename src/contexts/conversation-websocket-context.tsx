@@ -190,6 +190,10 @@ const showQuestionInSidebar = (
   conversationId: string,
 ) => {
   if (isACPElicitationRequestEvent(event)) {
+    // A list fetch started before the question would overwrite the mark.
+    queryClient
+      .cancelQueries({ queryKey: ["user", "conversations"] })
+      .catch(() => undefined);
     patchConversationInCache(queryClient, conversationId, {
       waiting_for_answer: true,
     });
