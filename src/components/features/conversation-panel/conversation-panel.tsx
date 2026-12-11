@@ -1347,7 +1347,6 @@ export function ConversationPanel({
     (
       conversation: (typeof conversations)[number],
       options?: {
-        inPinnedSection?: boolean;
         folderId?: string;
         subConversations?: SubConversationRowState;
       },
@@ -1442,7 +1441,6 @@ export function ConversationPanel({
           contextMenuOpen={openContextMenuId === contextMenuId}
           contextMenuId={contextMenuId}
           isInMobileDrawer={isInMobileDrawer}
-          inPinnedSection={!!options?.inPinnedSection}
           allowEditTags={activeBackend.kind === "local"}
           showHoverMetadata={showHoverMetadata}
           showRepoBranchMetadata={showRepoBranchMetadata}
@@ -1672,7 +1670,7 @@ export function ConversationPanel({
             activeConversationId={currentConversationId}
             showDivider={!compact && organizeMode === "chronological"}
             renderConversationCard={(conversation) =>
-              renderConversationCard(conversation, { inPinnedSection: true })
+              renderConversationCard(conversation)
             }
           />
         ) : null}

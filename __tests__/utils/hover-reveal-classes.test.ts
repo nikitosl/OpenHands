@@ -6,7 +6,6 @@ import { parse } from "postcss";
 import { describe, expect, it } from "vitest";
 import {
   hoverRevealActionClassName,
-  hoverRevealPinnedTimestampClassName,
   hoverRevealReserveClassName,
   hoverRevealYieldClassName,
 } from "#/utils/hover-reveal-classes";
@@ -47,7 +46,6 @@ describe("hover-reveal-classes", () => {
       hoverRevealActionClassName(),
       hoverRevealYieldClassName(),
       hoverRevealReserveClassName(),
-      hoverRevealPinnedTimestampClassName(),
     ]
       .flatMap((className) => className.split(" "))
       .filter((candidate) => candidate.startsWith("[@media"));

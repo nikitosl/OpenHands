@@ -12,6 +12,8 @@ import {
   Gauge,
   Mail,
   MailOpen,
+  Pin,
+  PinOff,
   Share2,
   SquarePlus,
   Tags,
@@ -47,6 +49,9 @@ interface ConversationCardContextMenuProps {
   /** Whether the conversation is shared with the org; drives the share switch. */
   isShared?: boolean;
   onToggleShared?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Pins or unpins the conversation; the label follows `isPinned`. */
+  onTogglePin?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  isPinned?: boolean;
   position?: "top" | "bottom";
   /**
    * Fixed coordinates for a portaled menu (conversation list overflow
@@ -74,6 +79,8 @@ export function ConversationCardContextMenu({
   onDownloadConversation,
   isShared = false,
   onToggleShared,
+  onTogglePin,
+  isPinned = false,
   position = "bottom",
   floatingStyle,
   ignoreOutsideClickRef,
@@ -233,6 +240,28 @@ export function ConversationCardContextMenu({
               <ConversationNameContextMenuIconText
                 icon={<CloseIcon width={16} height={16} />}
                 text={t(stopLabelKey)}
+              />
+            </ContextMenuListItem>
+          ),
+          onTogglePin && (
+            <ContextMenuListItem
+              key="pin-button"
+              testId="pin-button"
+              onClick={onTogglePin}
+            >
+              <ConversationNameContextMenuIconText
+                icon={
+                  isPinned ? (
+                    <PinOff className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Pin className="h-4 w-4" aria-hidden />
+                  )
+                }
+                text={t(
+                  isPinned
+                    ? I18nKey.CONVERSATION_PANEL$UNPIN_CONVERSATION
+                    : I18nKey.CONVERSATION_PANEL$PIN_CONVERSATION,
+                )}
               />
             </ContextMenuListItem>
           ),

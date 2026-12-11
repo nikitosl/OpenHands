@@ -1,10 +1,7 @@
 import React from "react";
-import { Pin } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import type { ACPModelOption } from "#/constants/acp-providers";
 import { useTracking } from "#/hooks/use-tracking";
 import { cn } from "#/utils/utils";
-import { I18nKey } from "#/i18n/declaration";
 import { transformVSCodeUrl } from "#/utils/vscode-url-helper";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
 import { getDisplayConversationTags } from "#/api/agent-server-adapter";
@@ -14,7 +11,6 @@ import { RepositorySelection } from "#/api/open-hands.types";
 import { formatTimeDelta } from "#/utils/format-time-delta";
 import {
   hoverRevealActionClassName,
-  hoverRevealPinnedTimestampClassName,
   hoverRevealReserveClassName,
   hoverRevealYieldClassName,
 } from "#/utils/hover-reveal-classes";
@@ -97,8 +93,6 @@ interface ConversationCardProps {
   isArchived?: boolean;
   isPinned?: boolean;
   onTogglePin?: () => void;
-  /** When true and pinned, keep the pin icon visible without hovering. */
-  alwaysShowPinIcon?: boolean;
   /** Whether the conversation is shared with the org. */
   isShared?: boolean;
   /** Adds a "Share with Org users" switch to the menu; receives the new state. */
@@ -146,12 +140,10 @@ export function ConversationCard({
   isArchived,
   isPinned = false,
   onTogglePin,
-  alwaysShowPinIcon = false,
   isShared = false,
   onToggleShared,
   subConversations,
 }: ConversationCardProps) {
-  const { t } = useTranslation("openhands");
   const { trackDownloadVsCodeButtonClicked } = useTracking();
   const [titleMode, setTitleMode] = React.useState<"view" | "edit">("view");
   const { mutateAsync: downloadConversation } = useDownloadConversation();
@@ -277,34 +269,8 @@ export function ConversationCard({
     event.preventDefault();
     event.stopPropagation();
     onTogglePin?.();
+    onContextMenuToggle?.(false);
   };
-
-  const renderPinButton = () => (
-    <button
-      type="button"
-      data-testid={
-        conversationId
-          ? `conversation-pin-toggle-${conversationId}`
-          : "conversation-pin-toggle"
-      }
-      aria-pressed={isPinned}
-      aria-label={
-        isPinned
-          ? t(I18nKey.CONVERSATION_PANEL$UNPIN_CONVERSATION)
-          : t(I18nKey.CONVERSATION_PANEL$PIN_CONVERSATION)
-      }
-      onClick={handleTogglePin}
-      className={cn(
-        "flex shrink-0 cursor-pointer items-center justify-center rounded-md p-1",
-        "text-muted hover:bg-contrast/10 hover:text-contrast",
-      )}
-    >
-      <Pin
-        className={cn("h-3.5 w-3.5", isPinned && "fill-current")}
-        aria-hidden
-      />
-    </button>
-  );
 
   const hasContextMenu = !!(
     onDelete ||
@@ -313,10 +279,9 @@ export function ConversationCard({
     onChangeTitle ||
     onEditTags ||
     onToggleShared ||
+    onTogglePin ||
     showOptions
   );
-  const hasHoverActions = hasContextMenu || !!onTogglePin;
-  const showPersistentPinIcon = alwaysShowPinIcon && isPinned && !!onTogglePin;
   const shouldRenderFooter =
     showRepositoryMetadata ||
     effectiveArchived ||
@@ -367,23 +332,20 @@ export function ConversationCard({
           data-testid="conversation-card-trailing-slot"
           className={cn(
             "relative ml-auto pl-2 flex items-center justify-end shrink-0",
-            // The hover action overlay (pin + ellipsis) is absolutely
-            // positioned, so reserve its width so the flex-1 title truncates
-            // instead of colliding with the buttons. Pinned cards keep the pin
-            // visible at rest, so reserve the width always for those. Touch /
-            // coarse-pointer devices also keep the reserve so the ellipsis stays
-            // clickable without a hover pass.
-            showPersistentPinIcon
-              ? "min-w-15"
-              : hasHoverActions && hoverRevealReserveClassName(contextMenuOpen),
+            // The hover action overlay (ellipsis) is absolutely positioned,
+            // so reserve its width so the flex-1 title truncates instead of
+            // colliding with the button. Touch / coarse-pointer devices also
+            // keep the reserve so the ellipsis stays clickable without a hover
+            // pass.
+            hasContextMenu && hoverRevealReserveClassName(contextMenuOpen),
           )}
         >
-          {!showPersistentPinIcon && (createdAt ?? lastUpdatedAt) && (
+          {(createdAt ?? lastUpdatedAt) && (
             <p
               className={cn(
                 // A fixed width keeps the agent label before it aligned.
                 "w-8 text-xs text-muted text-right whitespace-nowrap transition-opacity -translate-x-1.5",
-                hasHoverActions && hoverRevealYieldClassName(contextMenuOpen),
+                hasContextMenu && hoverRevealYieldClassName(contextMenuOpen),
               )}
             >
               <time>
@@ -392,82 +354,37 @@ export function ConversationCard({
             </p>
           )}
 
-          {hasHoverActions ? (
+          {hasContextMenu ? (
             <div
               data-testid="conversation-card-hover-actions"
               className={cn(
                 "absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-0.5 transition-opacity",
-                showPersistentPinIcon
-                  ? "pointer-events-auto visible opacity-100"
-                  : hoverRevealActionClassName(contextMenuOpen),
+                hoverRevealActionClassName(contextMenuOpen),
               )}
             >
-              {onTogglePin ? renderPinButton() : null}
-              {showPersistentPinIcon &&
-              (createdAt ?? lastUpdatedAt) &&
-              hasContextMenu ? (
-                <div className="relative shrink-0">
-                  <div className={hoverRevealActionClassName(contextMenuOpen)}>
-                    <ConversationCardActions
-                      contextMenuOpen={contextMenuOpen}
-                      onContextMenuToggle={onContextMenuToggle || (() => {})}
-                      onDelete={onDelete && handleDelete}
-                      onArchive={onArchive && handleArchive}
-                      onUnarchive={onUnarchive && handleUnarchive}
-                      onStop={onStop && handleStop}
-                      onNewConversationInSandbox={
-                        onNewConversationInSandbox &&
-                        handleNewConversationInSandbox
-                      }
-                      onEdit={onChangeTitle && handleEdit}
-                      onEditTags={onEditTags && handleEditTags}
-                      onDownloadViaVSCode={handleDownloadViaVSCode}
-                      onDownloadConversation={handleDownloadConversation}
-                      isShared={isShared}
-                      onToggleShared={onToggleShared && handleToggleShared}
-                      executionStatus={executionStatus}
-                      sandboxStatus={sandboxStatus}
-                      conversationId={conversationId}
-                      showOptions={showOptions}
-                    />
-                  </div>
-                  <p
-                    className={cn(
-                      "pointer-events-none absolute inset-0 items-center justify-end",
-                      "text-xs text-muted whitespace-nowrap -translate-x-1.5",
-                      hoverRevealPinnedTimestampClassName(contextMenuOpen),
-                    )}
-                  >
-                    <time>
-                      {timestampLabel ??
-                        formatTimeDelta(lastUpdatedAt ?? createdAt)}
-                    </time>
-                  </p>
-                </div>
-              ) : null}
-              {!showPersistentPinIcon && hasContextMenu ? (
-                <ConversationCardActions
-                  contextMenuOpen={contextMenuOpen}
-                  onContextMenuToggle={onContextMenuToggle || (() => {})}
-                  onDelete={onDelete && handleDelete}
-                  onArchive={onArchive && handleArchive}
-                  onUnarchive={onUnarchive && handleUnarchive}
-                  onStop={onStop && handleStop}
-                  onNewConversationInSandbox={
-                    onNewConversationInSandbox && handleNewConversationInSandbox
-                  }
-                  onEdit={onChangeTitle && handleEdit}
-                  onEditTags={onEditTags && handleEditTags}
-                  onDownloadViaVSCode={handleDownloadViaVSCode}
-                  onDownloadConversation={handleDownloadConversation}
-                  isShared={isShared}
-                  onToggleShared={onToggleShared && handleToggleShared}
-                  executionStatus={executionStatus}
-                  sandboxStatus={sandboxStatus}
-                  conversationId={conversationId}
-                  showOptions={showOptions}
-                />
-              ) : null}
+              <ConversationCardActions
+                contextMenuOpen={contextMenuOpen}
+                onContextMenuToggle={onContextMenuToggle || (() => {})}
+                onDelete={onDelete && handleDelete}
+                onArchive={onArchive && handleArchive}
+                onUnarchive={onUnarchive && handleUnarchive}
+                onStop={onStop && handleStop}
+                onNewConversationInSandbox={
+                  onNewConversationInSandbox && handleNewConversationInSandbox
+                }
+                onEdit={onChangeTitle && handleEdit}
+                onEditTags={onEditTags && handleEditTags}
+                onDownloadViaVSCode={handleDownloadViaVSCode}
+                onDownloadConversation={handleDownloadConversation}
+                isShared={isShared}
+                onToggleShared={onToggleShared && handleToggleShared}
+                isPinned={isPinned}
+                onTogglePin={onTogglePin && handleTogglePin}
+                executionStatus={executionStatus}
+                sandboxStatus={sandboxStatus}
+                conversationId={conversationId}
+                showOptions={showOptions}
+              />
             </div>
           ) : null}
         </div>
