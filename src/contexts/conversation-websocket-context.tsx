@@ -66,6 +66,7 @@ import type {
   ConversationErrorEvent,
   ServerErrorEvent,
 } from "#/types/agent-server/core/events/conversation-state-event";
+import type { OpenHandsEvent } from "#/types/agent-server/core";
 import { handleActionEventCacheInvalidation } from "#/utils/cache-utils";
 import { buildWebSocketUrl } from "#/utils/websocket-url";
 import { createSeqCursor, type SeqCursor } from "#/utils/session-seq-cursor";
@@ -178,6 +179,34 @@ const markSentConversationRunning = (
   patchConversationInCache(queryClient, conversationId, {
     execution_status: ExecutionStatus.RUNNING,
   });
+
+/**
+ * A question from the agent marks its sidebar row at once; after an answer the
+ * list confirms whether another question is still open.
+ */
+const showQuestionInSidebar = (
+  event: OpenHandsEvent,
+  queryClient: QueryClient,
+  conversationId: string,
+) => {
+  if (isACPElicitationRequestEvent(event)) {
+    patchConversationInCache(queryClient, conversationId, {
+      waiting_for_answer: true,
+    });
+  } else if (isACPElicitationResponseEvent(event)) {
+    queryClient.invalidateQueries({ queryKey: ["user", "conversations"] });
+  }
+};
+
+/**
+ * The server rejected a sent message (an ErrorFrame): the row was already
+ * shown as working, so let the list recheck it.
+ */
+const recheckSidebarOnRejection = (raw: unknown, queryClient: QueryClient) => {
+  if (asSessionFrame(raw)?.type === "error") {
+    queryClient.invalidateQueries({ queryKey: ["user", "conversations"] });
+  }
+};
 
 const reportedExecutionStatus = (
   event: Parameters<typeof isFullStateConversationStateUpdateEvent>[0],
@@ -810,8 +839,10 @@ export function ConversationWebSocketProvider({
     (messageEvent: MessageEvent) => {
       mainServedRef.current = true;
       try {
+        const raw = JSON.parse(messageEvent.data);
+        recheckSidebarOnRejection(raw, queryClient);
         const routed = routeSessionFrame(
-          JSON.parse(messageEvent.data),
+          raw,
           mainDeltaBatcherRef.current,
           (seq) => {
             const cursor = mainCursorRef.current;
@@ -929,18 +960,8 @@ export function ConversationWebSocketProvider({
             }
           }
 
-          // A question from the agent marks the sidebar row at once; after an
-          // answer the list confirms whether another question is still open.
           if (conversationId && !isReplay) {
-            if (isACPElicitationRequestEvent(event)) {
-              patchConversationInCache(queryClient, conversationId, {
-                waiting_for_answer: true,
-              });
-            } else if (isACPElicitationResponseEvent(event)) {
-              queryClient.invalidateQueries({
-                queryKey: ["user", "conversations"],
-              });
-            }
+            showQuestionInSidebar(event, queryClient, conversationId);
           }
 
           // Handle cache invalidation for ActionEvent. The main WebSocket only
@@ -1141,8 +1162,10 @@ export function ConversationWebSocketProvider({
   const handlePlanningMessage = useCallback(
     (messageEvent: MessageEvent) => {
       try {
+        const raw = JSON.parse(messageEvent.data);
+        recheckSidebarOnRejection(raw, queryClient);
         const routed = routeSessionFrame(
-          JSON.parse(messageEvent.data),
+          raw,
           planningDeltaBatcherRef.current,
           planningCursorRef.current.observe,
           planningReplayThroughSeqRef.current,
@@ -1252,6 +1275,10 @@ export function ConversationWebSocketProvider({
               );
               clearConfirmedConversationDraft(conversationId, confirmed);
             }
+          }
+
+          if (planningConversationId && !isReplay) {
+            showQuestionInSidebar(event, queryClient, planningConversationId);
           }
 
           // Handle cache invalidation for ActionEvent. The planning socket only

@@ -57,9 +57,9 @@ export const usePaginatedConversations = (
     // so the sidebar stays correct while paused.
     //
     // While a listed session runs or waits for an answer its dot is about to
-    // change, so the list polls every 5s until all of them are at rest.
+    // change, so the list polls every 5s until all of them are at rest, on
+    // automation routes too.
     refetchInterval: (query) => {
-      if (isAutomationsRoute(currentPath)) return false;
       const active = query.state.data?.pages.some((page) =>
         page.items.some(
           (conversation) =>
@@ -67,7 +67,8 @@ export const usePaginatedConversations = (
             conversation.waiting_for_answer,
         ),
       );
-      return active ? 5_000 : 30_000;
+      if (active) return 5_000;
+      return isAutomationsRoute(currentPath) ? false : 30_000;
     },
     refetchIntervalInBackground: false,
     // A successful fetch proves the backend is reachable. The global

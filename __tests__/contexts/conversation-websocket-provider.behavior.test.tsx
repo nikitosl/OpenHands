@@ -1636,6 +1636,43 @@ describe("Conversation websocket behavior", () => {
     expect(row()?.execution_status).toBe("finished");
   });
 
+  it("marks the planner's sidebar row when the planner asks a question", () => {
+    const { queryClient } = renderProvider({
+      subConversations: [makeSubConversation()],
+      subConversationIds: ["conv-planning"],
+    });
+    const listKey = ["user", "conversations", "paginated"];
+    queryClient.setQueryData(listKey, {
+      pages: [{ items: [{ id: "conv-planning", waiting_for_answer: false }] }],
+      pageParams: [undefined],
+    });
+
+    dispatchPlanning({
+      ...baseEvent("planner-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(true);
+  });
+
+  it("rechecks the sidebar when the server rejects a sent message", () => {
+    const { queryClient } = renderProvider();
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
+
+    dispatchMainFrame({ type: "error", code: "BadRequest", detail: "nope" });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["user", "conversations"],
+    });
+  });
+
   it("routes main-conversation events to their user-visible stores", () => {
     const consumeMatchingPendingMessage = vi.spyOn(
       useOptimisticUserMessageStore.getState(),

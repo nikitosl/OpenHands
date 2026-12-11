@@ -400,4 +400,63 @@ describe("useWebSocket", () => {
       MockWebSocket.instances.length = 0;
     }
   });
+
+  it("drops messages a replaced socket delivers late", () => {
+    class MockWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      static readonly instances: MockWebSocket[] = [];
+
+      readonly url: string;
+      readyState = MockWebSocket.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+
+      constructor(url: string) {
+        this.url = url;
+        MockWebSocket.instances.push(this);
+      }
+
+      send() {}
+
+      close() {
+        this.readyState = MockWebSocket.CLOSED;
+      }
+
+      emitMessage(data: string) {
+        this.onmessage?.(new MessageEvent("message", { data }));
+      }
+    }
+
+    const originalWebSocket = globalThis.WebSocket;
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    const onMessage = vi.fn();
+
+    try {
+      // A message from conversation A's socket can already be queued when
+      // the user switches to conversation B; it must not reach B's handler.
+      const { rerender, unmount } = renderHook(
+        ({ url }) => useWebSocket(url, { onMessage }),
+        { initialProps: { url: "ws://acme.com/a" } },
+      );
+      const socketA = MockWebSocket.instances[0];
+      rerender({ url: "ws://acme.com/b" });
+      const socketB = MockWebSocket.instances[1];
+
+      act(() => socketA.emitMessage("from A"));
+      expect(onMessage).not.toHaveBeenCalled();
+
+      act(() => socketB.emitMessage("from B"));
+      expect(onMessage).toHaveBeenCalledOnce();
+
+      unmount();
+    } finally {
+      globalThis.WebSocket = originalWebSocket;
+      MockWebSocket.instances.length = 0;
+    }
+  });
 });

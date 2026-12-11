@@ -19,6 +19,11 @@ import {
   splitQuestion,
 } from "#/utils/elicitation-form";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import { useEventStore } from "#/stores/use-event-store";
+import {
+  isACPElicitationRequestEvent,
+  isACPElicitationResponseEvent,
+} from "#/types/agent-server/type-guards";
 
 type Values = Record<string, string | string[]>;
 type Answer = Pick<ACPElicitationResponseEvent, "action" | "content">;
@@ -37,6 +42,20 @@ const genericMessages = new Set([
 
 const filled = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value.length > 0 : !!value?.trim();
+
+/** Whether a question other than `requestId` still waits for an answer. */
+const hasOtherOpenQuestion = (requestId: string) => {
+  const { events } = useEventStore.getState();
+  const answered = new Set(
+    events.filter(isACPElicitationResponseEvent).map((e) => e.request_id),
+  );
+  return events.some(
+    (event) =>
+      isACPElicitationRequestEvent(event) &&
+      event.id !== requestId &&
+      !answered.has(event.id),
+  );
+};
 
 function FieldHeader({ field }: { field: ElicitationField }) {
   if (!field.title && !field.description) return null;
@@ -134,10 +153,13 @@ export const ElicitationCard = React.memo(function ElicitationCard({
       );
       setSaved(answer);
       // The sidebar polls slowly; stop showing the session as waiting for an
-      // answer now, then let the list confirm it with the server.
-      patchConversationInCache(queryClient, conversationId, {
-        waiting_for_answer: false,
-      });
+      // answer now, unless another question is still open, then let the list
+      // confirm it with the server.
+      if (!hasOtherOpenQuestion(request.id)) {
+        patchConversationInCache(queryClient, conversationId, {
+          waiting_for_answer: false,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["user", "conversations"] });
     } catch (error) {
       setErrorKey(

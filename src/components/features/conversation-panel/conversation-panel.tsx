@@ -1403,6 +1403,7 @@ export function ConversationPanel({
               git_provider: conversation.git_provider as Provider,
             }}
             executionStatus={conversation.execution_status}
+            waitingForAnswer={conversation.waiting_for_answer}
             sandboxStatus={conversation.sandbox_status}
             lastUpdatedAt={conversation.updated_at}
             createdAt={conversation.created_at}

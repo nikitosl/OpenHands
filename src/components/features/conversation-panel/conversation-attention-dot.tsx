@@ -14,6 +14,8 @@ interface ConversationAttentionDotProps {
   waitingForAnswer?: boolean;
   updatedAt: string;
   isActive?: boolean;
+  /** Draw a grey dot instead of nothing, for rows that are only a dot. */
+  neutral?: boolean;
 }
 
 export function ConversationAttentionDot({
@@ -22,6 +24,7 @@ export function ConversationAttentionDot({
   waitingForAnswer,
   updatedAt,
   isActive = false,
+  neutral = false,
 }: ConversationAttentionDotProps) {
   const { t } = useTranslation("openhands");
   const seenUpdates = useConversationReadStore((state) => state.seenUpdates);
@@ -55,7 +58,15 @@ export function ConversationAttentionDot({
     markedUnread,
   );
 
-  if (!status) return null;
+  if (!status) {
+    return neutral ? (
+      <span
+        aria-hidden
+        data-testid="conversation-attention-none"
+        className="size-2 shrink-0 rounded-full bg-muted"
+      />
+    ) : null;
+  }
 
   const label = t(CONVERSATION_ATTENTION_LABEL_KEYS[status]);
 

@@ -151,4 +151,23 @@ describe("usePaginatedConversations — interval polling", () => {
       AgentServerConversationService.searchConversations,
     ).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps the 5s poll on an automations route while a session runs", async () => {
+    vi.mocked(
+      AgentServerConversationService.searchConversations,
+    ).mockResolvedValue({
+      items: [{ id: "conv-1", execution_status: "running" }],
+      next_page_id: null,
+    } as unknown as AppConversationPage);
+    renderHook(() => usePaginatedConversations(), {
+      wrapper: createWrapper("/automations"),
+    });
+    await flushAsync();
+    await flushAsync();
+
+    await flushAsync(5_500);
+    expect(
+      AgentServerConversationService.searchConversations,
+    ).toHaveBeenCalledTimes(2);
+  });
 });

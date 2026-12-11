@@ -102,14 +102,12 @@ let respond: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   useEventStore.getState().clearEventsForConversation("test-conversation-id");
-  respond = vi
-    .spyOn(HttpClient.prototype, "post")
-    .mockResolvedValue({
-      data: { success: true },
-      status: 200,
-      statusText: "OK",
-      headers: {},
-    });
+  respond = vi.spyOn(HttpClient.prototype, "post").mockResolvedValue({
+    data: { success: true },
+    status: 200,
+    statusText: "OK",
+    headers: {},
+  });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -163,6 +161,51 @@ it("stops showing the session as waiting for an answer once answered", async () 
       }>(listKey)?.pages[0].items[0].waiting_for_answer,
     ).toBe(false),
   );
+});
+
+it("keeps the session waiting while another question is still open", async () => {
+  const queryClient = new QueryClient();
+  const listKey = ["user", "conversations", 20, "local", null];
+  queryClient.setQueryData(listKey, {
+    pages: [{ items: [{ id: conversationId, waiting_for_answer: true }] }],
+    pageParams: [undefined],
+  });
+  const otherQuestion: ACPElicitationRequestEvent = {
+    ...singleQuestion,
+    id: "question-2",
+    timestamp: "2026-12-03T12:00:01Z",
+    tool_call_id: "tool-2",
+    message: "Which queue should we use?",
+    requested_schema: {
+      type: "object",
+      properties: {
+        question_0: {
+          type: "string",
+          title: "Queue",
+          oneOf: [{ const: "Kafka", title: "Kafka" }],
+        },
+      },
+    },
+  };
+  useEventStore.getState().addEvents([singleQuestion, otherQuestion]);
+  renderWithProviders(
+    <QueryClientProvider client={queryClient}>
+      <Transcript />
+    </QueryClientProvider>,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: /SQLite/ }));
+
+  await waitFor(() => expect(respond).toHaveBeenCalled());
+  // Let the answer's follow-up cache updates run.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  expect(
+    queryClient.getQueryData<{
+      pages: { items: { waiting_for_answer?: boolean }[] }[];
+    }>(listKey)?.pages[0].items[0].waiting_for_answer,
+  ).toBe(true);
 });
 
 it("sends own words from the Other field", async () => {
