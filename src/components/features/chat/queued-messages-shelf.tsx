@@ -8,6 +8,10 @@ import { I18nKey } from "#/i18n/declaration";
 import { createChatMessage } from "#/services/chat-service";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  getConversationState,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 import { cn } from "#/utils/utils";
 
@@ -114,6 +118,16 @@ export function QueuedMessagesShelf() {
                 aria-label={t(I18nKey.BUTTON$EDIT)}
                 className={ICON_BUTTON_CLASSNAME}
                 onClick={() => {
+                  // Queueing cleared the draft; save the text again so it
+                  // survives leaving the chat before the user types.
+                  if (
+                    conversationId &&
+                    !getConversationState(conversationId).draftMessage
+                  ) {
+                    setConversationState(conversationId, {
+                      draftMessage: message.text,
+                    });
+                  }
                   restoreMessageToInputIfEmpty(message.text);
                   store().removePendingMessage(message.id);
                 }}

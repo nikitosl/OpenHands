@@ -7,6 +7,10 @@ import { QueuedMessagesShelf } from "#/components/features/chat/queued-messages-
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { I18nKey } from "#/i18n/declaration";
+import {
+  getConversationState,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 
 const mockSend = vi.fn();
 vi.mock("#/hooks/use-send-message", () => ({
@@ -34,6 +38,7 @@ describe("QueuedMessagesShelf", () => {
 
   afterEach(() => {
     useOptimisticUserMessageStore.getState().clearPendingMessages();
+    localStorage.clear();
   });
 
   it("renders nothing without queued messages", () => {
@@ -113,6 +118,29 @@ describe("QueuedMessagesShelf", () => {
     expect(useConversationStore.getState().messageRestoreIfEmpty).toEqual(
       expect.objectContaining({ text: "Edit me" }),
     );
+  });
+
+  it("keeps the edited text as the draft so leaving the chat does not lose it", async () => {
+    queue("Edit me");
+    renderWithProviders(<QueuedMessagesShelf />);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: I18nKey.BUTTON$EDIT }));
+
+    expect(getConversationState("conv-active").draftMessage).toBe("Edit me");
+  });
+
+  it("does not replace a draft already in the composer on edit", async () => {
+    setConversationState("conv-active", { draftMessage: "Typed text" });
+    queue("Edit me");
+    renderWithProviders(<QueuedMessagesShelf />);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: I18nKey.BUTTON$EDIT }));
+
+    expect(getConversationState("conv-active").draftMessage).toBe("Typed text");
   });
 
   it("removes a message from the queue", async () => {
