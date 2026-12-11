@@ -16,8 +16,11 @@ const conversation = (
 describe("conversation attention status", () => {
   it.each([
     [ExecutionStatus.WAITING_FOR_CONFIRMATION, "attention"],
-    [ExecutionStatus.IDLE, "attention"],
     [ExecutionStatus.ERROR, "attention"],
+    [ExecutionStatus.STUCK, "attention"],
+    // A new empty session and one the user stopped ask for nothing.
+    [ExecutionStatus.IDLE, null],
+    [ExecutionStatus.PAUSED, null],
     [ExecutionStatus.FINISHED, "unread"],
     [ExecutionStatus.RUNNING, "working"],
     [null, null],

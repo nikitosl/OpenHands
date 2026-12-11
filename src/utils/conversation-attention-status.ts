@@ -28,10 +28,10 @@ export function getConversationAttentionStatus(
   ) {
     return "unread";
   }
+  // IDLE (a new empty session) and PAUSED (stopped by the user) ask for
+  // nothing, so they fall through to no dot.
   switch (conversation.execution_status) {
-    case ExecutionStatus.IDLE:
     case ExecutionStatus.WAITING_FOR_CONFIRMATION:
-    case ExecutionStatus.PAUSED:
     case ExecutionStatus.ERROR:
     case ExecutionStatus.STUCK:
       return "attention";

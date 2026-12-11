@@ -9,6 +9,7 @@ import { SandboxStatus } from "#/api/conversation-service/agent-server-conversat
 import { RepositorySelection } from "#/api/open-hands.types";
 import { cn } from "#/utils/utils";
 import { ConversationStatusDot } from "./conversation-status-dot";
+import { ConversationAttentionDot } from "./conversation-attention-dot";
 import { ConversationCardFooter } from "./conversation-card/conversation-card-footer";
 import { I18nKey } from "#/i18n/declaration";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
@@ -20,6 +21,7 @@ interface CompactConversationRowProps {
   titlePending?: boolean;
   selectedRepository: RepositorySelection | null;
   executionStatus?: ExecutionStatus | null;
+  waitingForAnswer?: boolean;
   sandboxStatus?: SandboxStatus | null;
   lastUpdatedAt: string;
   createdAt?: string;
@@ -53,6 +55,7 @@ export function CompactConversationRow({
   titlePending,
   selectedRepository,
   executionStatus,
+  waitingForAnswer,
   sandboxStatus,
   lastUpdatedAt,
   createdAt,
@@ -73,16 +76,32 @@ export function CompactConversationRow({
   const backendScopedPath = useBackendScopedPath();
   const disableAnimation = import.meta.env.MODE === "test";
   const effectiveArchived = isArchived ?? isMissingSandboxStatus(sandboxStatus);
+  // Same dot as the expanded sidebar; an archived row keeps its archive mark
+  // and a failed sandbox its red error mark.
+  // The row itself is only a dot, so it shows a grey one when nothing is due.
+  const dot = (inRow: boolean) =>
+    effectiveArchived || sandboxStatus === "ERROR" ? (
+      <ConversationStatusDot
+        executionStatus={executionStatus}
+        sandboxStatus={sandboxStatus}
+        isArchived={effectiveArchived}
+        showTooltip={false}
+      />
+    ) : (
+      <ConversationAttentionDot
+        conversationId={conversationId}
+        executionStatus={executionStatus}
+        waitingForAnswer={waitingForAnswer}
+        updatedAt={lastUpdatedAt}
+        isActive={inRow && isActive}
+        neutral={inRow}
+      />
+    );
 
   const preview = (
     <div className="w-65 p-3">
       <div className="flex items-center gap-2 mb-1">
-        <ConversationStatusDot
-          executionStatus={executionStatus}
-          sandboxStatus={sandboxStatus}
-          isArchived={effectiveArchived}
-          showTooltip={false}
-        />
+        {dot(false)}
         <span
           className="text-sm font-medium text-contrast truncate"
           title={title}
@@ -134,12 +153,7 @@ export function CompactConversationRow({
           )
         }
       >
-        <ConversationStatusDot
-          executionStatus={executionStatus}
-          sandboxStatus={sandboxStatus}
-          isArchived={effectiveArchived}
-          showTooltip={false}
-        />
+        {dot(true)}
       </NavigationLink>
     </Tooltip>
   );

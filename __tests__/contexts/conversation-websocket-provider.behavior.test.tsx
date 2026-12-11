@@ -1447,6 +1447,32 @@ describe("Conversation websocket behavior", () => {
     );
   });
 
+  it("marks the sidebar row as working as soon as a message is sent", async () => {
+    const mainSocket = makeSocket();
+    socketCapture.mainSocket = mainSocket;
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    const seed = () =>
+      queryClient.setQueryData(listKey, {
+        pages: [{ items: [{ id: "conv-main", execution_status: "finished" }] }],
+        pageParams: [undefined],
+      });
+    const status = () =>
+      queryClient.getQueryData<{
+        pages: { items: { execution_status: string }[] }[];
+      }>(listKey)?.pages[0].items[0].execution_status;
+
+    // Not served yet: delivered over REST.
+    seed();
+    await contextCapture.current?.sendMessage(makeSendRequest("over rest"));
+    expect(status()).toBe("running");
+
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    seed();
+    await contextCapture.current?.sendMessage(makeSendRequest("over socket"));
+    expect(status()).toBe("running");
+  });
+
   it("delivers over REST while an open socket has not been served yet", async () => {
     const mainSocket = makeSocket();
     socketCapture.mainSocket = mainSocket;
@@ -1566,6 +1592,123 @@ describe("Conversation websocket behavior", () => {
     expect(useErrorMessageStore.getState().errorMessage).toBe(
       "Failed to send message",
     );
+  });
+
+  it("shows the open conversation's live status in the sidebar row at once", () => {
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    queryClient.setQueryData(listKey, {
+      pages: [
+        {
+          items: [
+            {
+              id: "conv-main",
+              execution_status: "finished",
+              waiting_for_answer: false,
+            },
+          ],
+        },
+      ],
+      pageParams: [undefined],
+    });
+    const row = () =>
+      queryClient.getQueryData<{
+        pages: {
+          items: { execution_status: string; waiting_for_answer: boolean }[];
+        }[];
+      }>(listKey)?.pages[0].items[0];
+
+    dispatchMain(makeStateEvent("live-running", "execution_status", "running"));
+    expect(row()?.execution_status).toBe("running");
+
+    dispatchMain({
+      ...baseEvent("live-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+    expect(row()?.waiting_for_answer).toBe(true);
+
+    dispatchMain(
+      makeStateEvent("live-finished", "execution_status", "finished"),
+    );
+    expect(row()?.execution_status).toBe("finished");
+  });
+
+  it("does not let an older list fetch hide a new question", async () => {
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    const stalePage = {
+      pages: [{ items: [{ id: "conv-main", waiting_for_answer: false }] }],
+      pageParams: [undefined],
+    };
+    queryClient.setQueryData(listKey, stalePage);
+    let resolveStale: (value: typeof stalePage) => void = () => undefined;
+    const staleFetch = queryClient
+      .fetchQuery({
+        queryKey: listKey,
+        queryFn: () =>
+          new Promise<typeof stalePage>((resolve) => {
+            resolveStale = resolve;
+          }),
+      })
+      .catch(() => undefined);
+
+    dispatchMain({
+      ...baseEvent("second-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+    resolveStale(stalePage);
+    await act(async () => {
+      await staleFetch;
+    });
+
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(true);
+  });
+
+  it("marks the planner's sidebar row when the planner asks a question", () => {
+    const { queryClient } = renderProvider({
+      subConversations: [makeSubConversation()],
+      subConversationIds: ["conv-planning"],
+    });
+    const listKey = ["user", "conversations", "paginated"];
+    queryClient.setQueryData(listKey, {
+      pages: [{ items: [{ id: "conv-planning", waiting_for_answer: false }] }],
+      pageParams: [undefined],
+    });
+
+    dispatchPlanning({
+      ...baseEvent("planner-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+
+    expect(
+      queryClient.getQueryData<{
+        pages: { items: { waiting_for_answer: boolean }[] }[];
+      }>(listKey)?.pages[0].items[0].waiting_for_answer,
+    ).toBe(true);
+  });
+
+  it("rechecks the sidebar when the server rejects a sent message", () => {
+    const { queryClient } = renderProvider();
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
+
+    dispatchMainFrame({ type: "error", code: "BadRequest", detail: "nope" });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["user", "conversations"],
+    });
   });
 
   it("routes main-conversation events to their user-visible stores", () => {
