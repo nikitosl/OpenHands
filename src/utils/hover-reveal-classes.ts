@@ -28,8 +28,8 @@ const FINE_HOVER_YIELD_CLASSES = [
 
 const FINE_HOVER_RESERVE_CLASSES = [
   "[@media(hover:hover)_and_(pointer:fine)]:min-w-0",
-  "[@media(hover:hover)_and_(pointer:fine)]:group-hover:min-w-15",
-  "[@media(hover:hover)_and_(pointer:fine)]:group-focus-within:min-w-15",
+  "[@media(hover:hover)_and_(pointer:fine)]:group-hover:min-w-10",
+  "[@media(hover:hover)_and_(pointer:fine)]:group-focus-within:min-w-10",
 ] as const;
 
 /**
@@ -66,8 +66,8 @@ export function hoverRevealYieldClassName(forceHidden = false): string {
  */
 export function hoverRevealReserveClassName(forceReserved = false): string {
   if (forceReserved) {
-    return "min-w-15";
+    return "min-w-10";
   }
 
-  return cn("min-w-15", ...FINE_HOVER_RESERVE_CLASSES);
+  return cn("min-w-10", ...FINE_HOVER_RESERVE_CLASSES);
 }
