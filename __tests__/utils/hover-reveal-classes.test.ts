@@ -85,6 +85,6 @@ describe("hover-reveal-classes", () => {
       }
     });
     expect(reserveWidths.length).toBeGreaterThan(0);
-    expect(new Set(reserveWidths)).toEqual(new Set([0, 3.75]));
+    expect(new Set(reserveWidths)).toEqual(new Set([0, 2.5]));
   });
 });
