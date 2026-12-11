@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatPeriod,
   formatPlanName,
   formatResetTime,
   getLimitErrorKey,
@@ -45,6 +46,7 @@ describe("parseSubscriptionLimits", () => {
         ],
       },
       { id: "codex", plan: null, error: "not_signed_in", windows: [] },
+      { id: "opencode", plan: null, error: "unavailable", windows: [] },
     ]);
   });
 
@@ -72,7 +74,34 @@ describe("parseSubscriptionLimits", () => {
     expect(parseSubscriptionLimits("bash: node: command not found")).toEqual([
       { id: "claude", plan: null, error: "unavailable", windows: [] },
       { id: "codex", plan: null, error: "unavailable", windows: [] },
+      { id: "opencode", plan: null, error: "unavailable", windows: [] },
     ]);
+  });
+
+  it("reads OpenCode request and token windows with their period", () => {
+    const stdout = JSON.stringify({
+      providers: [
+        {
+          id: "opencode",
+          plan: "bifrost",
+          windows: [
+            { kind: "requests", period: 3600, usedPercent: 0.1, resetsAt: 5 },
+            { kind: "tokens", period: 30, usedPercent: 94, resetsAt: 6 },
+            { kind: "tokens", usedPercent: 94, resetsAt: 6 },
+          ],
+        },
+      ],
+    });
+
+    expect(parseSubscriptionLimits(stdout)[2]).toEqual({
+      id: "opencode",
+      plan: "bifrost",
+      error: null,
+      windows: [
+        { kind: "requests", period: 3600, usedPercent: 0.1, resetsAt: 5 },
+        { kind: "tokens", period: 30, usedPercent: 94, resetsAt: 6 },
+      ],
+    });
   });
 
   it("marks a provider missing from the output as unavailable", () => {
@@ -148,6 +177,7 @@ describe("getLimitErrorKey", () => {
     ["not_signed_in", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_SIGN_IN],
     ["expired", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_EXPIRED],
     ["rate_limited", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RATE_LIMITED],
+    ["no_key", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_NO_KEY],
     ["network", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE],
     ["unavailable", I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE],
   ])("maps %s to its message", (error, key) => {
@@ -163,6 +193,7 @@ describe("formatPlanName", () => {
     ["plus", "Plus"],
     ["pro", "Pro"],
     ["enterprise", "Enterprise"],
+    ["bifrost", "Bifrost"],
   ])("formats %s as %s", (raw, expected) => {
     expect(formatPlanName(raw)).toBe(expected);
   });
@@ -204,5 +235,17 @@ describe("formatResetTime", () => {
     expect(
       formatResetTime(new Date(2026, 11, 20, 4, 0).getTime(), now, "en-US"),
     ).toBe("Dec 20");
+  });
+});
+
+describe("formatPeriod", () => {
+  it.each([
+    [3600, "hour"],
+    [30, "30 seconds"],
+    [300, "5 minutes"],
+    [86400, "day"],
+    [90, "90 seconds"],
+  ])("formats %i seconds as %s", (seconds, expected) => {
+    expect(formatPeriod(seconds, "en-US")).toBe(expected);
   });
 });

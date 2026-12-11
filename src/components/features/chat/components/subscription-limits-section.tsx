@@ -5,6 +5,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { Divider } from "#/ui/divider";
 import { cn } from "#/utils/utils";
 import {
+  formatPeriod,
   formatPlanName,
   formatResetTime,
   getLimitErrorKey,
@@ -15,12 +16,18 @@ import {
 } from "#/utils/subscription-limits";
 import { getContextFillTone } from "#/components/features/conversation/usage-panel/context-meter";
 
-const PROVIDER_NAME = { claude: "Claude", codex: "Codex" } as const;
+const PROVIDER_NAME = {
+  claude: "Claude",
+  codex: "Codex",
+  opencode: "OpenCode",
+} as const;
 
 const WINDOW_LABEL: Record<LimitWindowKind, I18nKey> = {
   five_hour: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_FIVE_HOUR,
   weekly_all_models: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY_ALL_MODELS,
   weekly: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_WEEKLY,
+  requests: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_REQUESTS,
+  tokens: I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_TOKENS,
 };
 
 const TONE_BAR_CLASS = {
@@ -75,7 +82,11 @@ function LimitRow({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="text-foreground">{t(WINDOW_LABEL[limit.kind])}</span>
+        <span className="text-foreground">
+          {t(WINDOW_LABEL[limit.kind], {
+            period: limit.period && formatPeriod(limit.period, i18n.language),
+          })}
+        </span>
         <span
           data-testid="subscription-limit-value"
           className={cn("shrink-0 text-xs", TONE_LABEL_CLASS[tone])}
@@ -117,8 +128,10 @@ export function ProviderLimitsBlock({
           })}
         </span>
       )}
-      {provider.windows.map((limit) => (
-        <LimitRow key={limit.kind} window={limit} now={now} />
+      {/* Windows come in a fixed order; Bifrost may report two of the
+          same kind and length from different sources. */}
+      {provider.windows.map((limit, index) => (
+        <LimitRow key={index} window={limit} now={now} />
       ))}
     </div>
   );

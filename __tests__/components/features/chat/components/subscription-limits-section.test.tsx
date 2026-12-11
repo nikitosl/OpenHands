@@ -130,4 +130,88 @@ describe("SubscriptionLimitsSection", () => {
       screen.getAllByText("CONVERSATION$SUBSCRIPTION_LIMITS_UNAVAILABLE"),
     ).toHaveLength(2);
   });
+
+  it("shows OpenCode request and token limits from Bifrost", () => {
+    queryState.data = [
+      CLAUDE,
+      {
+        id: "opencode",
+        plan: "bifrost",
+        error: null,
+        windows: [
+          {
+            kind: "requests",
+            period: 3600,
+            usedPercent: 3,
+            resetsAt: Date.now() + 1000,
+          },
+          {
+            kind: "tokens",
+            period: 30,
+            usedPercent: 94,
+            resetsAt: Date.now() + 1000,
+          },
+        ],
+      },
+    ];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(screen.getByText("OpenCode · Bifrost")).toBeInTheDocument();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_REQUESTS"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_TOKENS"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("subscription-limit-bar-fill")[3]).toHaveClass(
+      "bg-status-error",
+    );
+  });
+
+  it("renders same-length windows from different Bifrost sources", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const hourlyTokens = {
+      kind: "tokens" as const,
+      period: 3600,
+      usedPercent: 10,
+      resetsAt: Date.now() + 1000,
+    };
+    queryState.data = [
+      {
+        id: "opencode",
+        plan: "bifrost",
+        error: null,
+        windows: [hourlyTokens, { ...hourlyTokens, usedPercent: 20 }],
+      },
+    ];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(
+      screen.getAllByText("CONVERSATION$SUBSCRIPTION_LIMITS_TOKENS"),
+    ).toHaveLength(2);
+    expect(errors.mock.calls.flat().map(String).join(" ")).not.toContain(
+      "same key",
+    );
+    errors.mockRestore();
+  });
+
+  it("asks for the Bifrost key when OpenCode has none", () => {
+    queryState.data = [
+      CLAUDE,
+      { id: "opencode", plan: null, error: "no_key", windows: [] },
+    ];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(screen.getByText("OpenCode")).toBeInTheDocument();
+    expect(
+      screen.getByText("CONVERSATION$SUBSCRIPTION_LIMITS_NO_KEY"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a skeleton for OpenCode while loading", () => {
+    queryState.isLoading = true;
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(screen.getByText("OpenCode")).toBeInTheDocument();
+  });
 });
