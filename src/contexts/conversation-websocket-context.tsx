@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { ConversationClient } from "@openhands/typescript-client/clients";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useWebSocket, WebSocketHookOptions } from "#/hooks/use-websocket";
 import { usePageVisibilityReconnect } from "#/hooks/use-page-visibility-reconnect";
 import {
@@ -45,6 +45,8 @@ import {
   isAutomationFormUpdateActionEvent,
   isLaunchChildConversationActionEvent,
   isRequestSecretActionEvent,
+  isACPElicitationRequestEvent,
+  isACPElicitationResponseEvent,
 } from "#/types/agent-server/type-guards";
 import {
   asSessionFrame,
@@ -93,6 +95,7 @@ import {
 } from "#/hooks/chat/record-model-switch-message";
 import {
   invalidateConversationQueries,
+  patchConversationInCache,
   updateConversationLlmModelInCache,
 } from "#/hooks/mutation/conversation-mutation-utils";
 import { isPlanFilePath } from "#/utils/plan-file";
@@ -164,6 +167,18 @@ function extractMessageEventText(
 }
 
 /** The execution status a state update reports, if it reports one. */
+/**
+ * A sent message starts the agent (`run: true`): show the sidebar row as
+ * working now; the server's status events and the list poll confirm it.
+ */
+const markSentConversationRunning = (
+  queryClient: QueryClient,
+  conversationId: string,
+) =>
+  patchConversationInCache(queryClient, conversationId, {
+    execution_status: ExecutionStatus.RUNNING,
+  });
+
 const reportedExecutionStatus = (
   event: Parameters<typeof isFullStateConversationStateUpdateEvent>[0],
 ): ExecutionStatus | null => {
@@ -301,7 +316,17 @@ export function ConversationWebSocketProvider({
   const consumeMatchingPendingMessage = useOptimisticUserMessageStore(
     (state) => state.consumeMatchingPendingMessage,
   );
-  const { setExecutionStatus } = useConversationStateStore();
+  const { setExecutionStatus: setStoreExecutionStatus } =
+    useConversationStateStore();
+  // The sidebar row shows the same status as the open chat, without waiting
+  // for the conversation list's next poll.
+  const setExecutionStatus = useCallback(
+    (id: string, status: ExecutionStatus) => {
+      setStoreExecutionStatus(id, status);
+      patchConversationInCache(queryClient, id, { execution_status: status });
+    },
+    [setStoreExecutionStatus, queryClient],
+  );
   const resetBrowserStore = useBrowserStore((state) => state.reset);
 
   // Coalesce streaming deltas to ≤1 store commit/render per frame.
@@ -901,6 +926,20 @@ export function ConversationWebSocketProvider({
                 event,
               );
               clearConfirmedConversationDraft(conversationId, confirmed);
+            }
+          }
+
+          // A question from the agent marks the sidebar row at once; after an
+          // answer the list confirms whether another question is still open.
+          if (conversationId && !isReplay) {
+            if (isACPElicitationRequestEvent(event)) {
+              patchConversationInCache(queryClient, conversationId, {
+                waiting_for_answer: true,
+              });
+            } else if (isACPElicitationResponseEvent(event)) {
+              queryClient.invalidateQueries({
+                queryKey: ["user", "conversations"],
+              });
             }
           }
 
@@ -1649,6 +1688,7 @@ export function ConversationWebSocketProvider({
             },
             { run: true },
           );
+          markSentConversationRunning(queryClient, targetConversationId);
           // Return queued: true so the caller knows the socket did not carry it
           return { queued: true };
         } catch (error) {
@@ -1665,6 +1705,9 @@ export function ConversationWebSocketProvider({
         // Send message through WebSocket as JSON with run: true so the
         // agent loop starts automatically in async mode.
         currentSocket.send(JSON.stringify({ ...message, run: true }));
+        if (targetConversationId) {
+          markSentConversationRunning(queryClient, targetConversationId);
+        }
         return { queued: false };
       } catch (error) {
         const errorMessage =
@@ -1683,6 +1726,7 @@ export function ConversationWebSocketProvider({
       sessionApiKey,
       subConversations,
       hasSendingBubble,
+      queryClient,
     ],
   );
 

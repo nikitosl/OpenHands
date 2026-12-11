@@ -104,4 +104,51 @@ describe("usePaginatedConversations — interval polling", () => {
       AgentServerConversationService.searchConversations,
     ).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["running", { execution_status: "running" }],
+    [
+      "waiting for an answer",
+      { execution_status: "finished", waiting_for_answer: true },
+    ],
+  ])("polls every 5s while a session is %s", async (_label, row) => {
+    vi.mocked(
+      AgentServerConversationService.searchConversations,
+    ).mockResolvedValue({
+      items: [{ id: "conv-1", ...row }],
+      next_page_id: null,
+    } as unknown as AppConversationPage);
+    renderHook(() => usePaginatedConversations(), {
+      wrapper: createWrapper("/"),
+    });
+    await flushAsync();
+    await flushAsync();
+    expect(
+      AgentServerConversationService.searchConversations,
+    ).toHaveBeenCalledTimes(1);
+
+    await flushAsync(5_500);
+    expect(
+      AgentServerConversationService.searchConversations,
+    ).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the 30s poll while every session is at rest", async () => {
+    vi.mocked(
+      AgentServerConversationService.searchConversations,
+    ).mockResolvedValue({
+      items: [{ id: "conv-1", execution_status: "finished" }],
+      next_page_id: null,
+    } as unknown as AppConversationPage);
+    renderHook(() => usePaginatedConversations(), {
+      wrapper: createWrapper("/"),
+    });
+    await flushAsync();
+    await flushAsync();
+
+    await flushAsync(5_500);
+    expect(
+      AgentServerConversationService.searchConversations,
+    ).toHaveBeenCalledTimes(1);
+  });
 });

@@ -10,6 +10,7 @@ import { useNavigation } from "#/context/navigation-context";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { isAutomationsRoute } from "#/manifests/automation-interface";
 import { AppConversationPage } from "#/api/conversation-service/agent-server-conversation-service.types";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 export const usePaginatedConversations = (
   limit: number = DEFAULT_CONVERSATION_PAGE_SIZE,
@@ -54,7 +55,20 @@ export const usePaginatedConversations = (
     // the focus. Only the poll pauses — the initial fetch still happens — and
     // mutations that create or cancel runs invalidate ["user", "conversations"]
     // so the sidebar stays correct while paused.
-    refetchInterval: isAutomationsRoute(currentPath) ? false : 30_000,
+    //
+    // While a listed session runs or waits for an answer its dot is about to
+    // change, so the list polls every 5s until all of them are at rest.
+    refetchInterval: (query) => {
+      if (isAutomationsRoute(currentPath)) return false;
+      const active = query.state.data?.pages.some((page) =>
+        page.items.some(
+          (conversation) =>
+            conversation.execution_status === ExecutionStatus.RUNNING ||
+            conversation.waiting_for_answer,
+        ),
+      );
+      return active ? 5_000 : 30_000;
+    },
     refetchIntervalInBackground: false,
     // A successful fetch proves the backend is reachable. The global
     // QueryCache onSuccess handler reads this to clear any persisted

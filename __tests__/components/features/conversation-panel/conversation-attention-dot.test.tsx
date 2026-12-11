@@ -14,7 +14,7 @@ describe("ConversationAttentionDot", () => {
 
   it.each([
     [
-      ExecutionStatus.IDLE,
+      ExecutionStatus.ERROR,
       "attention",
       "bg-attention-dot",
       I18nKey.PROJECTS$GROUP_NEEDS_YOU,
@@ -73,9 +73,9 @@ describe("ConversationAttentionDot", () => {
       />,
     );
 
-    expect(
-      screen.getByTestId("conversation-attention-attention"),
-    ).toHaveClass("bg-attention-dot");
+    expect(screen.getByTestId("conversation-attention-attention")).toHaveClass(
+      "bg-attention-dot",
+    );
   });
 
   it("keeps a session marked unread green until the user opens it", () => {
@@ -83,7 +83,7 @@ describe("ConversationAttentionDot", () => {
     const { rerender } = render(
       <ConversationAttentionDot
         conversationId="conv-1"
-        executionStatus={ExecutionStatus.IDLE}
+        executionStatus={ExecutionStatus.ERROR}
         updatedAt={UPDATED_AT}
       />,
     );
@@ -95,13 +95,15 @@ describe("ConversationAttentionDot", () => {
     rerender(
       <ConversationAttentionDot
         conversationId="conv-1"
-        executionStatus={ExecutionStatus.IDLE}
+        executionStatus={ExecutionStatus.ERROR}
         updatedAt={UPDATED_AT}
         isActive
       />,
     );
 
     expect(useConversationReadStore.getState().markedUnread).toEqual({});
-    expect(screen.getByTestId("conversation-attention-attention")).toBeVisible();
+    expect(
+      screen.getByTestId("conversation-attention-attention"),
+    ).toBeVisible();
   });
 });

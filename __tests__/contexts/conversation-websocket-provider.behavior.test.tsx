@@ -1447,6 +1447,32 @@ describe("Conversation websocket behavior", () => {
     );
   });
 
+  it("marks the sidebar row as working as soon as a message is sent", async () => {
+    const mainSocket = makeSocket();
+    socketCapture.mainSocket = mainSocket;
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    const seed = () =>
+      queryClient.setQueryData(listKey, {
+        pages: [{ items: [{ id: "conv-main", execution_status: "finished" }] }],
+        pageParams: [undefined],
+      });
+    const status = () =>
+      queryClient.getQueryData<{
+        pages: { items: { execution_status: string }[] }[];
+      }>(listKey)?.pages[0].items[0].execution_status;
+
+    // Not served yet: delivered over REST.
+    seed();
+    await contextCapture.current?.sendMessage(makeSendRequest("over rest"));
+    expect(status()).toBe("running");
+
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    seed();
+    await contextCapture.current?.sendMessage(makeSendRequest("over socket"));
+    expect(status()).toBe("running");
+  });
+
   it("delivers over REST while an open socket has not been served yet", async () => {
     const mainSocket = makeSocket();
     socketCapture.mainSocket = mainSocket;
@@ -1566,6 +1592,48 @@ describe("Conversation websocket behavior", () => {
     expect(useErrorMessageStore.getState().errorMessage).toBe(
       "Failed to send message",
     );
+  });
+
+  it("shows the open conversation's live status in the sidebar row at once", () => {
+    const { queryClient } = renderProvider();
+    const listKey = ["user", "conversations", "paginated"];
+    queryClient.setQueryData(listKey, {
+      pages: [
+        {
+          items: [
+            {
+              id: "conv-main",
+              execution_status: "finished",
+              waiting_for_answer: false,
+            },
+          ],
+        },
+      ],
+      pageParams: [undefined],
+    });
+    const row = () =>
+      queryClient.getQueryData<{
+        pages: {
+          items: { execution_status: string; waiting_for_answer: boolean }[];
+        }[];
+      }>(listKey)?.pages[0].items[0];
+
+    dispatchMain(makeStateEvent("live-running", "execution_status", "running"));
+    expect(row()?.execution_status).toBe("running");
+
+    dispatchMain({
+      ...baseEvent("live-question"),
+      kind: "ACPElicitationRequestEvent",
+      source: "agent",
+      message: "Which option?",
+      requested_schema: { type: "object", properties: {} },
+    });
+    expect(row()?.waiting_for_answer).toBe(true);
+
+    dispatchMain(
+      makeStateEvent("live-finished", "execution_status", "finished"),
+    );
+    expect(row()?.execution_status).toBe("finished");
   });
 
   it("routes main-conversation events to their user-visible stores", () => {
