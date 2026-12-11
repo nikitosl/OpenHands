@@ -5,6 +5,11 @@ import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import {
+  getConversationState,
+  markConversationDraftEdited,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 
 const { useConversationWebSocketMock, useOptionalConversationIdMock } =
   vi.hoisted(() => ({
@@ -49,6 +54,7 @@ afterEach(() => {
   useConversationStateStore.getState().reset();
   useOptimisticUserMessageStore.getState().clearPendingMessages();
   useConversationStore.setState({ conversationMode: "code" });
+  localStorage.clear();
 });
 
 describe("sending chat messages", () => {
@@ -254,6 +260,52 @@ describe("sending chat messages", () => {
           status: "queued",
         }),
       ]);
+    });
+
+    it("clears the composer draft the queued message was sent from", async () => {
+      runAgent();
+      const { result } = renderSendMessageHook();
+      const draftRevision = markConversationDraftEdited("conversation-1");
+      setConversationState(
+        "conversation-1",
+        { draftMessage: "Also update the changelog" },
+        draftRevision,
+      );
+      useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+        conversationId: "conversation-1",
+        text: "Also update the changelog",
+        draftRevision,
+      });
+
+      await result.current.send({
+        action: "message",
+        args: { content: "Also update the changelog" },
+      });
+
+      expect(getConversationState("conversation-1").draftMessage).toBeNull();
+    });
+
+    it("keeps a draft typed after the queued message was sent", async () => {
+      runAgent();
+      const { result } = renderSendMessageHook();
+      const draftRevision = markConversationDraftEdited("conversation-1");
+      useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+        conversationId: "conversation-1",
+        text: "Also update the changelog",
+        draftRevision,
+      });
+      setConversationState("conversation-1", {
+        draftMessage: "Also update the changelog",
+      });
+
+      await result.current.send({
+        action: "message",
+        args: { content: "Also update the changelog" },
+      });
+
+      expect(getConversationState("conversation-1").draftMessage).toBe(
+        "Also update the changelog",
+      );
     });
 
     it("sends right away when asked to interrupt the agent", async () => {

@@ -6,6 +6,7 @@ import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { clearConfirmedConversationDraft } from "#/utils/conversation-local-storage";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 
 interface SendResult {
@@ -15,8 +16,10 @@ interface SendResult {
 /**
  * A message sent while the agent runs would make the agent server cancel the
  * running turn. Hold it as a "queued" bubble instead; `useFlushQueuedMessages`
- * sends it once the agent finishes. Plan mode talks to a separate planner
- * conversation, so it keeps sending right away.
+ * sends it once the agent finishes. The queue now holds the text, so the
+ * composer draft it was sent from is cleared rather than restored on return.
+ * Plan mode talks to a separate planner conversation, so it keeps sending
+ * right away.
  */
 function queueWhileAgentRuns(
   conversationId: string | null | undefined,
@@ -40,6 +43,7 @@ function queueWhileAgentRuns(
       matchesPendingConversationId(conversationId, message.conversationId) &&
       message.content === content,
   );
+  if (bubble) clearConfirmedConversationDraft(conversationId, bubble);
   store.markPendingMessageQueued(
     bubble?.id ??
       store.enqueuePendingMessage({
