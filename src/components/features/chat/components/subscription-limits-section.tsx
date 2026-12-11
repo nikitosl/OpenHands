@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSubscriptionLimits } from "#/hooks/query/use-subscription-limits";
 import { I18nKey } from "#/i18n/declaration";
@@ -76,8 +76,11 @@ function LimitRow({
   now: number;
 }) {
   const { t, i18n } = useTranslation("openhands");
-  const tone = getContextFillTone(limit.usedPercent);
-  const resetTime = formatResetTime(limit.resetsAt, now, i18n.language);
+  // A window whose reset has passed is empty until the next refresh. Bifrost
+  // checks a limit before the request, so usage may exceed the maximum.
+  const ended = limit.resetsAt <= now;
+  const percent = ended ? 0 : Math.min(100, limit.usedPercent);
+  const tone = getContextFillTone(percent);
 
   return (
     <div className="flex flex-col gap-1">
@@ -91,16 +94,14 @@ function LimitRow({
           data-testid="subscription-limit-value"
           className={cn("shrink-0 text-xs", TONE_LABEL_CLASS[tone])}
         >
-          {t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RESETS, {
-            time: resetTime,
-          })}{" "}
-          · {Math.round(limit.usedPercent)}%
+          {!ended &&
+            `${t(I18nKey.CONVERSATION$SUBSCRIPTION_LIMITS_RESETS, {
+              time: formatResetTime(limit.resetsAt, now, i18n.language),
+            })} · `}
+          {Math.round(percent)}%
         </span>
       </div>
-      <UsageBar
-        percent={limit.usedPercent}
-        testId="subscription-limit-bar-fill"
-      />
+      <UsageBar percent={percent} testId="subscription-limit-bar-fill" />
     </div>
   );
 }
@@ -140,6 +141,13 @@ export function ProviderLimitsBlock({
 export function SubscriptionLimitsSection() {
   const { t } = useTranslation("openhands");
   const { data, fetchedAt, isLoading, enabled } = useSubscriptionLimits();
+  // Limits refresh every five minutes, but a window may end sooner (Bifrost's
+  // is 30 seconds). Tick while the popover shows this section.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   if (!enabled) {
     return null;
@@ -169,7 +177,7 @@ export function SubscriptionLimitsSection() {
               <ProviderLimitsBlock
                 key={provider.id}
                 provider={provider}
-                now={fetchedAt}
+                now={Math.max(clock, fetchedAt)}
               />
             ))}
       </div>

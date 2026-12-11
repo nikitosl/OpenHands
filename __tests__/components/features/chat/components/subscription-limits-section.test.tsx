@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import type { ProviderLimits } from "#/utils/subscription-limits";
@@ -30,6 +30,13 @@ const CLAUDE: ProviderLimits = {
     },
   ],
 };
+
+const burst = (usedPercent: number, resetsAt: number): ProviderLimits => ({
+  id: "opencode",
+  plan: "bifrost",
+  error: null,
+  windows: [{ kind: "tokens", period: 30, usedPercent, resetsAt }],
+});
 
 describe("SubscriptionLimitsSection", () => {
   afterEach(() => {
@@ -193,6 +200,55 @@ describe("SubscriptionLimitsSection", () => {
       "same key",
     );
     errors.mockRestore();
+  });
+
+  // Bifrost checks a limit before the request, so one large request can
+  // leave the counter above the maximum.
+  it("shows an overspent window as full, not above 100%", () => {
+    queryState.data = [burst(208, Date.now() + 20_000)];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    expect(screen.getByTestId("subscription-limit-value")).toHaveTextContent(
+      "· 100%",
+    );
+  });
+
+  it("shows a window whose reset has passed as empty", () => {
+    queryState.data = [burst(208, Date.now() - 1000)];
+    renderWithProviders(<SubscriptionLimitsSection />);
+
+    const value = screen.getByTestId("subscription-limit-value");
+    expect(value).toHaveTextContent(/^0%$/);
+    expect(value).toHaveClass("text-muted");
+    expect(
+      screen
+        .getByTestId("subscription-limit-bar-fill")
+        .style.getPropertyValue("--limit-fill-width"),
+    ).toBe("0%");
+  });
+
+  // Limits refresh every five minutes; a 30-second window must not keep a
+  // stale number while the popover stays open.
+  it("empties a window when its reset time passes while open", () => {
+    vi.useFakeTimers();
+    try {
+      queryState.fetchedAt = Date.now();
+      queryState.data = [burst(80, Date.now() + 2000)];
+      renderWithProviders(<SubscriptionLimitsSection />);
+      expect(screen.getByTestId("subscription-limit-value")).toHaveTextContent(
+        "80%",
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(screen.getByTestId("subscription-limit-value")).toHaveTextContent(
+        /^0%$/,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks for the Bifrost key when OpenCode has none", () => {
