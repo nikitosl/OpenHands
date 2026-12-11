@@ -91,6 +91,7 @@ import {
   signalProcessTree,
 } from "./dev-process-utils.mjs";
 import { fileLog, stripAnsi } from "./logger.mjs";
+import { createConsoleWriter } from "./console-writer.mjs";
 import {
   applySessionKeyPolicy,
   bindHostArgs,
@@ -131,9 +132,14 @@ const c = {
   cyan: "\x1b[36m",
 };
 
+// Service output can be heavy; it must never wait for the terminal.
+const writeConsole = createConsoleWriter();
+
 function logService(name, message, color = c.reset) {
   const ts = new Date().toISOString().split("T")[1].split(".")[0];
-  console.log(`${c.dim}${ts}${c.reset} ${color}[${name}]${c.reset} ${message}`);
+  writeConsole(
+    `${c.dim}${ts}${c.reset} ${color}[${name}]${c.reset} ${message}`,
+  );
   fileLog("info", `[${name}] ${stripAnsi(message)}`);
 }
 
